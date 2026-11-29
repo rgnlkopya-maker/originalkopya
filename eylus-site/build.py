@@ -1946,7 +1946,38 @@ if(solScreenDialog){
 '''
 
 TEXTILE = solution_page()
-WHY = intro('Neden Eylus?','Üretimi yönetmek,<br>ne olduğunu bilmekle başlar.','Eylus’un merkezinde bir ekran değil; o ekrana yansıyan gerçek iş akışı var.')+'<section class="section"><div class="wrap split"><div><p class="origin">“Bu sipariş nerede?” sorusunun cevabı, kişiden kişiye dolaşmak yerine kayıtta olmalı.</p><p>Eylus, tekstil üretimindeki günlük ihtiyaçlardan yola çıkan bir üretim yönetim yazılımıdır. Sipariş bilgisi ile atölyedeki ilerlemeyi aynı bakışta buluşturmayı amaçlar.</p><p>İlk odağımız tekstil. Marka vizyonumuz, üretim yapan işletmelerin süreçlerini daha görünür hale getirmek. Farklı bir sektördeyseniz, uyumu varsaymak yerine iş akışınızı birlikte değerlendirelim.</p></div><div class="value-list"><div><h3>Somut ihtiyaçlar</h3><p>Model, renk, beden, üretim aşaması ve teslim tarihi gibi günlük ayrıntılar.</p></div><div><h3>Birbirine bağlı süreçler</h3><p>Siparişin açılmasından sevkiyata uzanan bir takip yaklaşımı.</p></div><div><h3>Göstererek anlatım</h3><p>Uzun vaatler yerine ürünü inceleme ve işletmenizin ihtiyaçlarını konuşma.</p></div></div></div></section>'+cta()
+WHY = (
+    intro('Neden Eylus?', 'Bir atölye sorusuyla başladık.', 'Müşteri “Siparişim ne durumda?” diye sorduğunda, cevabı bulmak için atölyeyi aramak şart mı? Eylus, tekstil üretiminde karşımıza çıkan bu sorudan doğdu.')
+    + '<section class="wrap why-story" aria-labelledby="why-story-title">'
+    + eyebrow('ATÖLYEDEN BİR ÖRNEK')
+    + '<h2 id="why-story-title">Aynı soru, iki farklı iş akışı.</h2>'
+    + '<div class="why-story-grid"><article class="why-story-card">'
+    + '<span class="why-story-tag">Kayıtlar ayrı yerlerdeyken</span>'
+    + '<h3>Cevabı bulmak için birkaç kişiye sorarsınız.</h3>'
+    + '<p>Ofiste sipariş föyünü açarsınız. Sonra atölyeyi arayıp modelin dikimde mi, süslemede mi olduğunu öğrenirsiniz.</p>'
+    + '</article><article class="why-story-card why-story-current">'
+    + '<span class="why-story-tag">Eylus ile</span>'
+    + '<h3>Atölyedeki kayıt, ofisteki listeye yansır.</h3>'
+    + '<p>Personel etiketteki QR kodu okutur ve “Süsleme Başladı” kaydını girer. Siz de Sipariş Listesi’nde Son Durum’a bakıp müşteriye cevap verirsiniz.</p>'
+    + '</article></div>'
+    + '<p class="why-story-foot">İlk odağımız tekstil. Farklı bir üretim alanındaysanız Eylus’un iş akışınıza uyup uymadığını birlikte değerlendirelim.</p>'
+    + '<a href="/tekstil/" class="eylus-flow-link">Üretim çözümlerini inceleyin <span aria-hidden="true">→</span></a>'
+    + '</section>' + cta()
+)
+
+CSS += r'''
+.why-story{padding-block:clamp(38px,6vw,72px) 12px}
+.why-story>h2{margin:10px 0 20px;letter-spacing:-.033em;font-size:clamp(28px,3.6vw,42px);line-height:1.14}
+.why-story-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.why-story-card{padding:clamp(20px,3vw,36px);border-radius:18px;border:1px solid var(--line);background:#faf9fc}
+.why-story-current{background:#f2effc;border-color:#e2dbfa}
+.why-story-tag{display:block;color:var(--deep);font-weight:700;font-size:13px;margin-bottom:12px}
+.why-story-card h3{font-size:clamp(20px,2.4vw,28px);line-height:1.22;letter-spacing:-.02em;margin-bottom:10px}
+.why-story-card p,.why-story-foot{color:#5b5668;margin-bottom:0}
+.why-story-foot{max-width:65ch;margin:22px 0 10px}
+@media(max-width:650px){.why-story-grid{grid-template-columns:1fr;gap:12px}.why-story-card{padding:20px}}
+'''
+
 # Keep old shared URLs useful without surfacing a separate demo page in navigation.
 DEMO_PAGE = (
     intro('Demo isteyin','İşletmeniz için<br>Eylus’u konuşalım.',
@@ -1965,7 +1996,7 @@ PAGES = {
  '/fatura-programi/': ('Fatura Programı Nedir?', 'Fatura programı nedir? Siparişten taslak fatura oluşturma, proforma, cari eşleştirme ve Paraşüt/BizimHesap muhasebe aktarımını öğrenin.', INVOICE_GUIDE),
  '/urun/': ('Ürün ve üretim yönetimi', 'Sipariş, QR, üretim aşamaları, maliyet ve sevkiyat takibi. Eylus ürününü tanıyın.', PRODUCT),
  '/tekstil/': ('Üretim sorunlarına Eylus çözümleri', 'Sipariş takibi, gecikmeler, personel, sevkiyat, maliyet, fatura ve daha fazlası için Eylus çözümlerini keşfedin.', TEXTILE),
- '/neden-eylus/': ('Neden Eylus?', 'Üretimin içinden gelen bir yaklaşım. Eylus’un üretim yönetimi vizyonunu keşfedin.', WHY),
+ '/neden-eylus/': ('Neden Eylus?', 'Eylus’un tekstil atölyesindeki sipariş takibi ihtiyacından nasıl doğduğunu ve QR kaydının sipariş listesine nasıl yansıdığını keşfedin.', WHY),
  '/demo/': ('Eylus demosu', 'WhatsApp’tan yazın veya telefonla arayın; Eylus demosunu işletmenizin ihtiyaçlarına göre görüşelim.', DEMO_PAGE),
  '/iletisim/': ('İletişim ve görüşme', 'Eylus ile iletişime geçin. İşletmenize uygun üretim takibini ve demo erişimini konuşalım.', CONTACT),
 }
