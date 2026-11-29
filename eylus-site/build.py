@@ -8,8 +8,9 @@ OUT = Path(__file__).parent / 'dist'
 OUT.mkdir(exist_ok=True)
 (OUT / 'assets').mkdir(exist_ok=True)
 SITE = 'https://eylus.com.tr'  # Canonical public domain for metadata, robots and sitemap
-DEMO = 'https://eylus-demo.onrender.com/'
 SOCIAL = 'https://www.instagram.com/eylustech/'
+PHONE = 'tel:+905368163125'
+WHATSAPP_DEMO = 'https://wa.me/905368163125?text=Merhaba%2C%20Eylus%20icin%20demo%20talep%20ediyorum.'
 # All public files are generated here. No production settings, media or databases are copied.
 CSS = r'''
 :root{--ink:#20202b;--muted:#656571;--purple:#6450d8;--deep:#372773;--pale:#f2effc;--line:#e8e6ed;--white:#fff;--green:#23775e;--orange:#a95c24;--radius:18px}
@@ -33,17 +34,19 @@ tabs.forEach((tab,i)=>{tab.addEventListener('click',()=>choose(tab));tab.addEven
 NAV = [('/urun/','Ürün'),('/tekstil/','Çözümler'),('/neden-eylus/','Neden Eylus?')]
 def button(text,href,kind='',external=False):
     extra=' target="_blank" rel="noopener noreferrer"' if external else ''
-    return f'<a class="button {kind}" href="{href}"{extra}>{text}<span class="arrow" aria-hidden="true">{chr(8599) if external else chr(8594)}</span></a>'
+    arrow = ('<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' if external else '&#8594;')
+    return f'<a class="button {kind}" href="{href}"{extra}>{text}<span class="arrow" aria-hidden="true">{arrow}</span></a>'
 def actions():
-    return '<div class="actions">'+button('Canlı demoyu incele','/demo/','purple')+button('Bizimle görüşün','/iletisim/','secondary')+'</div>'
+    return '<div class="actions">'+button('WhatsApp’tan yaz',WHATSAPP_DEMO,'purple',True)+button('Telefonla ara',PHONE,'secondary')+'</div>'
 def eyebrow(s): return '<div class="eyebrow">'+s+'</div>'
 def header(path):
     links = (
+        '<a href="/urun/">Ürün</a>'
         '<a href="/tekstil/">Çözümler</a>'
         '<a href="/neden-eylus/">Hakkımızda</a>'
     )
     chat_icon = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.9 7.9 0 0 1-8 8 9 9 0 0 1-3.7-.8L4 20l1.4-4.1A8 8 0 1 1 20 11.5Z"/><path d="M8.7 10.2c1 2.1 2.3 3.4 4.4 4.4"/></svg>'
-    return f'''<a class="skip" href="#main">İçeriğe geç</a><header class="nav eylus-header"><div class="wrap nav-inner"><a class="wordmark" href="/" aria-label="Eylus ana sayfa"><img src="/assets/eylus-wordmark.png" width="1488" height="252" alt="EYLUS" decoding="async"></a><nav id="primary-nav" class="nav-links" aria-label="Ana menü">{links}</nav><div class="nav-cta"><details class="eylus-nav-contact"><summary class="nav-write">{chat_icon}<span>Bize Yazın</span></summary><div class="eylus-contact-options eylus-contact-nav-options"><a href="https://www.instagram.com/eylustech/" target="_blank" rel="noopener noreferrer">Instagram <small>@eylustech</small></a><a href="https://wa.me/905368163125" target="_blank" rel="noopener noreferrer">WhatsApp <small>Mesaj gönder</small></a></div></details></div><button class="menu-toggle" aria-label="Menüyü aç veya kapat" aria-controls="primary-nav" aria-expanded="false" type="button">☰</button></div></header>'''
+    return f'''<a class="skip" href="#main">İçeriğe geç</a><header class="nav eylus-header"><div class="wrap nav-inner"><a class="wordmark" href="/" aria-label="Eylus ana sayfa"><img src="/assets/eylus-wordmark.png" width="1488" height="252" alt="EYLUS" decoding="async"></a><nav id="primary-nav" class="nav-links" aria-label="Ana menü">{links}</nav><div class="nav-cta"><details class="eylus-nav-contact"><summary class="nav-write">{chat_icon}<span>Bize Yazın</span></summary><div class="eylus-contact-options eylus-contact-nav-options"><a href="https://www.instagram.com/eylustech/" target="_blank" rel="noopener noreferrer">Instagram <small>@eylustech</small></a><a href="https://wa.me/905368163125" target="_blank" rel="noopener noreferrer">WhatsApp <small>Mesaj gönder</small></a><a href="{PHONE}">Telefon <small>Ara</small></a></div></details></div><button class="menu-toggle" aria-label="Menüyü aç veya kapat" aria-controls="primary-nav" aria-expanded="false" type="button">☰</button></div></header>'''
 def footer():
     return f'''<footer class="footer eylus-footer"><div class="wrap">
       <div class="footer-top"><div class="eylus-footer-brand">
@@ -68,7 +71,7 @@ def footer():
       </div>
     </div></footer>'''
 def cta():
-    return '<section class="wrap cta"><div>'+eyebrow('Eylus ile tanışın')+'<h2>Üretiminize birlikte<br>daha yakından bakalım.</h2><p>Önce ürünü keşfedin. Sonra işletmenize uyumunu konuşalım.</p></div><div class="actions">'+button('Demoyu incele','/demo/','light')+'</div></section>'
+    return '<section class="wrap cta"><div>'+eyebrow('Eylus ile tanışın')+'<h2>Üretiminize birlikte<br>daha yakından bakalım.</h2><p>Önce ürünü keşfedin. Sonra işletmenize uyumunu konuşalım.</p></div><div class="actions">'+button('WhatsApp’tan yaz',WHATSAPP_DEMO,'light',True)+button('Telefonla ara',PHONE,'secondary')+'</div></section>'
 def intro(label,title,description):
     return f'<section class="page-hero"><div class="wrap"><div class="breadcrumb"><a href="/">Ana sayfa</a> / {label}</div>{eyebrow(label)}<h1>{title}</h1><p>{description}</p></div></section>'
 FEATURES = [
@@ -741,8 +744,8 @@ EYLUS_HOME_HERO = '''<section class="eylus-home-hero" aria-labelledby="eylus-her
     <h1 id="eylus-hero-heading">Süreçlerinizi<br><em>nasıl takip<br>ediyorsunuz?</em></h1>
     <p class="eylus-hero-intro">Eylus, üretim yapan işletmeler için geliştirilmiş bir yönetim yazılımıdır. Siparişlerinizi, üretim aşamalarınızı ve sevkiyatlarınızı tek sistemden takip edin.</p>
     <div class="eylus-hero-actions">
-      <a class="eylus-hero-button eylus-hero-primary eylus-demo-request" href="https://wa.me/905368163125?text=Merhaba%2C%20Eylus%20icin%20demo%20talep%20ediyorum." target="_blank" rel="noopener noreferrer" aria-label="WhatsApp üzerinden Eylus demo talep et"><span class="eylus-hero-button-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.9 7.9 0 0 1-8 8 9 9 0 0 1-3.7-.8L4 20l1.4-4.1A8 8 0 1 1 20 11.5Z"/><path d="M8.7 10.2c1 2.1 2.3 3.4 4.4 4.4"/></svg></span><span><strong>Demo Talep Et</strong><small>WhatsApp üzerinden hızlıca ulaşın</small></span><span class="eylus-hero-button-arrow" aria-hidden="true">↗</span></a>
-      <a class="eylus-hero-button eylus-hero-secondary" href="/tekstil/"><span class="eylus-hero-button-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span><strong>Çözümleri İnceleyin</strong><small>Sorununuzu seçin, çözümümüzü görün</small></span></a>
+      <a class="eylus-hero-button eylus-hero-primary eylus-demo-request" href="https://wa.me/905368163125?text=Merhaba%2C%20Eylus%20icin%20demo%20talep%20ediyorum." target="_blank" rel="noopener noreferrer" aria-label="WhatsApp üzerinden Eylus demo talep et"><span class="eylus-hero-button-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.9 7.9 0 0 1-8 8 9 9 0 0 1-3.7-.8L4 20l1.4-4.1A8 8 0 1 1 20 11.5Z"/><path d="M8.7 10.2c1 2.1 2.3 3.4 4.4 4.4"/></svg></span><span><strong>WhatsApp’tan yaz</strong><small>Demo için bize ulaşın</small></span></a>
+      <a class="eylus-hero-button eylus-hero-secondary" href="tel:+905368163125"><span class="eylus-hero-button-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4H5a1 1 0 0 0-1 1c0 8 7 15 15 15a1 1 0 0 0 1-1v-3l-4-2-2 2a11 11 0 0 1-6-6l2-2-2-4Z"/></svg></span><span><strong>Telefonla ara</strong><small>0536 816 31 25</small></span></a>
     </div>
   </div></div>
 </section>'''
@@ -842,7 +845,7 @@ PRODUCTION_GUIDE = '''
           <li><strong>Gecikme kontrolü:</strong> Uzun süredir ilerlemeyen işler ve eksik kayıtlar bulunabiliyor mu?</li>
           <li><strong>Mobil erişim:</strong> İşletme dışında olduğunuzda telefonunuzdan güncel durumu görebiliyor musunuz?</li>
         </ul>
-        <p>Özellikle tekstil üretiminde numune ile seri siparişler, renk–beden dağılımları ve teslimat tarihleri birlikte yönetilir. Seçilen programın bu günlük gerçekleri karşılayıp karşılamadığını bir <a href="/demo/">canlı demo</a> üzerinden incelemek, uzun özellik listelerinden daha yararlı olacaktır.</p>
+        <p>Özellikle tekstil üretiminde numune ile seri siparişler, renk–beden dağılımları ve teslimat tarihleri birlikte yönetilir. Seçilen programın bu günlük gerçekleri karşılayıp karşılamadığını demoda incelemek, uzun özellik listelerinden daha yararlı olacaktır.</p>
       </section>
 
       <section id="uretim-takip-sorular" aria-labelledby="guide-faq">
@@ -861,7 +864,7 @@ PRODUCTION_GUIDE = '''
         <p>Üretim sürecini işletmenizin gerçek akışına göre değerlendirin. Eylus'un sipariş, QR, üretim aşaması ve sevkiyat ekranlarını inceleyin.</p>
         <div class="guide-last-actions">
           <a href="/tekstil/" class="guide-button-primary">Eylus çözümlerini görün <span aria-hidden="true">↗</span></a>
-          <a href="/demo/" class="guide-button-secondary">Canlı demoyu inceleyin <span aria-hidden="true">→</span></a>
+          <a href="/demo/" class="guide-button-secondary">Demo seçeneklerini görün <span aria-hidden="true">→</span></a>
         </div>
       </section>
     </div>
@@ -978,7 +981,7 @@ STOCK_GUIDE = '''
         <p>Depolar, konsinye ürünler, siparişler ve üretim takibine yönelik Eylus çözümlerini inceleyin. İşletmenizin ihtiyaçlarını birlikte konuşalım.</p>
         <div class="guide-last-actions">
           <a href="/tekstil/" class="guide-button-primary">Eylus çözümlerini görün <span aria-hidden="true">↗</span></a>
-          <a href="/demo/" class="guide-button-secondary">Canlı demoyu inceleyin <span aria-hidden="true">→</span></a>
+          <a href="/demo/" class="guide-button-secondary">Demo seçeneklerini görün <span aria-hidden="true">→</span></a>
         </div>
       </section>
     </div>
@@ -1083,7 +1086,7 @@ ORDER_GUIDE = '''
           <li><strong>Sevkiyat ve raporlama:</strong> Hazır işler, planlanan teslimatlar ve müşteri bazlı siparişler incelenebiliyor mu?</li>
           <li><strong>Mobil erişim:</strong> Yetkili kullanıcılar ofis dışında da siparişlerin son durumuna ulaşabiliyor mu?</li>
         </ul>
-        <p>Tekstil üretimiyle çalışıyorsanız aynı modelin birden fazla renk ve bedenle sipariş edilmesini örnek alın. Siparişi oluşturun, üretim hareketi kaydedin ve sevkiyat planında nasıl göründüğüne bakın. İşletmenize uygunluğu değerlendirmek için <a href="/demo/">Eylus canlı demosunu</a> inceleyebilirsiniz.</p>
+        <p>Tekstil üretimiyle çalışıyorsanız aynı modelin birden fazla renk ve bedenle sipariş edilmesini örnek alın. Siparişi oluşturun, üretim hareketi kaydedin ve sevkiyat planında nasıl göründüğüne bakın. İşletmenize uygunluğu değerlendirmek için Eylus demosu isteyebilirsiniz.</p>
       </section>
 
       <section id="siparis-sorular" aria-labelledby="order-faq">
@@ -1104,7 +1107,7 @@ ORDER_GUIDE = '''
         <p>Sipariş kaydından üretim aşamalarına ve sevkiyat planına kadar Eylus'un iş akışını inceleyin; işletmenize uygunluğu kendi üretim düzeniniz üzerinden değerlendirin.</p>
         <div class="guide-last-actions">
           <a href="/tekstil/" class="guide-button-primary">Eylus çözümlerini görün <span aria-hidden="true">↗</span></a>
-          <a href="/demo/" class="guide-button-secondary">Canlı demoyu inceleyin <span aria-hidden="true">→</span></a>
+          <a href="/demo/" class="guide-button-secondary">Demo seçeneklerini görün <span aria-hidden="true">→</span></a>
         </div>
       </section>
     </div>
@@ -1230,7 +1233,7 @@ PERSONNEL_GUIDE = '''
         <p>Personel, puantaj, üretim aşamaları ve rapor ekranlarını iş akışınıza göre değerlendirin. Eylus'un işletmeniz için uygun olup olmadığını örnekler üzerinden inceleyin.</p>
         <div class="guide-last-actions">
           <a href="/tekstil/" class="guide-button-primary">Eylus çözümlerini görün <span aria-hidden="true">↗</span></a>
-          <a href="/demo/" class="guide-button-secondary">Canlı demoyu inceleyin <span aria-hidden="true">→</span></a>
+          <a href="/demo/" class="guide-button-secondary">Demo seçeneklerini görün <span aria-hidden="true">→</span></a>
         </div>
       </section>
     </div>
@@ -1355,7 +1358,7 @@ WORK_GUIDE = '''
         <p>Yapılacaklar, siparişler, üretim aşamaları ve sevkiyat planını işletmenizin gerçek iş akışı üzerinden değerlendirin.</p>
         <div class="guide-last-actions">
           <a href="/tekstil/" class="guide-button-primary">Eylus çözümlerini görün <span aria-hidden="true">↗</span></a>
-          <a href="/demo/" class="guide-button-secondary">Canlı demoyu inceleyin <span aria-hidden="true">→</span></a>
+          <a href="/demo/" class="guide-button-secondary">Demo seçeneklerini görün <span aria-hidden="true">→</span></a>
         </div>
       </section>
     </div>
@@ -1496,7 +1499,7 @@ INVOICE_GUIDE = '''
         <p>Sipariş, sevkiyat, fatura taslağı ve muhasebe aktarım ekranlarının işletmenizde nasıl birlikte kullanılabileceğini değerlendirin.</p>
         <div class="guide-last-actions">
           <a href="/tekstil/" class="guide-button-primary">Eylus çözümlerini görün <span aria-hidden="true">↗</span></a>
-          <a href="/demo/" class="guide-button-secondary">Canlı demoyu inceleyin <span aria-hidden="true">→</span></a>
+          <a href="/demo/" class="guide-button-secondary">Demo seçeneklerini görün <span aria-hidden="true">→</span></a>
         </div>
       </section>
     </div>
@@ -1504,7 +1507,91 @@ INVOICE_GUIDE = '''
 </article>
 '''
 
-HOME = EYLUS_HOME_HERO
+FLOW_STEPS = [
+    ('qr-okut.webp', 'Etiketteki QR kodu telefonla okutuluyor', 'QR kodu okutun', 'Personel etiketi okutur. İlgili sipariş telefonda açılır.'),
+    ('asama-kaydet.webp', 'Atölye çalışanı telefondaki üretim adımını seçiyor', 'Aşamayı kaydedin', 'Personel “Süsleme Başladı” gibi yaptığı işlemi seçer. Kayıt üretim geçmişine eklenir.'),
+    ('son-durum.webp', 'Örnek siparişin Son Durum sütununda Süsleme Başladı kaydı', 'Son Durum’u görün', 'Yönetici siparişin son kayıtlı aşamasını listeden görür.'),
+]
+
+def flow_cards():
+    return '<ol class="eylus-flow-grid">'+''.join(
+        f'<li><img src="/assets/flow/{filename}" width="780" height="548" alt="{escape(alt,quote=True)}" loading="lazy" decoding="async">'
+        f'<div class="eylus-flow-copy"><span aria-hidden="true">0{i}</span><h3>{title}</h3><p>{desc}</p></div></li>'
+        for i,(filename,alt,title,desc) in enumerate(FLOW_STEPS,1)
+    )+'</ol>'
+
+HOME_FLOW = (
+    '<section class="eylus-flow wrap" id="siparis-akisi" aria-labelledby="home-flow-title">'
+    +eyebrow('Üç adımda sipariş takibi')
+    +'<h2 id="home-flow-title">Siparişinizin üretimde nerede olduğunu görün.</h2>'
+    +'<p class="eylus-flow-intro">Atölyedeki işlem kayda girince, siparişin son durumunu öğrenmek için telefon açmanız gerekmez.</p>'
+    +flow_cards()
+    +'<p class="eylus-flow-note">Canlandırma ve örnek verilerle hazırlanmış ekran görüntüsü.</p>'
+    +'<a class="eylus-flow-link" href="/tekstil/">Diğer üretim çözümlerini inceleyin <span aria-hidden="true">→</span></a></section>'
+)
+HOME = EYLUS_HOME_HERO + HOME_FLOW
+
+PRODUCTION_GUIDE = PRODUCTION_GUIDE.replace(
+    'Eylus bu nedenle eksik aşama kayıtları ve uzun süre hareketsiz kalan işler için ayrıca kontrol ekranları sunar.</p>',
+    'Eylus bu nedenle eksik aşama kayıtları ve uzun süre hareketsiz kalan işler için ayrıca kontrol ekranları sunar.</p>'
+    +flow_cards()
+    +'<p class="eylus-flow-note">Atölye akışı canlandırılmıştır; ekrandaki veriler örnektir.</p>',
+    1,
+)
+
+ORDER_GUIDE = ORDER_GUIDE.replace(
+    '<p>Bu konunun ayrıntılarını <a href="/uretim-takip-programi/">üretim takip programı rehberimizde</a> de bulabilirsiniz.</p>',
+    '<div class="guide-note"><strong>Örnek:</strong> Müşteriniz bir modelin sevke hazır olup olmadığını soruyor. Sipariş Listesi’nde müşteriyi veya modeli bulun ve ilgili satırın Son Durum sütununa bakın. Ayrıntı gerekiyorsa siparişin üretim geçmişini açın.</div>'
+    '<figure class="eylus-guide-shot"><a href="/assets/solutions/siparis-listesi-onayli.webp" target="_blank" rel="noopener noreferrer" aria-label="Sipariş Listesi ekran görüntüsünü tam boyutta aç">'
+    '<img src="/assets/flow/rehber-son-durum.webp" width="780" height="548" loading="lazy" decoding="async" alt="Eylus Sipariş Listesi’nde kırmızıyla işaretlenmiş Son Durum sütunu"></a>'
+    '<figcaption>Örnek verilerle Eylus Sipariş Listesi. Görsele dokunarak tam ekranı açın.</figcaption></figure>'
+    '<p>Bu konunun ayrıntılarını <a href="/uretim-takip-programi/">üretim takip programı rehberimizde</a> de bulabilirsiniz.</p>',
+    1,
+)
+
+def guide_demo_actions(guide):
+    return guide.replace(
+        '<a href="/demo/" class="guide-button-secondary">Demo seçeneklerini görün <span aria-hidden="true">→</span></a>',
+        f'<a href="{WHATSAPP_DEMO}" target="_blank" rel="noopener noreferrer" class="guide-button-secondary">WhatsApp’tan yaz</a>'
+        f'<a href="{PHONE}" class="guide-button-secondary">Telefonla ara</a>',
+    )
+
+PRODUCTION_GUIDE = guide_demo_actions(PRODUCTION_GUIDE)
+ORDER_GUIDE = guide_demo_actions(ORDER_GUIDE)
+STOCK_GUIDE = guide_demo_actions(STOCK_GUIDE)
+PERSONNEL_GUIDE = guide_demo_actions(PERSONNEL_GUIDE)
+WORK_GUIDE = guide_demo_actions(WORK_GUIDE)
+INVOICE_GUIDE = guide_demo_actions(INVOICE_GUIDE)
+
+CSS += r'''
+.eylus-flow{padding-block:clamp(44px,7vw,86px)}
+.eylus-flow h2{max-width:22ch;font-size:clamp(30px,4.2vw,51px);letter-spacing:-.044em;line-height:1.11;margin:10px 0 14px}
+.eylus-flow-intro{color:var(--muted);max-width:63ch;margin:0 0 26px}
+.eylus-flow-grid,.guide-copy .eylus-flow-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0;padding:0;list-style:none}
+.eylus-flow-grid li,.guide-copy .eylus-flow-grid li{list-style:none;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:0;padding:0}
+.eylus-flow-grid img{display:block;width:100%;height:auto;background:#f7f5fa}
+.eylus-flow-copy{padding:16px 18px 19px}
+.eylus-flow-copy span{display:inline-block;color:var(--deep);background:var(--pale);border-radius:99px;padding:3px 9px;font-size:12px;font-weight:700}
+.eylus-flow-copy h3,.guide-copy .eylus-flow-copy h3{margin:8px 0 5px;font-size:19px;line-height:1.25}
+.eylus-flow-grid .eylus-flow-copy p,.guide-copy .eylus-flow-grid .eylus-flow-copy p{margin:0;font-size:14px;line-height:1.57;color:var(--muted)}
+.eylus-flow .eylus-flow-note,.guide-copy .eylus-flow-note,.eylus-guide-shot figcaption{margin:10px 0 18px;color:var(--muted);font-size:13px}
+.eylus-flow-link{display:inline-block;font-weight:650;color:var(--deep);text-decoration:underline;text-underline-offset:4px}
+.eylus-guide-shot{margin:18px 0 26px;max-width:530px}
+.eylus-guide-shot a{display:block;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.eylus-guide-shot img{display:block;width:100%;height:auto}
+.cta .actions{flex:0 1 285px}
+.cta .actions .secondary{background:transparent;color:#fff;border-color:#9c8bb0}
+.cta .actions .secondary:hover{background:#453657}
+@media(max-width:760px){
+  .eylus-flow-grid,.guide-copy .eylus-flow-grid{grid-template-columns:1fr}
+  .eylus-flow-grid li,.guide-copy .eylus-flow-grid li{display:grid;grid-template-columns:minmax(115px,40%) minmax(0,1fr);align-items:stretch}
+  .eylus-flow-grid img{height:100%;min-height:132px;object-fit:cover}
+  .eylus-flow-grid li:last-child img{object-position:right center}
+  .eylus-flow-copy{padding:12px}
+  .eylus-flow-copy h3,.guide-copy .eylus-flow-copy h3{font-size:17px}
+}
+'''
+
 PRODUCT = intro('Ürün','Bir siparişten<br>bütün üretime.','Siparişin bilgisi, üretimin hareketi ve teslimatın planı. Birbirinden kopuk değil, birlikte.')+'<section class="section"><div class="wrap">'+features()+'<div class="callout">Eylus’un işletmenizdeki kapsamını ve kullanacağınız modülleri birlikte değerlendirelim. Bu site otomatik teklif veya lisans taahhüdü oluşturmaz.</div></div></section>'+TOUR+cta()
 
 # Solution discovery page (public-facing; screenshot slots are intentionally empty until
@@ -1860,8 +1947,14 @@ if(solScreenDialog){
 
 TEXTILE = solution_page()
 WHY = intro('Neden Eylus?','Üretimi yönetmek,<br>ne olduğunu bilmekle başlar.','Eylus’un merkezinde bir ekran değil; o ekrana yansıyan gerçek iş akışı var.')+'<section class="section"><div class="wrap split"><div><p class="origin">“Bu sipariş nerede?” sorusunun cevabı, kişiden kişiye dolaşmak yerine kayıtta olmalı.</p><p>Eylus, tekstil üretimindeki günlük ihtiyaçlardan yola çıkan bir üretim yönetim yazılımıdır. Sipariş bilgisi ile atölyedeki ilerlemeyi aynı bakışta buluşturmayı amaçlar.</p><p>İlk odağımız tekstil. Marka vizyonumuz, üretim yapan işletmelerin süreçlerini daha görünür hale getirmek. Farklı bir sektördeyseniz, uyumu varsaymak yerine iş akışınızı birlikte değerlendirelim.</p></div><div class="value-list"><div><h3>Somut ihtiyaçlar</h3><p>Model, renk, beden, üretim aşaması ve teslim tarihi gibi günlük ayrıntılar.</p></div><div><h3>Birbirine bağlı süreçler</h3><p>Siparişin açılmasından sevkiyata uzanan bir takip yaklaşımı.</p></div><div><h3>Göstererek anlatım</h3><p>Uzun vaatler yerine ürünü inceleme ve işletmenizin ihtiyaçlarını konuşma.</p></div></div></div></section>'+cta()
-DEMO_PAGE = intro('Canlı demo','Önce görün.<br>Sonra kendi üretiminizi düşünün.','Uygulamayı incelerken bu üç soruyu izleyin. Tanıtım sayfasındaki örneklerle mevcut demo uygulaması birbirinden ayrıdır.')+'<section class="section"><div class="wrap"><div class="demo-steps">'+''.join(f'<article class="demo-step"><b>0{i+1}</b><h2>{title}</h2><p>{desc}</p></article>' for i,(title,desc) in enumerate([('Geciken işleri bulun.','Siparişlerin teslim tarihlerini ve üretim durumlarını birlikte inceleyin.'),('Bir siparişi açın.','Ürün detaylarından üretim geçmişine ilerleyin.'),('Teslimat planına bakın.','Yaklaşan teslimatlar ile hazır ürünlerin durumunu karşılaştırın.')]))+'</div><div class="demo-entry"><div><h2>Eylus uygulamasını açın.</h2><p>Mevcut demo ortamı yeni sekmede açılır. Giriş bilgisi istenirse veya erişim sorunu yaşarsanız bizimle iletişime geçin. Bu sayfa otomatik ziyaretçi hesabı oluşturmaz.</p></div>'+button('Canlı uygulamaya git',DEMO,'purple',True)+'</div><div class="callout">Demoya gerçek müşteri, personel, fatura veya ödeme bilgisi girmeyin. Hesap oluşturmadan tanıtımı görmek için <a class="link" href="/#kesfet">etkileşimli örneğe dönün →</a></div></div></section><section class="section soft"><div class="wrap faq"><h2>Demoya geçmeden önce</h2><details><summary>Bu sitedeki paneller gerçek uygulama ekranı mı?</summary><p>Hayır. Bu ilk yayındaki paneller, iş akışını anlatan temsili arayüzlerdir. Sayılar ve siparişler örnektir. Gerçek uygulamayı ayrı demo bağlantısından inceleyebilirsiniz.</p></details><details><summary>Demo bir satın alma işlemi başlatır mı?</summary><p>Bu tanıtım sitesindeki demo bağlantısı herhangi bir ödeme veya abonelik başlatmaz.</p></details><details><summary>Kendi işletmem için görüşebilir miyiz?</summary><p>Evet. İletişim sayfasındaki Eylus Instagram hesabı üzerinden üretim akışınızı anlatabilir ve görüşme talep edebilirsiniz.</p></details></div></section>'
-CONTACT = intro('İletişim','Sizin üretiminizi<br>konuşalım.','Ne üretiyorsunuz, siparişlerinizi nasıl takip ediyorsunuz, en çok nerede zorlanıyorsunuz? Buradan başlayalım.')+'<section class="section"><div class="wrap split"><div><h2>Bir mesajla başlayın.</h2><p>Firma adınızı, üretim alanınızı ve öncelikli ihtiyacınızı paylaşın. Kendi iş akışınız üzerinden Eylus’u değerlendirelim.</p><div class="message">Merhaba, Eylus’u işletmemiz için incelemek istiyoruz. Üretim alanımız: … En çok ihtiyaç duyduğumuz takip konusu: … Görüşme planlayabilir miyiz?</div><p class="note">Yukarıdaki metin yalnızca mesaj örneğidir; otomatik gönderilmez.</p></div><div class="contact-card">'+eyebrow('Eylus — doğrudan iletişim')+f'<strong class="contact-handle">@eylustech</strong><p>Eylus Instagram hesabından mesaj göndererek demo erişimi veya görüşme talep edebilirsiniz.</p>'+button('Instagram’dan yazın',SOCIAL,'purple',True)+'<p class="note" style="margin:20px 0 0">Instagram yeni sekmede açılır ve mesaj göndermek için hesabınıza giriş yapmanız gerekebilir. Bu sitede form veya takvim kaydı oluşturulmaz.</p></div></div></section><section class="section soft" id="gizlilik"><div class="wrap privacy"><h2>Site ve gizlilik bilgisi</h2><p>Bu tanıtım sitesine reklam izleme kodu, analitik çerezi veya bilgi toplama formu eklenmemiştir. Gösterilen siparişler ve sayılar temsili verilerdir.</p><p>Siteyi sunan altyapı, hizmetin çalışması ve güvenliği için teknik erişim kayıtları tutabilir. Instagram ve demo bağlantıları ayrı ortamlara yönlendirir; bu ortamların veri işleme koşulları ayrıdır.</p><p>İletişim kurarken ilk aşamada işletmenizi ve ihtiyacınızı kısaca anlatmanız yeterlidir. Gerçek müşteri listesi, personel bilgisi veya finansal belge göndermeyin.</p></div></section>'
+# Keep old shared URLs useful without surfacing a separate demo page in navigation.
+DEMO_PAGE = (
+    intro('Demo isteyin','İşletmeniz için<br>Eylus’u konuşalım.',
+          'Bize WhatsApp’tan yazın veya telefonla arayın. Demo erişimini görüşmemizin ardından paylaşırız.')
+    +'<section class="section"><div class="wrap"><div class="actions">'
+    +button('WhatsApp’tan yaz',WHATSAPP_DEMO,'purple',True)+button('Telefonla ara',PHONE,'secondary')+ '</div></div></section>'
+)
+CONTACT = intro('İletişim','Sizin üretiminizi<br>konuşalım.','Ne üretiyorsunuz, siparişlerinizi nasıl takip ediyorsunuz, en çok nerede zorlanıyorsunuz? Buradan başlayalım.')+'<section class="section"><div class="wrap split"><div><h2>Bir mesajla başlayın.</h2><p>Firma adınızı, üretim alanınızı ve öncelikli ihtiyacınızı paylaşın. Kendi iş akışınız üzerinden Eylus’u değerlendirelim.</p><div class="message">Merhaba, Eylus’u işletmemiz için incelemek istiyoruz. Üretim alanımız: … En çok ihtiyaç duyduğumuz takip konusu: … Görüşme planlayabilir miyiz?</div><p class="note">Yukarıdaki metin yalnızca mesaj örneğidir; otomatik gönderilmez.</p></div><div class="contact-card">'+eyebrow('Eylus — doğrudan iletişim')+f'<strong class="contact-handle">@eylustech</strong><p>Demo erişimi için WhatsApp’tan yazabilir veya bizi telefonla arayabilirsiniz.</p>'+button('WhatsApp’tan yaz',WHATSAPP_DEMO,'purple',True)+button('Telefonla ara',PHONE,'secondary')+button('Instagram’dan yazın',SOCIAL,'secondary',True)+'<p class="note" style="margin:20px 0 0">Instagram yeni sekmede açılır ve mesaj göndermek için hesabınıza giriş yapmanız gerekebilir. Bu sitede form veya takvim kaydı oluşturulmaz.</p></div></div></section><section class="section soft" id="gizlilik"><div class="wrap privacy"><h2>Site ve gizlilik bilgisi</h2><p>Bu tanıtım sitesine reklam izleme kodu, analitik çerezi veya bilgi toplama formu eklenmemiştir. Gösterilen siparişler ve sayılar temsili verilerdir.</p><p>Siteyi sunan altyapı, hizmetin çalışması ve güvenliği için teknik erişim kayıtları tutabilir. Instagram ve demo bağlantıları ayrı ortamlara yönlendirir; bu ortamların veri işleme koşulları ayrıdır.</p><p>İletişim kurarken ilk aşamada işletmenizi ve ihtiyacınızı kısaca anlatmanız yeterlidir. Gerçek müşteri listesi, personel bilgisi veya finansal belge göndermeyin.</p></div></section>'
 PAGES = {
  '/': ('Üretim Takip ve Yönetim Yazılımı', 'Eylus ile sipariş, üretim, personel, maliyet ve sevkiyat süreçlerinizi tek yerden yönetin. QR ile kolay veri girişi, telefon ve bilgisayardan anlık takip.', HOME),
  '/uretim-takip-programi/': ('Üretim Takip Programı Nedir?', 'Üretim takip programı nedir, QR kodla üretim nasıl izlenir? Sipariş, kesim, dikim ve sevkiyat takibini Eylus örneğiyle öğrenin.', PRODUCTION_GUIDE),
@@ -1873,12 +1966,12 @@ PAGES = {
  '/urun/': ('Ürün ve üretim yönetimi', 'Sipariş, QR, üretim aşamaları, maliyet ve sevkiyat takibi. Eylus ürününü tanıyın.', PRODUCT),
  '/tekstil/': ('Üretim sorunlarına Eylus çözümleri', 'Sipariş takibi, gecikmeler, personel, sevkiyat, maliyet, fatura ve daha fazlası için Eylus çözümlerini keşfedin.', TEXTILE),
  '/neden-eylus/': ('Neden Eylus?', 'Üretimin içinden gelen bir yaklaşım. Eylus’un üretim yönetimi vizyonunu keşfedin.', WHY),
- '/demo/': ('Canlı demo', 'Eylus demo uygulamasına geçin; sipariş, üretim aşaması ve sevkiyat akışını inceleyin.', DEMO_PAGE),
+ '/demo/': ('Eylus demosu', 'WhatsApp’tan yazın veya telefonla arayın; Eylus demosunu işletmenizin ihtiyaçlarına göre görüşelim.', DEMO_PAGE),
  '/iletisim/': ('İletişim ve görüşme', 'Eylus ile iletişime geçin. İşletmenize uygun üretim takibini ve demo erişimini konuşalım.', CONTACT),
 }
 
 # Fingerprint the generated page and its assets on every release to prevent stale local CSS/JS.
-CACHE_VERSION = sha256((CSS + JS + TEXTILE).encode('utf-8')).hexdigest()[:12]
+CACHE_VERSION = sha256((CSS + JS + ''.join(body for _, _, body in PAGES.values())).encode('utf-8')).hexdigest()[:12]
 # Identify the public website and its brand to search engines; never claim
 # reviews, awards, paid plans or other unsupported product information.
 HOME_STRUCTURED_DATA = {
@@ -2006,10 +2099,14 @@ qa.write_text(page('/tekstil/', PAGES['/tekstil/'][0], PAGES['/tekstil/'][1], TE
 (OUT/'assets/site.js').write_text(JS,encoding='utf-8')
 # Publish the approved workshop scene as a first-party, optimized site asset.
 (OUT/'assets/eylus-hero-workshop.webp').write_bytes((Path(__file__).parent/'brand'/'hero-workshop.webp').read_bytes())
+# Copy only the reviewed example crops used by this build.
+(OUT/'assets/flow').mkdir(exist_ok=True)
+for flow_file in [step[0] for step in FLOW_STEPS] + ['rehber-son-durum.webp']:
+    (OUT/'assets/flow'/flow_file).write_bytes((Path(__file__).parent/'flow'/flow_file).read_bytes())
 # Publish approved, frame-free EYLUS assets with all site pages.
 for brand_file in ('eylus-wordmark.png', 'eylus-brand-icon.png'):
     (OUT/'assets'/brand_file).write_bytes((Path(__file__).parent/'brand'/brand_file).read_bytes())
 (OUT/'robots.txt').write_text(f'User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n',encoding='utf-8')
 (OUT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+SITE+p+'</loc></url>' for p in PAGES if p!='/demo/')+'</urlset>',encoding='utf-8')
 (OUT/'404.html').write_text(page('/404.html','Sayfa bulunamadı','Aradığınız sayfa bulunamadı.',intro('404','Bu sayfayı bulamadık.','Ana sayfadan devam edebilirsiniz.')+'<section class="section"><div class="wrap">'+button('Ana sayfaya dön','/')+'</div></section>',True),encoding='utf-8')
-print('Built 6 pages and a 404 page; only public assets in',OUT)
+print(f'Built {len(PAGES)} pages, a QA page, and a 404 page; only public assets in', OUT)
