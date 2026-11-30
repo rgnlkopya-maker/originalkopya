@@ -3,6 +3,10 @@
 {% block viewport %}<meta name="viewport" content="width=device-width, initial-scale=1">{% endblock %}
 {% block extra_css %}
 <style>
+.cash-page .cash-balance strong, .cash-page .cash-account strong {overflow-wrap:anywhere}
+.cash-page .cash-account {text-decoration:none;color:inherit;min-height:90px;box-shadow:0 2px 8px #1322490b}
+.cash-page .cash-account:hover,.cash-page .cash-account.active {border-color:#6999e9;background:#edf4ff}
+.cash-page .cash-account:focus-visible {outline:2px solid #2864bd;outline-offset:2px}
 @media (max-width: 900px) {
   nav.app-navbar > .topbar-grid {display:grid;grid-template-columns:minmax(0,1fr);row-gap:.4rem}
   nav.app-navbar .topbar-center, nav.app-navbar .topbar-right {flex-wrap:wrap;max-width:100%;min-width:0}
@@ -36,26 +40,59 @@
 {% block content %}
 <div class="container-xl py-4 cash-page">
   <header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
-    <div><div class="text-secondary small">YÖNETİM / NAKİT</div><h1 class="h3 mt-1 mb-1">Kasa</h1>
-    <p class="text-secondary mb-0">Seçilen tarihte kayda giren nakit hareketleri. Banka, kart, çek ve senet dahil değildir.</p></div>
-    <form method="get" class="d-flex gap-2 align-items-end cash-date-filter">
-      <div>{{ day_form.gun.label_tag }}{{ day_form.gun }}{{ day_form.gun.errors }}</div>
-      <button class="btn btn-outline-primary" type="submit">Göster</button>
-    </form>
+    <h1 class="h3 mb-0">Kasa</h1>
+    <time datetime="{{ day|date:'Y-m-d' }}">{{ day|date:"d.m.Y" }}</time>
   </header>
   {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
-  {% for total in totals %}
-  <div class="row g-2 mb-3">
-    <div class="col-6 col-sm-4 cash-metric"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Nakit giriş</div><strong class="fs-5 text-success">{{ total.in|floatformat:2 }} {{ total.label }}</strong></div></div></div>
-    <div class="col-6 col-sm-4 cash-metric"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Nakit çıkış</div><strong class="fs-5 text-danger">{{ total.out|floatformat:2 }} {{ total.label }}</strong></div></div></div>
-    <div class="col-12 col-sm-4 cash-metric"><div class="card h-100"><div class="card-body"><div class="small text-secondary">Günün net hareketi</div><strong class="fs-5">{{ total.net|floatformat:2 }} {{ total.label }}</strong></div></div></div>
-  </div>
-  {% endfor %}
-  <div class="small text-secondary mb-3">Net hareket, giriş eksi çıkıştır. Fiziksel kasa bakiyesi değildir; devir tutarı içermez.</div>
+  <nav class="row g-2 mb-3" aria-label="Kasalar">
+    {% for total in totals %}
+    <div class="col-6 col-md-3"><a class="card p-3 h-100 cash-account{% if total.code == selected_total.code %} active{% endif %}"
+      href="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ total.code }}#kasa-hareketleri"{% if total.code == selected_total.code %} aria-current="page"{% endif %}>
+      <span class="small text-secondary">{% if total.code == 'TRY' %}TL nakit kasa{% else %}{{ total.label }} kasa{% endif %}</span>
+      <strong class="fs-5 mt-1">{% if total.closing is not None %}{{ total.closing|floatformat:2 }} {{ total.label }}{% else %}—{% endif %}</strong>
+    </a></div>
+    {% endfor %}
+  </nav>
+  <section class="card mb-3 cash-balance" id="kasa-hareketleri" style="scroll-margin-top:12rem">
+    <div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+        <h2 class="h5 mb-0">{{ selected_total.label }} kasa</h2>
+        <form method="get" class="d-flex gap-2 align-items-end cash-date-filter" action="#kasa-hareketleri">
+          {{ day_form.kasa }}
+          <div>{{ day_form.gun.label_tag }}{{ day_form.gun }}{{ day_form.gun.errors }}</div>
+          <button class="btn btn-outline-primary" type="submit">Göster</button>
+        </form>
+      </div>
+      <div class="row g-2">
+        <div class="col-6 col-md-3"><div class="small text-secondary">Açılış devri</div>
+          <strong>{% if selected_total.opening is not None %}{{ selected_total.opening|floatformat:2 }} {{ selected_total.label }}{% else %}—{% endif %}</strong></div>
+        <div class="col-6 col-md-3"><div class="small text-secondary">Nakit giriş</div>
+          <strong class="text-success">{{ selected_total.in|floatformat:2 }} {{ selected_total.label }}</strong></div>
+        <div class="col-6 col-md-3"><div class="small text-secondary">Nakit çıkış</div>
+          <strong class="text-danger">{{ selected_total.out|floatformat:2 }} {{ selected_total.label }}</strong></div>
+        <div class="col-6 col-md-3"><div class="small text-secondary">{% if is_today %}Güncel bakiye{% else %}Gün sonu bakiyesi{% endif %}</div>
+          <strong>{% if selected_total.closing is not None %}{{ selected_total.closing|floatformat:2 }} {{ selected_total.label }}{% else %}—{% endif %}</strong></div>
+      </div>
+      {% if selected_total.closing is None %}
+      <div class="small text-secondary mt-2">{% if selected_total.seed_date %}İlk açılış: {{ selected_total.seed_date|date:"d.m.Y" }}{% else %}Açılış girilmedi{% endif %}</div>
+      {% endif %}
+    </div>
+  </section>
+  {% if opening_form.currency.field.choices or opening_post %}
+  <details class="card mb-3" {% if opening_post %}open{% endif %}>
+    <summary class="card-header bg-white fw-semibold py-3">İlk açılış tutarını gir</summary>
+    <div class="card-body">
+      <form method="post" class="row g-3 align-items-end">
+        {% csrf_token %}<input type="hidden" name="action" value="opening">
+        {% for field in opening_form %}<div class="col-12 col-sm-4">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+        <div class="col-12"><button class="btn btn-outline-primary" type="submit">Açılışı kaydet</button></div>
+      </form>
+    </div>
+  </details>
+  {% endif %}
   <details class="card mb-3" {% if entry_form.errors %}open{% endif %}>
     <summary class="card-header bg-white fw-semibold py-3">Nakit hareketi ekle</summary>
     <div class="card-body">
-      <p class="small text-secondary">Föydeki onaylı, tarihli nakit tahsilatları ve Maaşlar’daki nakit ödemeler otomatik gelir. Bunları burada tekrar girmeyin.</p>
       <form method="post" class="row g-3 align-items-end">
         {% csrf_token %}{{ entry_form.submission_key }}{{ entry_form.submission_key.errors }}{{ entry_form.non_field_errors }}
         {% for field in entry_form.visible_fields %}
@@ -68,14 +105,14 @@
     </div>
   </details>
   <section class="card">
-    <div class="card-header bg-white py-3"><h2 class="h6 mb-0">{{ day|date:"d.m.Y" }} · Kasa hareketleri</h2></div>
+    <div class="card-header bg-white py-3"><h2 class="h6 mb-0">{{ day|date:"d.m.Y" }} · {{ selected_total.label }} kasa hareketleri</h2></div>
     <div class="table-responsive"><table class="table table-hover align-middle mb-0 cash-table">
-      <thead><tr><th scope="col">Hareket</th><th scope="col">Kaynak</th><th scope="col">Açıklama</th><th scope="col" class="text-end">Tutar</th></tr></thead>
+      <thead><tr><th scope="col">Hareket</th><th scope="col">Kaynak</th><th scope="col">Açıklama</th><th scope="col" class="text-end">Tutar</th><th scope="col" class="text-end">İşlem sonrası bakiye</th></tr></thead>
       <tbody>
       {% for entry in entries %}
         <tr><td data-label="Hareket">{{ entry.title }}</td><td data-label="Kaynak">{{ entry.source }}</td><td data-label="Açıklama">{{ entry.description|default:"—" }}</td>
-        <td data-label="Tutar" class="text-end text-nowrap {% if entry.direction == 'IN' %}text-success{% else %}text-danger{% endif %}">{% if entry.direction == 'IN' %}+{% else %}−{% endif %}{{ entry.amount|floatformat:2 }} {{ entry.currency_label }}</td></tr>
-      {% empty %}<tr><td colspan="4" class="text-secondary py-4">Bu tarih için kayıtlı nakit hareketi yok.</td></tr>{% endfor %}
+        <td data-label="Tutar" class="text-end text-nowrap {% if entry.direction == 'IN' %}text-success{% else %}text-danger{% endif %}">{% if entry.direction == 'IN' %}+{% else %}−{% endif %}{{ entry.amount|floatformat:2 }} {{ entry.currency_label }}</td><td data-label="Bakiye" class="text-end text-nowrap">{% if entry.balance is not None %}{{ entry.balance|floatformat:2 }} {{ entry.currency_label }}{% else %}—{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="5" class="text-secondary py-4">Bu tarih için kayıtlı nakit hareketi yok.</td></tr>{% endfor %}
       </tbody>
     </table></div>
   </section>

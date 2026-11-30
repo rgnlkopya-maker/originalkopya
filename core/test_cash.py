@@ -12,7 +12,7 @@ from django.utils import timezone
 from attendance.models import SalaryPeriod, SalaryTransaction
 from product_cards.models import ShowroomDraft
 from product_cards.payment_models import ShowroomPayment
-from .models import CashEntry
+from .models import CashEntry, CashOpeningBalance
 from .cash_views import cash_page
 
 
@@ -52,7 +52,7 @@ class CashPageTests(TestCase):
         self.assertFalse(CashEntry.objects.exists())
         for member in (self.owner, self.manager):
             self.unlock(member)
-            self.assertContains(self.client.get(self.url), "Kasa hareketleri")
+            self.assertContains(self.client.get(self.url), "kasa hareketleri")
 
     def test_only_actual_cash_on_selected_date_and_currency_separation(self):
         folio = ShowroomDraft.objects.create(created_by=self.manager, status="APPROVED", currency="USD")
@@ -70,18 +70,23 @@ class CashPageTests(TestCase):
                                              voided_at=voided, recorded_by=self.manager)
         self.unlock(self.manager)
         response = self.client.get(self.url, {"gun": self.day.isoformat()})
-        self.assertEqual(len(response.context["entries"]), 2)
-        self.assertEqual(response.context["totals"], [
-            {"label": "TL", "in": Decimal(0), "out": Decimal(200), "net": Decimal(-200)},
-            {"label": "USD", "in": Decimal(123), "out": Decimal(0), "net": Decimal(123)},
-        ])
+        self.assertEqual(len(response.context["entries"]), 1)
+        self.assertEqual(response.context["entries"][0]["currency"], "TRY")
+        totals = {row["code"]: row for row in response.context["totals"]}
+        self.assertEqual(set(totals), {"TRY", "USD", "EUR", "GBP"})
+        self.assertEqual((totals["TRY"]["net"], totals["USD"]["net"]), (Decimal(-200), Decimal(123)))
+        self.assertIsNone(totals["TRY"]["closing"])
+        self.assertIsNone(totals["USD"]["closing"])
+        usd = self.client.get(self.url, {"gun": self.day.isoformat(), "kasa": "USD"})
+        self.assertEqual([entry["currency"] for entry in usd.context["entries"]], ["USD"])
+        self.assertContains(usd, 'name="kasa" value="USD"')
         self.assertIn("no-store", response["Cache-Control"])
 
     def test_form_creates_once_and_rejects_future_and_nonpositive_entries(self):
         self.unlock(self.manager)
         for _ in range(2):
             self.assertRedirects(self.client.post(self.url, self.data),
-                                 f"{self.url}?gun={self.day.isoformat()}", fetch_redirect_response=False)
+                                 f"{self.url}?gun={self.day.isoformat()}&kasa=TRY", fetch_redirect_response=False)
         self.assertEqual(CashEntry.objects.count(), 1)
         self.assertContains(self.client.get(self.url), "Ambalaj")
         self.assertEqual(self.client.post(self.url, {**self.data, "amount": "0"}).status_code, 400)
@@ -99,3 +104,56 @@ class CashPageTests(TestCase):
         session["_salary_last_activity"] = timezone.now().timestamp()
         session.save()
         self.assertEqual(client.post(self.url, self.data).status_code, 403)
+
+    def test_opening_carries_by_currency_and_excludes_before_anchor(self):
+        anchor = self.day - timedelta(days=3)
+        CashOpeningBalance.objects.create(date=anchor, currency="TRY", amount=5000, recorded_by=self.manager)
+        CashOpeningBalance.objects.create(date=anchor, currency="USD", amount=200, recorded_by=self.manager)
+        for date, currency, direction, amount in [
+            (anchor - timedelta(days=1), "TRY", "IN", 9999),
+            (anchor, "TRY", "OUT", 200),
+            (anchor + timedelta(days=1), "USD", "IN", 75),
+            (self.day, "TRY", "IN", 500),
+        ]:
+            CashEntry.objects.create(date=date, currency=currency, direction=direction, amount=amount,
+                                     description="Test", recorded_by=self.manager, submission_key=uuid4())
+        folio = ShowroomDraft.objects.create(created_by=self.manager, status="APPROVED", currency="TRY")
+        ShowroomPayment.objects.create(draft=folio, entry_type="COLLECTION", method="CASH", amount=300,
+                                       payment_date=anchor + timedelta(days=1))
+        period = SalaryPeriod.objects.create(user=self.worker, year=self.day.year, month=self.day.month, base_net=1000)
+        SalaryTransaction.objects.create(period=period, amount=100, method="cash", paid_on=anchor, recorded_by=self.manager)
+        self.unlock(self.manager)
+        def totals(day):
+            return {row["label"]: row for row in self.client.get(self.url, {"gun": day.isoformat()}).context["totals"]}
+        self.assertIsNone(totals(anchor - timedelta(days=1))["TL"]["closing"])
+        self.assertEqual(totals(anchor)["TL"]["opening"], Decimal(5000))
+        self.assertEqual(totals(anchor)["TL"]["closing"], Decimal(4700))
+        self.assertEqual(totals(anchor + timedelta(days=2))["TL"]["closing"], Decimal(5000))
+        today = totals(self.day)
+        self.assertEqual((today["TL"]["opening"], today["TL"]["closing"]), (Decimal(5000), Decimal(5500)))
+        self.assertEqual((today["USD"]["opening"], today["USD"]["closing"]), (Decimal(275), Decimal(275)))
+
+    def test_setup_accepts_zero_and_cannot_overwrite(self):
+        self.unlock(self.manager)
+        data = {"action": "opening", "currency": "TRY", "date": self.day.isoformat(), "amount": "0"}
+        self.assertEqual(self.client.post(self.url, {**data, "amount": "-15.00"}).status_code, 400)
+        self.assertEqual(self.client.post(self.url, {**data, "date": (self.day + timedelta(days=1)).isoformat()}).status_code, 400)
+        self.assertRedirects(self.client.post(self.url, data), f"{self.url}?gun={self.day.isoformat()}&kasa=TRY",
+                             fetch_redirect_response=False)
+        self.assertEqual(self.client.post(self.url, {**data, "amount": "1000"}).status_code, 400)
+        self.assertEqual(CashOpeningBalance.objects.get(currency="TRY").amount, Decimal(0))
+        self.assertEqual(self.client.get(self.url).context["totals"][0]["closing"], Decimal(0))
+
+    def test_each_row_reports_balance_and_last_row_matches_selected_card(self):
+        CashOpeningBalance.objects.create(date=self.day, currency="EUR", amount=100, recorded_by=self.manager)
+        for currency, direction, amount in [("EUR", "IN", 20), ("USD", "IN", 999), ("EUR", "OUT", 15), ("EUR", "IN", 5)]:
+            CashEntry.objects.create(date=self.day, currency=currency, direction=direction, amount=amount,
+                                     description="Test", recorded_by=self.manager, submission_key=uuid4())
+        self.unlock(self.manager)
+        r = self.client.get(self.url, {"gun": self.day.isoformat(), "kasa": "EUR"})
+        self.assertEqual([entry["balance"] for entry in r.context["entries"]], [Decimal(120), Decimal(105), Decimal(110)])
+        self.assertEqual(r.context["selected_total"]["closing"], Decimal(110))
+        self.assertContains(r, "İşlem sonrası bakiye")
+        self.assertContains(r, "text-success")
+        self.assertContains(r, "text-danger")
+        self.assertContains(r, "GBP kasa")
