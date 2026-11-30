@@ -94,6 +94,31 @@ class CashPageTests(TestCase):
             **self.data, "date": (self.day + timedelta(days=1)).isoformat()}).status_code, 400)
         self.assertEqual(CashEntry.objects.count(), 1)
 
+    def test_manual_entries_use_current_drawer_and_hide_currency_picker(self):
+        self.unlock(self.manager)
+        for code, label in CashEntry.CURRENCIES:
+            with self.subTest(drawer=code):
+                url = f"{self.url}?kasa={code}"
+                page = self.client.get(url)
+                self.assertNotIn("currency", page.context["entry_form"].fields)
+                self.assertContains(page, f"{label} kasası · Nakit hareketi ekle")
+                key = uuid4()
+                entry = {**self.data, "submission_key": str(key)}
+                entry.pop("currency")
+                self.assertRedirects(self.client.post(url, entry),
+                                     f"{self.url}?gun={self.day.isoformat()}&kasa={code}",
+                                     fetch_redirect_response=False)
+                self.assertEqual(CashEntry.objects.get(submission_key=key).currency, code)
+        key = uuid4()
+        self.assertEqual(self.client.post(f"{self.url}?kasa=EUR", {
+            **self.data, "currency": "GBP", "submission_key": str(key)}).status_code, 400)
+        self.assertFalse(CashEntry.objects.filter(submission_key=key).exists())
+        saved = CashEntry.objects.get(currency="EUR")
+        self.assertEqual(self.client.post(f"{self.url}?kasa=GBP", {
+            **self.data, "currency": "GBP", "submission_key": str(saved.submission_key)}).status_code, 400)
+        self.assertEqual(self.client.post(f"{self.url}?kasa=BAD", {**self.data, "submission_key": str(uuid4())}).status_code, 400)
+        self.assertEqual(CashEntry.objects.count(), 4)
+
     def test_post_requires_csrf(self):
         from django.test import Client
         client = Client(enforce_csrf_checks=True)

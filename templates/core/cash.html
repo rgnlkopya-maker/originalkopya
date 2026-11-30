@@ -110,11 +110,11 @@
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content rounded-4">
         <div class="modal-header">
-          <h2 class="cash-panel-title" id="cash-entry-title">Nakit hareketi ekle</h2>
+          <h2 class="cash-panel-title" id="cash-entry-title">{{ selected_total.label }} kasası · Nakit hareketi ekle</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
         </div>
         <div class="modal-body">
-          <form method="post" class="row g-3">
+          <form method="post" action="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ selected_total.code }}" class="row g-3">
             {% csrf_token %}{{ entry_form.submission_key }}{{ entry_form.submission_key.errors }}{{ entry_form.non_field_errors }}
             {% for field in entry_form.visible_fields %}
             <div class="{% if field.name == 'description' %}col-12{% else %}col-12 col-sm-6{% endif %}">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>

@@ -23,13 +23,13 @@ class CashEntryForm(forms.ModelForm):
 
     class Meta:
         model = CashEntry
-        fields = ("date", "direction", "currency", "amount", "description")
+        fields = ("date", "direction", "amount", "description")
         widgets = {
             "date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "amount": forms.NumberInput(attrs={"min": "0.01", "step": "0.01"}),
         }
         labels = {
-            "date": "Hareket tarihi", "direction": "Hareket", "currency": "Para birimi",
+            "date": "Hareket tarihi", "direction": "Hareket",
             "amount": "Tutar", "description": "Açıklama",
         }
         localized_fields = ()
@@ -37,7 +37,7 @@ class CashEntryForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for name in self.Meta.fields:
-            self.fields[name].widget.attrs["class"] = "form-select" if name in ("direction", "currency") else "form-control"
+            self.fields[name].widget.attrs["class"] = "form-select" if name == "direction" else "form-control"
 
     def clean_amount(self):
         amount = self.cleaned_data["amount"]
@@ -164,9 +164,8 @@ def cash_page(request):
         raise PermissionDenied
     today = timezone.localdate()
     currencies = dict(CashEntry.CURRENCIES)
-    selected = request.GET.get("kasa", "TRY")
-    if selected not in currencies:
-        selected = "TRY"
+    requested_currency = request.GET.get("kasa", "TRY")
+    selected = requested_currency if requested_currency in currencies else "TRY"
     day_form = DayForm(
         {"gun": request.GET["gun"], "kasa": selected} if "gun" in request.GET else None,
         initial={"gun": today, "kasa": selected},
@@ -193,16 +192,24 @@ def cash_page(request):
             return cash_redirect(data["date"], data["currency"])
     entry_form = CashEntryForm(
         request.POST if request.method == "POST" and not opening_post else None,
-        initial={"date": min(day, today), "direction": "OUT", "currency": selected, "submission_key": uuid4()},
+        initial={"date": min(day, today), "direction": "OUT", "submission_key": uuid4()},
     )
     if request.method == "POST" and not opening_post and entry_form.is_valid():
-        _, created = CashEntry.objects.get_or_create(
-            submission_key=entry_form.cleaned_data["submission_key"],
-            defaults={**{field: entry_form.cleaned_data[field] for field in entry_form.Meta.fields},
-                      "recorded_by": request.user},
-        )
-        messages.success(request, "Kasa hareketi kaydedildi." if created else "Bu kayıt daha önce işlendi.")
-        return cash_redirect(entry_form.cleaned_data["date"], entry_form.cleaned_data["currency"])
+        if requested_currency not in currencies:
+            entry_form.add_error(None, "Geçerli bir kasa seçin.")
+        elif request.POST.get("currency", selected) != selected:
+            entry_form.add_error(None, "Seçili kasa değişti. Sayfayı yenileyip tekrar deneyin.")
+        else:
+            entry, created = CashEntry.objects.get_or_create(
+                submission_key=entry_form.cleaned_data["submission_key"],
+                defaults={**{field: entry_form.cleaned_data[field] for field in entry_form.Meta.fields},
+                          "currency": selected, "recorded_by": request.user},
+            )
+            if entry.currency != selected:
+                entry_form.add_error(None, "Bu form başka bir kasa için daha önce kullanıldı. Sayfayı yenileyip tekrar deneyin.")
+            else:
+                messages.success(request, "Kasa hareketi kaydedildi." if created else "Bu kayıt daha önce işlendi.")
+                return cash_redirect(entry.date, selected)
     entries, totals = cash_day(day, seeds)
     selected_total = next(total for total in totals if total["code"] == selected)
     entries = [entry for entry in entries if entry["currency"] == selected]
