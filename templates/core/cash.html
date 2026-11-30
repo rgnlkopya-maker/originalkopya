@@ -37,6 +37,14 @@
       <strong>{% if total.closing is not None %}{{ total.closing|floatformat:2 }} {{ total.label }}{% else %}—{% endif %}</strong>
     </a>
     {% endfor %}
+    <a class="cash-account d-flex align-items-center justify-content-between gap-2"
+      href="{% url 'instrument_list' %}?kind=CHECK&amp;kind=CK_CUST&amp;kind=CK_END&amp;kind=CK_OWN&amp;direction=IN&amp;status=PORTFOLIO">
+      <small>Çek Kasası</small><i class="bi bi-arrow-right" aria-hidden="true"></i>
+    </a>
+    <a class="cash-account d-flex align-items-center justify-content-between gap-2"
+      href="{% url 'instrument_list' %}?kind=NOTE&amp;kind=NT_CUST&amp;kind=NT_END&amp;kind=NT_OWN&amp;direction=IN&amp;status=PORTFOLIO">
+      <small>Senet Kasası</small><i class="bi bi-arrow-right" aria-hidden="true"></i>
+    </a>
   </nav>
   <section class="cash-panel p-3" id="kasa-hareketleri">
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
