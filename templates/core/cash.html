@@ -16,8 +16,9 @@
 .cash-page label{display:block;font-size:12px;font-weight:750;color:#57677f;margin-bottom:4px}
 .cash-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid #eef1f6}
 .cash-metrics strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.cash-action{margin-top:8px;background:#fff;border:1px solid #e4eaf2;border-radius:15px;padding:14px}
-.cash-action summary{cursor:pointer;font-weight:800;color:#283c57}
+.cash-opening-btn{display:inline-grid;place-items:center;border:1px solid #dae4f4;border-radius:7px;background:#f6f9ff;color:#3266b1;min-width:24px;min-height:24px;line-height:1;padding:0}
+.cash-opening-btn:hover,.cash-opening-btn:focus-visible{background:#e9f1ff;color:#0750ca}
+.cash-entry-btn{font-size:11px;padding:2px 6px;white-space:nowrap}
 .cash-table{border-collapse:collapse;width:100%;min-width:535px}
 .cash-table th{background:#f8fafd;color:#6f7e96;font-size:10px;padding:12px 9px;text-align:left}
 .cash-table td{padding:12px 9px;border-top:1px solid #eef1f6;font-size:12px;overflow-wrap:anywhere}
@@ -56,7 +57,14 @@
       </form>
     </div>
     <div class="cash-metrics">
-      <div><small>Açılış devri</small>
+      <div>
+        <div class="d-flex align-items-center gap-1">
+          <small>Açılış devri</small>
+          {% if not selected_total.seed_date %}
+          <button type="button" class="cash-opening-btn" data-bs-toggle="modal" data-bs-target="#cash-opening-modal"
+            aria-label="İlk açılış tutarı ekle" title="İlk açılış tutarı ekle"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+          {% endif %}
+        </div>
         <strong>{% if selected_total.opening is not None %}{{ selected_total.opening|floatformat:2 }} {{ selected_total.label }}{% else %}—{% endif %}</strong></div>
       <div><small>Nakit giriş</small>
         <strong class="text-success">{{ selected_total.in|floatformat:2 }} {{ selected_total.label }}</strong></div>
@@ -66,43 +74,65 @@
         <strong>{% if selected_total.closing is not None %}{{ selected_total.closing|floatformat:2 }} {{ selected_total.label }}{% else %}—{% endif %}</strong></div>
     </div>
   </section>
-  {% if opening_form.currency.field.choices or opening_post %}
-  <details class="cash-action mb-3" {% if opening_post %}open{% endif %}>
-    <summary>İlk açılış tutarını gir</summary>
-    <div class="pt-3">
-      <form method="post" class="row g-3 align-items-end">
-        {% csrf_token %}<input type="hidden" name="action" value="opening">
-        {% for field in opening_form %}<div class="col-12 col-sm-4">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
-        <div class="col-12"><button class="btn btn-outline-primary" type="submit">Açılışı kaydet</button></div>
-      </form>
-    </div>
-  </details>
-  {% endif %}
-  <details class="cash-action mb-3" {% if entry_form.errors %}open{% endif %}>
-    <summary>Nakit hareketi ekle</summary>
-    <div class="pt-3">
-      <form method="post" class="row g-3 align-items-end">
-        {% csrf_token %}{{ entry_form.submission_key }}{{ entry_form.submission_key.errors }}{{ entry_form.non_field_errors }}
-        {% for field in entry_form.visible_fields %}
-          <div class="{% if field.name == 'description' %}col-12 col-lg-4{% else %}col-6 col-lg{% endif %}">
-            {{ field.label_tag }}{{ field }}{{ field.errors }}
-          </div>
-        {% endfor %}
-        <div class="col-12"><button class="btn btn-primary" type="submit">Hareketi kaydet</button></div>
-      </form>
-    </div>
-  </details>
   <section class="cash-panel overflow-hidden">
     <div class="p-3"><h2 class="cash-panel-title">{{ day|date:"d.m.Y" }} · {{ selected_total.label }} kasa hareketleri</h2></div>
     <div class="table-responsive"><table class="cash-table">
       <thead><tr><th scope="col">Hareket</th><th scope="col">Kaynak</th><th scope="col">Açıklama</th><th scope="col" class="text-end">Tutar</th><th scope="col" class="text-end">İşlem sonrası bakiye</th></tr></thead>
       <tbody>
       {% for entry in entries %}
-        <tr><td>{{ entry.title }}</td><td>{{ entry.source }}</td><td>{{ entry.description|default:"—" }}</td>
+        <tr><td>{{ entry.title }}<div class="mt-1"><button type="button" class="btn btn-outline-primary cash-entry-btn" data-bs-toggle="modal" data-bs-target="#cash-entry-modal"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nakit hareketi ekle</button></div></td><td>{{ entry.source }}</td><td>{{ entry.description|default:"—" }}</td>
         <td class="text-end cash-money {% if entry.direction == 'IN' %}text-success{% else %}text-danger{% endif %}">{% if entry.direction == 'IN' %}+{% else %}−{% endif %}{{ entry.amount|floatformat:2 }} {{ entry.currency_label }}</td><td class="text-end cash-money">{% if entry.balance is not None %}{{ entry.balance|floatformat:2 }} {{ entry.currency_label }}{% else %}—{% endif %}</td></tr>
-      {% empty %}<tr><td colspan="5" class="text-secondary py-4">Bu tarih için kayıtlı nakit hareketi yok.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="5" class="text-secondary py-4">Bu tarih için kayıtlı nakit hareketi yok.<div class="mt-2"><button type="button" class="btn btn-outline-primary cash-entry-btn" data-bs-toggle="modal" data-bs-target="#cash-entry-modal"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nakit hareketi ekle</button></div></td></tr>{% endfor %}
       </tbody>
     </table></div>
   </section>
+  {% if not selected_total.seed_date or opening_post %}
+  <div class="modal fade" id="cash-opening-modal" tabindex="-1" aria-labelledby="cash-opening-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content rounded-4">
+        <div class="modal-header">
+          <h2 class="cash-panel-title" id="cash-opening-title">İlk açılış tutarı ekle</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+        </div>
+        <div class="modal-body">
+          <form method="post" class="row g-3">
+            {% csrf_token %}<input type="hidden" name="action" value="opening">
+            {{ opening_form.non_field_errors }}
+            {% for field in opening_form %}<div class="col-12">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+            <div class="col-12"><button class="btn btn-primary" type="submit">Açılışı kaydet</button></div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+  <div class="modal fade" id="cash-entry-modal" tabindex="-1" aria-labelledby="cash-entry-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content rounded-4">
+        <div class="modal-header">
+          <h2 class="cash-panel-title" id="cash-entry-title">Nakit hareketi ekle</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+        </div>
+        <div class="modal-body">
+          <form method="post" class="row g-3">
+            {% csrf_token %}{{ entry_form.submission_key }}{{ entry_form.submission_key.errors }}{{ entry_form.non_field_errors }}
+            {% for field in entry_form.visible_fields %}
+            <div class="{% if field.name == 'description' %}col-12{% else %}col-12 col-sm-6{% endif %}">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+            {% endfor %}
+            <div class="col-12"><button class="btn btn-primary" type="submit">Hareketi kaydet</button></div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
+{% endblock %}
+{% block extra_js %}
+{{ block.super }}
+{% if opening_post or entry_form.errors %}
+<script>
+  const cashInvalidForm = document.getElementById("{% if opening_post %}cash-opening-modal{% else %}cash-entry-modal{% endif %}");
+  if (cashInvalidForm) bootstrap.Modal.getOrCreateInstance(cashInvalidForm).show();
+</script>
+{% endif %}
 {% endblock %}

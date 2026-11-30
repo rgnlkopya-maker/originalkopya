@@ -178,6 +178,7 @@ def cash_page(request):
     seeds = list(CashOpeningBalance.objects.all())
     opening_post = request.method == "POST" and request.POST.get("action") == "opening"
     opening_form = CashOpeningForm(request.POST if opening_post else None,
+                                  auto_id="id_cash_opening_%s",
                                   configured={seed.currency for seed in seeds},
                                   initial={"date": min(day, today), "currency": selected})
     if opening_post and opening_form.is_valid():
