@@ -1,87 +1,67 @@
 {% extends "base.html" %}
 {% block page_title %}<title>Kasa | MoliApp</title>{% endblock %}
-{% block viewport %}<meta name="viewport" content="width=device-width, initial-scale=1">{% endblock %}
 {% block extra_css %}
 <style>
-.cash-page .cash-balance strong, .cash-page .cash-account strong {overflow-wrap:anywhere}
-.cash-page .cash-account {text-decoration:none;color:inherit;min-height:90px;box-shadow:0 2px 8px #1322490b}
-.cash-page .cash-account:hover,.cash-page .cash-account.active {border-color:#6999e9;background:#edf4ff}
-.cash-page .cash-account:focus-visible {outline:2px solid #2864bd;outline-offset:2px}
-@media (max-width: 900px) {
-  nav.app-navbar > .topbar-grid {display:grid;grid-template-columns:minmax(0,1fr);row-gap:.4rem}
-  nav.app-navbar .topbar-center, nav.app-navbar .topbar-right {flex-wrap:wrap;max-width:100%;min-width:0}
-  nav.app-navbar .topbar-right {justify-self:end;justify-content:flex-end}
-  nav.app-navbar .dropdown-menu {max-width:calc(100vw - 24px)}
-  nav.app-navbar .topbar-center > .main-menu-dropdown {position:static}
-  nav.app-navbar .topbar-center > .main-menu-dropdown > .dropdown-menu.show {
-    inset:100% 8px auto 8px!important;transform:none!important;width:auto;min-width:0;
-    max-width:none;max-height:min(60vh,28rem);overflow:auto
-  }
-}
-@media (max-width: 575.98px) {
-  nav.app-navbar .topbar-center {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  nav.app-navbar .topbar-center .main-menu-btn {width:100%;justify-content:space-between}
-  .cash-page {padding-top:1rem!important}
-  .cash-page .cash-metric .card-body {padding:.7rem}
-  .cash-page .cash-metric strong {font-size:1rem!important;overflow-wrap:anywhere}
-  .cash-page .cash-date-filter {width:100%}
-  .cash-page .cash-date-filter > div {flex:1;min-width:0}
-  .cash-page input, .cash-page select {font-size:16px;min-width:0;max-width:100%}
-  .cash-page .cash-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .cash-page .cash-table tbody, .cash-page .cash-table tr {display:block}
-  .cash-page .cash-table tr {padding:.6rem .8rem;border-bottom:1px solid var(--bs-border-color)}
-  .cash-page .cash-table tr:last-child {border-bottom:0}
-  .cash-page .cash-table td {display:grid;grid-template-columns:5rem minmax(0,1fr);gap:.45rem;padding:.3rem 0;border:0;text-align:start!important;white-space:normal!important;overflow-wrap:anywhere}
-  .cash-page .cash-table td[data-label]::before {content:attr(data-label);font-size:.8rem;color:var(--bs-secondary-color)}
-  .cash-page .cash-table td[colspan] {display:block;padding:.6rem 0!important}
-}
+.cash-page{max-width:1250px;margin:18px auto;padding:0 12px 48px}
+#mainContent .cash-title{font-size:27px;font-weight:800;color:#14233a;margin:0 0 18px}
+.cash-accounts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:22px}
+.cash-account{display:block;min-width:0;border:1px solid #e4eaf2;background:#fff;border-radius:18px;padding:19px;box-shadow:0 6px 25px #152b4809;color:#24344b;text-decoration:none}
+.cash-account:hover,.cash-account:focus-visible{border-color:#91b5ee;color:#194b83}
+.cash-account[aria-current]{border-color:#93b5ee;background:#f5f9ff}
+.cash-account small,.cash-metrics small{display:block;color:#748299;font-weight:700}
+.cash-account strong{display:block;font-size:clamp(18px,1.9vw,25px);margin-top:8px;color:#182c47;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.cash-panel{background:#fff;border:1px solid #e4eaf2;border-radius:18px;box-shadow:0 6px 25px #152b4809;margin-bottom:14px}
+.cash-panel-title{font-size:16px;font-weight:800;color:#203451;margin:0}
+.cash-filter{display:flex;flex-wrap:wrap;align-items:end;gap:9px}
+.cash-page label{display:block;font-size:12px;font-weight:750;color:#57677f;margin-bottom:4px}
+.cash-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid #eef1f6}
+.cash-metrics strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cash-action{margin-top:8px;background:#fff;border:1px solid #e4eaf2;border-radius:15px;padding:14px}
+.cash-action summary{cursor:pointer;font-weight:800;color:#283c57}
+.cash-table{border-collapse:collapse;width:100%;min-width:535px}
+.cash-table th{background:#f8fafd;color:#6f7e96;font-size:10px;padding:12px 9px;text-align:left}
+.cash-table td{padding:12px 9px;border-top:1px solid #eef1f6;font-size:12px;overflow-wrap:anywhere}
+.cash-money{font-variant-numeric:tabular-nums;font-weight:750;white-space:nowrap}
+#kasa-hareketleri{scroll-margin-top:80px}
+@media(max-width:700px){#mainContent .cash-title{font-size:21px}.cash-accounts,.cash-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.cash-account{padding:13px 15px}}
 </style>
 {% endblock %}
 {% block content %}
-<div class="container-xl py-4 cash-page">
-  <header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
-    <h1 class="h3 mb-0">Kasa</h1>
-    <time datetime="{{ day|date:'Y-m-d' }}">{{ day|date:"d.m.Y" }}</time>
-  </header>
+<div class="cash-page">
+  <h1 class="cash-title">Kasa</h1>
   {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
-  <nav class="row g-2 mb-3" aria-label="Kasalar">
+  <nav class="cash-accounts" aria-label="Kasalar">
     {% for total in totals %}
-    <div class="col-6 col-md-3"><a class="card p-3 h-100 cash-account{% if total.code == selected_total.code %} active{% endif %}"
-      href="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ total.code }}#kasa-hareketleri"{% if total.code == selected_total.code %} aria-current="page"{% endif %}>
-      <span class="small text-secondary">{% if total.code == 'TRY' %}TL nakit kasa{% else %}{{ total.label }} kasa{% endif %}</span>
-      <strong class="fs-5 mt-1">{% if total.closing is not None %}{{ total.closing|floatformat:2 }} {{ total.label }}{% else %}—{% endif %}</strong>
-    </a></div>
+    <a class="cash-account" href="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ total.code }}#kasa-hareketleri"{% if total.code == selected_total.code %} aria-current="page"{% endif %}>
+      <small>{% if total.code == 'TRY' %}TL nakit kasa{% else %}{{ total.label }} kasa{% endif %}</small>
+      <strong>{% if total.closing is not None %}{{ total.closing|floatformat:2 }} {{ total.label }}{% else %}—{% endif %}</strong>
+    </a>
     {% endfor %}
   </nav>
-  <section class="card mb-3 cash-balance" id="kasa-hareketleri" style="scroll-margin-top:12rem">
-    <div class="card-body">
-      <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
-        <h2 class="h5 mb-0">{{ selected_total.label }} kasa</h2>
-        <form method="get" class="d-flex gap-2 align-items-end cash-date-filter" action="#kasa-hareketleri">
-          {{ day_form.kasa }}
-          <div>{{ day_form.gun.label_tag }}{{ day_form.gun }}{{ day_form.gun.errors }}</div>
-          <button class="btn btn-outline-primary" type="submit">Göster</button>
-        </form>
-      </div>
-      <div class="row g-2">
-        <div class="col-6 col-md-3"><div class="small text-secondary">Açılış devri</div>
-          <strong>{% if selected_total.opening is not None %}{{ selected_total.opening|floatformat:2 }} {{ selected_total.label }}{% else %}—{% endif %}</strong></div>
-        <div class="col-6 col-md-3"><div class="small text-secondary">Nakit giriş</div>
-          <strong class="text-success">{{ selected_total.in|floatformat:2 }} {{ selected_total.label }}</strong></div>
-        <div class="col-6 col-md-3"><div class="small text-secondary">Nakit çıkış</div>
-          <strong class="text-danger">{{ selected_total.out|floatformat:2 }} {{ selected_total.label }}</strong></div>
-        <div class="col-6 col-md-3"><div class="small text-secondary">{% if is_today %}Güncel bakiye{% else %}Gün sonu bakiyesi{% endif %}</div>
-          <strong>{% if selected_total.closing is not None %}{{ selected_total.closing|floatformat:2 }} {{ selected_total.label }}{% else %}—{% endif %}</strong></div>
-      </div>
-      {% if selected_total.closing is None %}
-      <div class="small text-secondary mt-2">{% if selected_total.seed_date %}İlk açılış: {{ selected_total.seed_date|date:"d.m.Y" }}{% else %}Açılış girilmedi{% endif %}</div>
-      {% endif %}
+  <section class="cash-panel p-3" id="kasa-hareketleri">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
+      <h2 class="cash-panel-title">{% if selected_total.code == 'TRY' %}TL nakit kasa{% else %}{{ selected_total.label }} kasa{% endif %}</h2>
+      <form method="get" class="cash-filter" action="#kasa-hareketleri">
+        {{ day_form.kasa }}
+        <div>{{ day_form.gun.label_tag }}{{ day_form.gun }}{{ day_form.gun.errors }}</div>
+        <button class="btn btn-primary" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Göster</button>
+      </form>
+    </div>
+    <div class="cash-metrics">
+      <div><small>Açılış devri</small>
+        <strong>{% if selected_total.opening is not None %}{{ selected_total.opening|floatformat:2 }} {{ selected_total.label }}{% else %}—{% endif %}</strong></div>
+      <div><small>Nakit giriş</small>
+        <strong class="text-success">{{ selected_total.in|floatformat:2 }} {{ selected_total.label }}</strong></div>
+      <div><small>Nakit çıkış</small>
+        <strong class="text-danger">{{ selected_total.out|floatformat:2 }} {{ selected_total.label }}</strong></div>
+      <div><small>{% if is_today %}Güncel bakiye{% else %}Gün sonu bakiyesi{% endif %}</small>
+        <strong>{% if selected_total.closing is not None %}{{ selected_total.closing|floatformat:2 }} {{ selected_total.label }}{% else %}—{% endif %}</strong></div>
     </div>
   </section>
   {% if opening_form.currency.field.choices or opening_post %}
-  <details class="card mb-3" {% if opening_post %}open{% endif %}>
-    <summary class="card-header bg-white fw-semibold py-3">İlk açılış tutarını gir</summary>
-    <div class="card-body">
+  <details class="cash-action mb-3" {% if opening_post %}open{% endif %}>
+    <summary>İlk açılış tutarını gir</summary>
+    <div class="pt-3">
       <form method="post" class="row g-3 align-items-end">
         {% csrf_token %}<input type="hidden" name="action" value="opening">
         {% for field in opening_form %}<div class="col-12 col-sm-4">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
@@ -90,9 +70,9 @@
     </div>
   </details>
   {% endif %}
-  <details class="card mb-3" {% if entry_form.errors %}open{% endif %}>
-    <summary class="card-header bg-white fw-semibold py-3">Nakit hareketi ekle</summary>
-    <div class="card-body">
+  <details class="cash-action mb-3" {% if entry_form.errors %}open{% endif %}>
+    <summary>Nakit hareketi ekle</summary>
+    <div class="pt-3">
       <form method="post" class="row g-3 align-items-end">
         {% csrf_token %}{{ entry_form.submission_key }}{{ entry_form.submission_key.errors }}{{ entry_form.non_field_errors }}
         {% for field in entry_form.visible_fields %}
@@ -104,14 +84,14 @@
       </form>
     </div>
   </details>
-  <section class="card">
-    <div class="card-header bg-white py-3"><h2 class="h6 mb-0">{{ day|date:"d.m.Y" }} · {{ selected_total.label }} kasa hareketleri</h2></div>
-    <div class="table-responsive"><table class="table table-hover align-middle mb-0 cash-table">
+  <section class="cash-panel overflow-hidden">
+    <div class="p-3"><h2 class="cash-panel-title">{{ day|date:"d.m.Y" }} · {{ selected_total.label }} kasa hareketleri</h2></div>
+    <div class="table-responsive"><table class="cash-table">
       <thead><tr><th scope="col">Hareket</th><th scope="col">Kaynak</th><th scope="col">Açıklama</th><th scope="col" class="text-end">Tutar</th><th scope="col" class="text-end">İşlem sonrası bakiye</th></tr></thead>
       <tbody>
       {% for entry in entries %}
-        <tr><td data-label="Hareket">{{ entry.title }}</td><td data-label="Kaynak">{{ entry.source }}</td><td data-label="Açıklama">{{ entry.description|default:"—" }}</td>
-        <td data-label="Tutar" class="text-end text-nowrap {% if entry.direction == 'IN' %}text-success{% else %}text-danger{% endif %}">{% if entry.direction == 'IN' %}+{% else %}−{% endif %}{{ entry.amount|floatformat:2 }} {{ entry.currency_label }}</td><td data-label="Bakiye" class="text-end text-nowrap">{% if entry.balance is not None %}{{ entry.balance|floatformat:2 }} {{ entry.currency_label }}{% else %}—{% endif %}</td></tr>
+        <tr><td>{{ entry.title }}</td><td>{{ entry.source }}</td><td>{{ entry.description|default:"—" }}</td>
+        <td class="text-end cash-money {% if entry.direction == 'IN' %}text-success{% else %}text-danger{% endif %}">{% if entry.direction == 'IN' %}+{% else %}−{% endif %}{{ entry.amount|floatformat:2 }} {{ entry.currency_label }}</td><td class="text-end cash-money">{% if entry.balance is not None %}{{ entry.balance|floatformat:2 }} {{ entry.currency_label }}{% else %}—{% endif %}</td></tr>
       {% empty %}<tr><td colspan="5" class="text-secondary py-4">Bu tarih için kayıtlı nakit hareketi yok.</td></tr>{% endfor %}
       </tbody>
     </table></div>
