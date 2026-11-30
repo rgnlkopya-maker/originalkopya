@@ -955,3 +955,22 @@ class GalleryUploadJob(models.Model):
 
 # Private archive metadata registered with the core app.
 from .document_archive_models import ArchiveDocument, ArchiveFolder  # noqa: E402,F401
+
+
+class CashEntry(models.Model):
+    CURRENCIES = [("TRY", "TL"), ("USD", "USD"), ("EUR", "EUR"), ("GBP", "GBP")]
+    DIRECTIONS = [("IN", "Giriş"), ("OUT", "Çıkış")]
+
+    date = models.DateField(db_index=True)
+    direction = models.CharField(max_length=3, choices=DIRECTIONS)
+    currency = models.CharField(max_length=3, choices=CURRENCIES, default="TRY")
+    amount = models.DecimalField(max_digits=16, decimal_places=2)
+    description = models.CharField(max_length=200)
+    recorded_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="cash_entries")
+    created_at = models.DateTimeField(auto_now_add=True)
+    submission_key = models.UUIDField(unique=True, editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="cash_entry_positive_amount"),
+        ]

@@ -133,6 +133,7 @@
     {% if user|is_management %}<li><a href="{% url 'instrument_list' %}" class="dropdown-item {% if request.resolver_match.url_name == 'instrument_list' or request.resolver_match.url_name == 'instrument_detail' or request.resolver_match.url_name == 'instrument_new' or request.resolver_match.url_name == 'instrument_edit' %}active{% endif %}"><i class="bi bi-bank"></i>Çek ve Senetler</a></li>{% endif %}
     {% if user|can:'can_view_costs' %}<li><a href="{% url 'product_cost_list' %}" class="dropdown-item {% if request.resolver_match.url_name == 'product_cost_list' %}active{% endif %}"><i class="bi bi-coin"></i>Maliyetler</a></li>{% endif %}
     {% if user|is_management %}<li><a href="{% url 'salary_home' %}" class="dropdown-item {% if request.resolver_match.url_name == 'salary_home' or request.resolver_match.url_name == 'salary_dashboard' or request.resolver_match.url_name == 'salary_definitions' %}active{% endif %}"><i class="bi bi-wallet2"></i>Maaşlar</a></li>{% endif %}
+    {% if user|is_management %}<li><a href="{% url 'cash_page' %}" class="dropdown-item {% if request.resolver_match.url_name == 'cash_page' %}active{% endif %}"><i class="bi bi-cash-stack"></i>Kasa</a></li>{% endif %}
   </ul>
 </div>
 {% endif %}
