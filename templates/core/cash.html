@@ -38,14 +38,6 @@
       <strong>{% if total.closing is not None %}{{ total.closing|floatformat:2 }} {{ total.label }}{% else %}—{% endif %}</strong>
     </a>
     {% endfor %}
-    <a class="cash-account d-flex align-items-center justify-content-between gap-2"
-      href="{% url 'instrument_list' %}?kind=CHECK&amp;kind=CK_CUST&amp;kind=CK_END&amp;kind=CK_OWN&amp;direction=IN&amp;status=PORTFOLIO">
-      <small>Çek Kasası</small><i class="bi bi-arrow-right" aria-hidden="true"></i>
-    </a>
-    <a class="cash-account d-flex align-items-center justify-content-between gap-2"
-      href="{% url 'instrument_list' %}?kind=NOTE&amp;kind=NT_CUST&amp;kind=NT_END&amp;kind=NT_OWN&amp;direction=IN&amp;status=PORTFOLIO">
-      <small>Senet Kasası</small><i class="bi bi-arrow-right" aria-hidden="true"></i>
-    </a>
   </nav>
   <section class="cash-panel p-3" id="kasa-hareketleri">
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
@@ -80,11 +72,14 @@
       <thead><tr><th scope="col">Hareket</th><th scope="col">Kaynak</th><th scope="col">Açıklama</th><th scope="col" class="text-end">Tutar</th><th scope="col" class="text-end">İşlem sonrası bakiye</th></tr></thead>
       <tbody>
       {% for entry in entries %}
-        <tr><td>{{ entry.title }}<div class="mt-1"><button type="button" class="btn btn-outline-primary cash-entry-btn" data-bs-toggle="modal" data-bs-target="#cash-entry-modal"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nakit hareketi ekle</button></div></td><td>{{ entry.source }}</td><td>{{ entry.description|default:"—" }}</td>
+        <tr><td>{{ entry.title }}</td><td>{{ entry.source }}</td><td>{{ entry.description|default:"—" }}</td>
         <td class="text-end cash-money {% if entry.direction == 'IN' %}text-success{% else %}text-danger{% endif %}">{% if entry.direction == 'IN' %}+{% else %}−{% endif %}{{ entry.amount|floatformat:2 }} {{ entry.currency_label }}</td><td class="text-end cash-money">{% if entry.balance is not None %}{{ entry.balance|floatformat:2 }} {{ entry.currency_label }}{% else %}—{% endif %}</td></tr>
-      {% empty %}<tr><td colspan="5" class="text-secondary py-4">Bu tarih için kayıtlı nakit hareketi yok.<div class="mt-2"><button type="button" class="btn btn-outline-primary cash-entry-btn" data-bs-toggle="modal" data-bs-target="#cash-entry-modal"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nakit hareketi ekle</button></div></td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="5" class="text-secondary py-4">Bu tarih için kayıtlı nakit hareketi yok.</td></tr>{% endfor %}
       </tbody>
     </table></div>
+    <footer class="border-top px-3 py-2">
+      <button type="button" class="btn btn-outline-primary cash-entry-btn" data-bs-toggle="modal" data-bs-target="#cash-entry-modal"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nakit hareketi ekle</button>
+    </footer>
   </section>
   {% if not selected_total.seed_date or opening_post %}
   <div class="modal fade" id="cash-opening-modal" tabindex="-1" aria-labelledby="cash-opening-title" aria-hidden="true">
