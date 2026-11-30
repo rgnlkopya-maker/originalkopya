@@ -108,7 +108,11 @@ class SalaryPasswordGateMiddleware:
                 request.session[self.HANDOFF_KEY] = destination
                 return HttpResponseRedirect(destination)
             error = "Şifre yanlış. Lütfen tekrar deneyin."
-        return render(request, "attendance_v2/salary_password_gate.html", {"error": error})
+        destination = request.session.get("_salary_gate_next") or ""
+        return render(request, "attendance_v2/salary_password_gate.html", {
+            "error": error,
+            "is_cash_gate": destination.partition("?")[0] == reverse("cash_page"),
+        })
 
     @staticmethod
     def _uncached(response):

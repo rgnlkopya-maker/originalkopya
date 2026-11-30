@@ -40,6 +40,23 @@ class CashPageTests(TestCase):
                              self.url, fetch_redirect_response=False)
         self.client.defaults["HTTP_REFERER"] = f"http://testserver{self.url}"
 
+    def test_cash_gate_uses_cash_copy_and_keeps_the_drawer_destination(self):
+        self.client.force_login(self.manager)
+        gate = reverse("salary_password_gate")
+        cash_url = f"{self.url}?gun={self.day.isoformat()}&kasa=EUR"
+        self.assertRedirects(self.client.get(cash_url), gate, fetch_redirect_response=False)
+        self.assertContains(self.client.get(gate), "Kasa Şifre Doğrulama")
+        self.assertContains(self.client.get(gate), "Kasa Sayfasını Aç")
+        wrong = self.client.post(gate, {"password": "wrong-password"})
+        self.assertContains(wrong, "Şifre yanlış")
+        self.assertContains(wrong, "Kasa Şifre Doğrulama")
+        self.assertRedirects(self.client.post(gate, {"password": "kasa-test-password"}),
+                             cash_url, fetch_redirect_response=False)
+        self.assertEqual(self.client.get(cash_url).context["selected_total"]["code"], "EUR")
+        self.assertRedirects(self.client.get(reverse("salary_home")), gate, fetch_redirect_response=False)
+        self.assertContains(self.client.get(gate), "Maaş Yönetimi · Güvenli Giriş")
+        self.assertNotContains(self.client.get(gate), "Kasa Şifre Doğrulama")
+
     def test_role_required_on_read_and_write(self):
         self.assertEqual(self.client.get(self.url).status_code, 302)
         self.client.force_login(self.worker)
