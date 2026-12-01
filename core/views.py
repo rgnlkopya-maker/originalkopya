@@ -1128,7 +1128,7 @@ def update_stage(request, pk):
     if stage == "kesim_durum" and value == "bitti":
         order = Order.objects.select_for_update().get(pk=order.pk)
 
-    # In-house sewing operations share the employee gate, not each other’s stage state.
+    # Sewing transitions are validated per order, independently of other open jobs.
     if stage in SEWING_STAGES:
         from django.contrib.auth import get_user_model
         get_user_model().objects.select_for_update().get(pk=request.user.pk)
@@ -1146,11 +1146,7 @@ def update_stage(request, pk):
                     "consignment_active_qty": ConsignmentStock.objects.filter(source_order=order).aggregate(v=Sum("quantity_remaining"))["v"] or 0,
                     "sewing_warning": warning,
                 })
-            payload = {"status": "blocked", "message": warning.message}
-            if warning.previous:
-                payload.update(order_id=warning.previous.order_id,
-                               order_url=reverse("order_detail", args=[warning.previous.order_id]))
-            return JsonResponse(payload, status=409)
+            return JsonResponse({"status": "blocked", "message": warning.message}, status=409)
         if stage in MAIN_TO_HELP and value == "bitti":
             close_sewing_helpers(order, stage)
 

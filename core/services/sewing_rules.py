@@ -1,4 +1,4 @@
-"""In-house Dikim / Üst Etek rules. Legacy starts do not block other orders."""
+"""Per-order Dikim, Üst Etek and Beden Kaplaması transitions."""
 from dataclasses import dataclass
 
 from django.db.models import Q
@@ -13,29 +13,12 @@ HELP_TO_MAIN = {v: k for k, v in MAIN_TO_HELP.items()}
 BODICE_COVERING = "beden_kaplamasi"
 SEWING_STAGES = MAIN_TO_HELP.keys() | HELP_TO_MAIN.keys() | {BODICE_COVERING}
 LABELS = {"dikim_durum": "Dikim", "ust_etek_dikimi": "Üst Etek Dikimi", BODICE_COVERING: "Beden Kaplaması"}
-FINISH_BUTTON = {stage: f"{label} Bitti" for stage, label in LABELS.items()}
 ACTIVITY_VALUES = ("basladi", "beklemede", "bitti")
 
 
 @dataclass
 class Warning:
     message: str
-    previous: OrderEvent | None = None
-
-    @property
-    def close_button(self):
-        if self.previous.stage in HELP_TO_MAIN:
-            return "Yardımı Bitirdim"
-        return FINISH_BUTTON[self.previous.stage]
-
-    @property
-    def previous_is_help(self):
-        return self.previous.stage in HELP_TO_MAIN
-
-    @property
-    def previous_stage_label(self):
-        stage = self.previous.stage
-        return LABELS[HELP_TO_MAIN.get(stage, stage)]
 
 
 def later_than(event):
@@ -98,33 +81,6 @@ def sewing_warning(order, user, stage, value, description, is_manager):
             elif own_state == "beklemede":
                 return Warning("Beklemeye aldığınız işe Tekrar Başladım butonuyla devam etmelisiniz.")
 
-    if value != "basladi":
-        return None
-    events = OrderEvent.objects.filter(
-        user=user.username, event_type="stage", stage__in=SEWING_STAGES,
-        value__in=ACTIVITY_VALUES, order__is_active=True,
-    ).exclude(order_id=order.pk).select_related("order", "order__musteri").order_by("-timestamp", "-id")
-    seen = set()
-    for event in events:
-        key = (event.order_id, event.stage)
-        if key in seen:
-            continue
-        seen.add(key)
-        if event.value != "basladi" or not event.sewing_rules_tracked:
-            continue
-        prev_main = HELP_TO_MAIN.get(event.stage, event.stage)
-        changes = OrderEvent.objects.filter(
-            order_id=event.order_id, stage=prev_main, event_type="stage",
-        ).filter(later_than(event))
-        if event.stage in HELP_TO_MAIN:
-            released = changes.filter(value="bitti").exists()
-        else:
-            released = changes.filter(
-                Q(value__in=["bitti", "beklemede"]) |
-                (Q(value="basladi") & ~Q(user=user.username))
-            ).exists()
-        if not released:
-            return Warning("Önceki dikim işiniz devam ediyor. Bu işlem kapanmadan yeni başlangıç kaydedilmeyecek.", event)
     return None
 
 

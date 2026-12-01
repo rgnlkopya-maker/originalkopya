@@ -8,6 +8,8 @@ from core.views import update_stage
 
 MAIN = "dikim_durum"
 TOP = "ust_etek_dikimi"
+BODY = "beden_kaplamasi"
+EMBELLISH = "susleme_durum"
 HELP = "dikim_yardim"
 TOP_HELP = "ust_etek_dikimi_yardim"
 
@@ -40,15 +42,19 @@ class SewingRulesTests(TestCase):
         self.assertIsNone(event.sewing_rules_tracked)
         self.assertEqual(event.value, "basladi")
 
-    def test_new_start_blocks_other_dress_and_warning_links_back(self):
+    def test_new_starts_on_other_orders_keep_previous_sewing_open(self):
         self.assertEqual(self.go(TOP, "basladi").status_code, 200)
         self.assertIs(self.a.events.get().sewing_rules_tracked, True)
-        blocked = self.go(HELP, "basladi", order=self.b, hx=True)
-        self.assertContains(blocked, reverse("order_detail", args=[self.a.pk]))
-        self.assertContains(blocked, "Üst Etek Dikimi Bitti")
+        for stage in (MAIN, TOP, BODY, HELP, TOP_HELP):
+            with self.subTest(stage=stage):
+                self.assertEqual(self.go(stage, "basladi", order=self.b).status_code, 200)
+                self.assertEqual(self.b.events.filter(stage=stage).latest("id").value, "basladi")
+        self.assertEqual(self.a.events.filter(stage=TOP).latest("id").value, "basladi")
+
+    def test_embellishment_still_blocks_a_second_order(self):
+        self.assertEqual(self.go(EMBELLISH, "basladi").status_code, 200)
+        self.assertEqual(self.go(EMBELLISH, "basladi", order=self.b).status_code, 409)
         self.assertFalse(self.b.events.exists())
-        self.assertEqual(self.go(TOP, "bitti").status_code, 200)
-        self.assertEqual(self.go(HELP, "basladi", order=self.b).status_code, 200)
 
     def test_pause_requires_reason_and_resume(self):
         self.assertEqual(self.go(TOP, "beklemede", note="Malzeme").status_code, 409)
@@ -59,16 +65,14 @@ class SewingRulesTests(TestCase):
         self.assertEqual(self.go(TOP, "bitti").status_code, 409)
         self.assertEqual(self.go(TOP, "basladi").status_code, 409)
         self.assertEqual(self.go(MAIN, "basladi", order=self.b).status_code, 200)
-        self.assertEqual(self.go(TOP, "basladi", note="Tekrar Başladım").status_code, 409)
-        self.assertEqual(self.go(MAIN, "bitti", order=self.b).status_code, 200)
         self.assertEqual(self.go(TOP, "basladi", note="Tekrar Başladım").status_code, 200)
+        self.assertEqual(self.go(MAIN, "bitti", order=self.b).status_code, 200)
 
     def test_help_is_personal_and_does_not_finish_main(self):
         self.assertEqual(self.go(MAIN, "bitti").status_code, 409)
         self.assertEqual(self.go(HELP, "bitti", worker=self.boss).status_code, 409)
         self.assertEqual(self.go(HELP, "basladi").status_code, 200)
         self.assertEqual(self.go(HELP, "bitti", worker=self.other).status_code, 409)
-        self.assertEqual(self.go(TOP, "basladi", order=self.b).status_code, 409)
         self.assertEqual(self.go(HELP, "bitti").status_code, 200)
         self.a.refresh_from_db()
         self.assertEqual(self.a.dikim_durum, "bekliyor")
@@ -82,16 +86,15 @@ class SewingRulesTests(TestCase):
         self.assertEqual(self.go(MAIN, "bitti").status_code, 200)
         self.assertEqual(self.a.events.filter(stage=HELP, user=self.other.username).latest("id").value, "bitti")
         self.assertEqual(self.a.events.filter(stage=TOP_HELP, user=self.other.username).latest("id").value, "basladi")
-        self.assertEqual(self.go(TOP, "basladi", order=self.b, worker=self.other).status_code, 409)
-        self.assertEqual(self.go(TOP, "bitti", worker=self.boss).status_code, 200)
         self.assertEqual(self.go(TOP, "basladi", order=self.b, worker=self.other).status_code, 200)
+        self.assertEqual(self.go(TOP, "bitti", worker=self.boss).status_code, 200)
+        self.assertEqual(self.b.events.filter(stage=TOP).latest("id").value, "basladi")
 
     def test_same_stage_handoff_and_manager_exception(self):
         self.assertEqual(self.go(MAIN, "basladi").status_code, 200)
         self.assertEqual(self.go(TOP, "basladi", worker=self.other).status_code, 200)
-        self.assertEqual(self.go(MAIN, "basladi", order=self.b).status_code, 409)
-        self.assertEqual(self.go(MAIN, "basladi", worker=self.other).status_code, 200)
         self.assertEqual(self.go(MAIN, "basladi", order=self.b).status_code, 200)
+        self.assertEqual(self.go(MAIN, "basladi", worker=self.other).status_code, 200)
         self.assertEqual(self.go(MAIN, "bitti", worker=self.boss, order=self.b).status_code, 200)
 
     def test_obsolete_ui_actions_removed_only_in_sewing(self):
@@ -113,7 +116,7 @@ class SewingRulesTests(TestCase):
         self.assertEqual(self.a.events.get(value="kismi_bitti").aciklama, "Yaka")
         from core.services.order_status import sync_order_stage_from_events
         self.assertEqual(sync_order_stage_from_events(self.a, MAIN), "basladi")
-        self.assertEqual(self.go(TOP, "basladi", order=self.b).status_code, 409)
+        self.assertEqual(self.go(TOP, "basladi", order=self.b).status_code, 200)
 
     def test_manager_pause_releases_original_worker_and_preserves_resume_rule(self):
         self.assertEqual(self.go(TOP, "basladi").status_code, 200)
@@ -121,6 +124,5 @@ class SewingRulesTests(TestCase):
         self.assertEqual(self.go(TOP, "bitti").status_code, 409)
         self.assertEqual(self.go(TOP, "basladi").status_code, 409)
         self.assertEqual(self.go(MAIN, "basladi", order=self.b).status_code, 200)
-        self.assertEqual(self.go(TOP, "basladi", note="Tekrar Başladım").status_code, 409)
-        self.assertEqual(self.go(MAIN, "bitti", order=self.b).status_code, 200)
         self.assertEqual(self.go(TOP, "basladi", note="Tekrar Başladım").status_code, 200)
+        self.assertEqual(self.go(MAIN, "bitti", order=self.b).status_code, 200)

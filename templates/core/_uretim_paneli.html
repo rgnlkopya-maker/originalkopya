@@ -116,21 +116,8 @@
 {% endif %}
 {% if sewing_warning %}
 <div id="sewing-work-warning" class="alert alert-warning border border-warning p-3 mb-3" role="alert">
-  {% if sewing_warning.previous %}
-  <h5 class="fw-bold mb-2">⚠️ Yeni işe başlanamadı: Önceki dikim işiniz devam ediyor</h5>
-  <p class="mb-2">Önceki siparişte <strong>{{ sewing_warning.previous_stage_label }}</strong> bölümünü açıp
-    {% if not sewing_warning.previous_is_help %}<strong>Beklemeye Al</strong> veya {% endif %}<strong>{{ sewing_warning.close_button }}</strong> işlemini yapın. Yeni başlangıç kaydedilmedi.
-  </p>
-  <div class="bg-white rounded p-3 border">
-    <strong>Sipariş {{ sewing_warning.previous.order.siparis_numarasi }}</strong>
-    <div>Ürün: {{ sewing_warning.previous.order.urun_kodu }}</div>
-    <div>Müşteri: {{ sewing_warning.previous.order.musteri.ad|default:"Stoğa Üretim" }}</div>
-    <a class="btn btn-primary mt-2" href="{% url 'order_detail' sewing_warning.previous.order_id %}">Önceki Siparişe Git ↗</a>
-  </div>
-  {% else %}
   <h5 class="fw-bold mb-2">⚠️ Dikim işlemi tamamlanamadı.</h5>
   <p class="mb-0">{{ sewing_warning.message }}</p>
-  {% endif %}
 </div>
 <script>(function(){var el=document.getElementById('sewing-work-warning');if(el)requestAnimationFrame(function(){el.scrollIntoView({behavior:'smooth',block:'center'});});})();</script>
 {% endif %}
