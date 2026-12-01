@@ -1,0 +1,39 @@
+# Bendis pilot only. Do not sync this file with an existing Moli or Eylus service.
+projects:
+  - name: BendisApp
+    environments:
+      - name: Pilot
+        services:
+          - type: web
+            name: bendisapp-pilot
+            runtime: python
+            region: frankfurt
+            branch: bendis-demo
+            plan: 0.5c-512mb
+            autoDeployTrigger: "off"
+            buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+            preDeployCommand: 'test -n "$DATABASE_URL" && export BASE_URL="${RENDER_EXTERNAL_URL:?}" && python manage.py migrate --noinput'
+            startCommand: 'test -n "$DATABASE_URL" && export BASE_URL="${RENDER_EXTERNAL_URL:?}" ALLOWED_HOSTS="${RENDER_EXTERNAL_HOSTNAME:?}" && exec gunicorn demo_app.wsgi:application'
+            envVars:
+              - key: SECRET_KEY
+                generateValue: true
+              - key: DEBUG
+                value: "False"
+              - key: DATABASE_URL
+                fromDatabase:
+                  name: bendisapp-pilot-db
+                  property: connectionString
+              - key: SUPABASE_URL
+                sync: false
+              - key: SUPABASE_SERVICE_ROLE_KEY
+                sync: false
+              - key: SUPABASE_BUCKET_NAME
+                value: bendis-order-qr
+        databases:
+          - name: bendisapp-pilot-db
+            databaseName: bendisapp_pilot
+            postgresMajorVersion: "18"
+            plan: 0.1c-256mb
+            diskSizeGB: 1
+            region: frankfurt
+            ipAllowList: []
