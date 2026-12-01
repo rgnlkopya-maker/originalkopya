@@ -17,6 +17,7 @@ from app_settings.models import UserAccess
 from app_settings.access import has_feature_access, has_access, has_full_access
 from app_settings.permission_registry import FEATURE_GROUPS
 from core.models import OrderEvent, UserProfile
+from core.services.annual_leave import earned_annual_leave
 from core.services.order_status import FINANCIAL_STAGES, STATUS_LABELS
 from quality_tracking.models import QualityIssue
 
@@ -40,10 +41,6 @@ def _service_parts(start, today):
         if nxt>today: break
         months+=1; cursor=nxt
     return years,months,(today-cursor).days
-
-def _annual_leave_entitlement(start,as_of):
-    if not start or start>as_of:return 0
-    years,_,_=_service_parts(start,as_of);return years*14
 
 def _selected_range(request,today,employment_start=None,employment_end=None):
     effective_today=min(today,employment_end) if employment_end else today; preset=request.GET.get("preset","this_month"); start_raw=request.GET.get("start","").strip(); end_raw=request.GET.get("end","").strip()
@@ -238,7 +235,7 @@ def employee_detail(request,user_id):
         )
         for section, items in FEATURE_GROUPS
     ]
-    today=timezone.localdate();range_start,range_end,preset=_selected_range(request,today,profile.employment_start_date,profile.employment_end_date);range_records=AttendanceRecord.objects.filter(user=employee,work_date__range=(range_start,range_end));worked_days=range_records.filter(status="worked").count();leave_days=range_records.filter(status="leave").count();sick_days=range_records.filter(status="sick").count();annual_leave_period=range_records.filter(status="annual_leave").count();late_minutes=range_records.aggregate(v=Sum("late_minutes"))["v"] or 0;overtime_minutes=range_records.aggregate(v=Sum("overtime_minutes"))["v"] or 0;used_annual_leave=AttendanceRecord.objects.filter(user=employee,status="annual_leave",work_date__lte=range_end).count();earned_leave=_annual_leave_entitlement(profile.employment_start_date,range_end);total_leave=earned_leave+profile.annual_leave_carryover;remaining_leave=max(0,total_leave-used_annual_leave);service_years,service_months,service_days=_service_parts(profile.employment_start_date,range_end)
+    today=timezone.localdate();range_start,range_end,preset=_selected_range(request,today,profile.employment_start_date,profile.employment_end_date);range_records=AttendanceRecord.objects.filter(user=employee,work_date__range=(range_start,range_end));worked_days=range_records.filter(status="worked").count();leave_days=range_records.filter(status="leave").count();sick_days=range_records.filter(status="sick").count();annual_leave_period=range_records.filter(status="annual_leave").count();late_minutes=range_records.aggregate(v=Sum("late_minutes"))["v"] or 0;overtime_minutes=range_records.aggregate(v=Sum("overtime_minutes"))["v"] or 0;used_annual_leave=AttendanceRecord.objects.filter(user=employee,status="annual_leave",work_date__lte=range_end).count();earned_leave=earned_annual_leave(profile.employment_start_date,range_end,profile.birth_date);total_leave=earned_leave+profile.annual_leave_carryover;remaining_leave=max(0,total_leave-used_annual_leave);service_years,service_months,service_days=_service_parts(profile.employment_start_date,range_end)
     work_events_qs=OrderEvent.objects.select_related("order","order__musteri").filter(user=employee.username,event_type="stage",timestamp__date__range=(range_start,range_end)).exclude(stage__in=FINANCIAL_STAGES).order_by("-timestamp","-id");raw_counts=list(work_events_qs.values("stage","value").annotate(count=Count("id")).order_by("stage","value"));operation_counts=[{"stage":row["stage"],"value":row["value"],"label":_event_label(row["stage"],row["value"]),"count":row["count"]} for row in raw_counts]
     issue_qs=QualityIssue.objects.filter(sorumlu_personeller=employee,created_at__date__range=(range_start,range_end)).select_related("order","order__musteri","kaydeden").distinct().order_by("-created_at","-id");issue_count=issue_qs.count();open_issue_count=issue_qs.filter(durum="ACIK").count()
     if issue_count:operation_counts.append({"stage":"quality_issue","value":"issue","label":"⚠️ Hata Kaydı","count":issue_count})
