@@ -23,10 +23,7 @@ projects:
                 fromDatabase:
                   name: bendisapp-pilot-db
                   property: connectionString
-              - key: SUPABASE_URL
-                sync: false
-              - key: SUPABASE_SERVICE_ROLE_KEY
-                sync: false
+              # Add the separate Bendis Supabase URL and credential in Render after project creation.
               - key: SUPABASE_BUCKET_NAME
                 value: bendis-order-qr
         databases:
