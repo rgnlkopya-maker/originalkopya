@@ -1126,6 +1126,34 @@ def update_stage(request, pk):
     if stage == "kesim_durum" and value == "bitti":
         order = Order.objects.select_for_update().get(pk=order.pk)
 
+    # Dikim and Üst Etek share the employee gate, not each other's stage state.
+    from .services.sewing_rules import MAIN_TO_HELP, SEWING_STAGES, close_sewing_helpers, sewing_warning
+
+    if stage in SEWING_STAGES:
+        from django.contrib.auth import get_user_model
+        get_user_model().objects.select_for_update().get(pk=request.user.pk)
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        is_manager = request.user.is_superuser or request.user.groups.filter(name__in=["patron", "mudur"]).exists()
+        warning = sewing_warning(order, request.user, stage, value, aciklama, is_manager)
+        if warning:
+            if request.headers.get("HX-Request"):
+                return render(request, "core/_uretim_paneli.html", {
+                    "order": order,
+                    "events": OrderEvent.objects.filter(order=order).order_by("-timestamp"),
+                    "fasoncular": Fasoncu.objects.all(),
+                    "nakisciler": Nakisci.objects.all(),
+                    "is_manager": is_manager,
+                    "consignment_active_qty": ConsignmentStock.objects.filter(source_order=order).aggregate(v=Sum("quantity_remaining"))["v"] or 0,
+                    "sewing_warning": warning,
+                })
+            payload = {"status": "blocked", "message": warning.message}
+            if warning.previous:
+                payload.update(order_id=warning.previous.order_id,
+                               order_url=reverse("order_detail", args=[warning.previous.order_id]))
+            return JsonResponse(payload, status=409)
+        if stage in MAIN_TO_HELP and value == "bitti":
+            close_sewing_helpers(order, stage)
+
     # Süsleme ve yardım işlemleri aynı sipariş ve kullanıcı için atomik doğrulanır.
     open_help = None
     if stage in {"susleme_durum", "susleme_yardim"}:
@@ -1269,7 +1297,7 @@ def update_stage(request, pk):
     # Order modelinde gerçek bir alan varsa ayrıca o alanı güncelle.
     order_field_names = {field.name for field in order._meta.concrete_fields}
     try:
-        if stage not in order_field_names:
+        if stage not in order_field_names or (stage == "dikim_durum" and value == "kismi_bitti"):
             raise AttributeError
         setattr(order, stage, value)
         order.save(update_fields=[stage])
@@ -1288,6 +1316,7 @@ def update_stage(request, pk):
         value=value,
         aciklama=aciklama or None,
         event_type="stage",
+        sewing_rules_tracked=True if stage in SEWING_STAGES and value == "basladi" else None,
         adet=order.adet or 1,
     )
 
@@ -1351,6 +1380,10 @@ def update_stage(request, pk):
         ("ust_etek_dikimi", "siraya_alindi"): "Üst Etek Dikim Sırasına Alındı",
         ("ust_etek_dikimi", "basladi"): "Üst Etek Dikimi Başladı",
         ("ust_etek_dikimi", "bitti"): "Üst Etek Dikimi Bitti",
+        ("dikim_yardim", "basladi"): "Dikim Yardımına Başladı",
+        ("dikim_yardim", "bitti"): "Dikim Yardımını Bitirdi",
+        ("ust_etek_dikimi_yardim", "basladi"): "Üst Etek Dikimi Yardımına Başladı",
+        ("ust_etek_dikimi_yardim", "bitti"): "Üst Etek Dikimi Yardımını Bitirdi",
         ("dikim_yardim", "yardim_etti"): "Dikime Yardım Etti",
         ("dikim_fason_durumu", "verildi"): "Dikim İçin Fasona Verildi",
         ("dikim_fason_durumu", "alindi"): "Dikim Fasoncusundan Alındı",

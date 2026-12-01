@@ -114,6 +114,26 @@
 })();
 </script>
 {% endif %}
+{% if sewing_warning %}
+<div id="sewing-work-warning" class="alert alert-warning border border-warning p-3 mb-3" role="alert">
+  {% if sewing_warning.previous %}
+  <h5 class="fw-bold mb-2">⚠️ Yeni işe başlanamadı: Önceki dikim işiniz devam ediyor</h5>
+  <p class="mb-2">Önceki siparişte <strong>{{ sewing_warning.previous_stage_label }}</strong> bölümünü açıp
+    {% if not sewing_warning.previous_is_help %}<strong>Beklemeye Al</strong> veya {% endif %}<strong>{{ sewing_warning.close_button }}</strong> işlemini yapın. Yeni başlangıç kaydedilmedi.
+  </p>
+  <div class="bg-white rounded p-3 border">
+    <strong>Sipariş {{ sewing_warning.previous.order.siparis_numarasi }}</strong>
+    <div>Ürün: {{ sewing_warning.previous.order.urun_kodu }}</div>
+    <div>Müşteri: {{ sewing_warning.previous.order.musteri.ad|default:"Stoğa Üretim" }}</div>
+    <a class="btn btn-primary mt-2" href="{% url 'order_detail' sewing_warning.previous.order_id %}">Önceki Siparişe Git ↗</a>
+  </div>
+  {% else %}
+  <h5 class="fw-bold mb-2">⚠️ Dikim işlemi tamamlanamadı.</h5>
+  <p class="mb-0">{{ sewing_warning.message }}</p>
+  {% endif %}
+</div>
+<script>(function(){var el=document.getElementById('sewing-work-warning');if(el)requestAnimationFrame(function(){el.scrollIntoView({behavior:'smooth',block:'center'});});})();</script>
+{% endif %}
 <div class="production-wrapper">
     <div class="timeline-card">
         <div class="timeline-header">
@@ -155,6 +175,10 @@
                                         {% elif e.stage == 'dikim_durum' and e.value == 'basladi' %}Dikime Başlandı
                                         {% elif e.stage == 'dikim_durum' and e.value == 'kismi_bitti' %}Kısmi Dikim Yapıldı
                                         {% elif e.stage == 'dikim_durum' and e.value == 'bitti' %}Dikim Bitti
+                                        {% elif e.stage == 'dikim_yardim' and e.value == 'basladi' %}Dikim Yardımına Başladı
+                                        {% elif e.stage == 'dikim_yardim' and e.value == 'bitti' %}Dikim Yardımını Bitirdi
+                                        {% elif e.stage == 'ust_etek_dikimi_yardim' and e.value == 'basladi' %}Üst Etek Dikimi Yardımına Başladı
+                                        {% elif e.stage == 'ust_etek_dikimi_yardim' and e.value == 'bitti' %}Üst Etek Dikimi Yardımını Bitirdi
                                         {% elif e.stage == 'dikim_yardim' and e.value == 'yardim_etti' %}🤝 Dikime Yardım Etti
                                         {% elif e.stage == 'kesim_durum' and e.value == 'basladi' %}Kesime Başlandı
                                         {% elif e.stage == 'kesim_durum' and e.value == 'kismi_bitti' %}Kısmi Kesim Yapıldı
@@ -316,16 +340,22 @@
             <div class="stage-actions">
                 <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"sıraya_alındı"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Sıraya Alındı</button>
                 <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Dikim Başladı</button>
-                <button class="soft-btn btn-soft-warning" onclick="return kismiIslem(this,'dikim_durum','kismi_bitti');">Kısmi Dikim</button>
-                <button class="soft-btn btn-soft-help" onclick="return yardimEttim('dikim_yardim','Dikime');">🤝 Yardım Ettim</button>
+                <button type="button" class="soft-btn btn-soft-warning" onclick="return kismiIslem(this,'dikim_durum','kismi_bitti');">Kısmi Dikim</button>
                 <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Dikim Bitti</button>
                 <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('dikim_durum');">⏸ Beklemeye Al</button>
                 <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">↻ Tekrar Başladım</button>
+                <button type="button" class="soft-btn btn-soft-help" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"dikim_yardim","value":"basladi"}'>🤝 Yardım Etmeye Başladım</button>
+                <button type="button" class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"dikim_yardim","value":"bitti"}'>✓ Yardımı Bitirdim</button>
+            </div>
+            <div class="stage-card-header mt-2 pt-2 border-top"><div class="stage-card-title"><span>Üst Etek Dikimi</span></div></div>
+            <div class="stage-actions">
                 <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"siraya_alindi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Üst Etek Dikim Sırasına Alındı</button>
                 <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Üst Etek Dikimi Başladı</button>
                 <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Üst Etek Dikimi Bitti</button>
                 <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('ust_etek_dikimi');">⏸ Beklemeye Al</button>
                 <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">↻ Tekrar Başladım</button>
+                <button type="button" class="soft-btn btn-soft-help" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"ust_etek_dikimi_yardim","value":"basladi"}'>🤝 Yardım Etmeye Başladım</button>
+                <button type="button" class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"ust_etek_dikimi_yardim","value":"bitti"}'>✓ Yardımı Bitirdim</button>
             </div>
         </div>
 
@@ -449,17 +479,6 @@ function kismiIslem(button, stage, value) {
     const text = prompt("Kısmi işlemi belirtiniz (ör: Kol, Etek, Yaka)");
     if (!text || !text.trim()) return false;
     htmx.ajax('POST', "{% url 'update_stage' order.id %}", {headers:{'X-CSRFToken':'{{ csrf_token }}'},target:'#uretim-paneli',swap:'innerHTML',values:{stage:stage,value:value,aciklama:text.trim()}});
-    return false;
-}
-
-function yardimEttim(stage, alan) {
-    const text = prompt(alan + " nasıl yardım ettiğinizi kısaca yazın:");
-    if (!text || !text.trim()) return false;
-    htmx.ajax('POST', "{% url 'update_stage' order.id %}", {headers:{'X-CSRFToken':'{{ csrf_token }}'},
-        target:'#uretim-paneli',
-        swap:'innerHTML',
-        values:{stage:stage,value:'yardim_etti',aciklama:text.trim()}
-    });
     return false;
 }
 

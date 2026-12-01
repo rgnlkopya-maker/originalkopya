@@ -449,6 +449,9 @@ class OrderEvent(models.Model):
     fasoncu = models.ForeignKey(Fasoncu, on_delete=models.SET_NULL, null=True, blank=True)
     nakisci = models.ForeignKey(Nakisci, on_delete=models.SET_NULL, null=True, blank=True)
     timestamp = models.DateTimeField(default=timezone.now)
+    # Set only on sewing starts accepted by the new workflow; legacy rows remain NULL.
+    sewing_rules_tracked = models.BooleanField(null=True, editable=False)
+
 
     # 🆕 Sipariş düzenleme logları için
     event_type = models.CharField(

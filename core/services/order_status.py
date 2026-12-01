@@ -39,6 +39,10 @@ STATUS_LABELS = {
     ("ust_etek_dikimi", "siraya_alindi"): "Üst Etek Dikim Sırasına Alındı",
     ("ust_etek_dikimi", "basladi"): "Üst Etek Dikimi Başladı",
     ("ust_etek_dikimi", "bitti"): "Üst Etek Dikimi Bitti",
+    ("dikim_yardim", "basladi"): "Dikim Yardımına Başladı",
+    ("dikim_yardim", "bitti"): "Dikim Yardımını Bitirdi",
+    ("ust_etek_dikimi_yardim", "basladi"): "Üst Etek Dikimi Yardımına Başladı",
+    ("ust_etek_dikimi_yardim", "bitti"): "Üst Etek Dikimi Yardımını Bitirdi",
     ("dikim_yardim", "yardim_etti"): "🤝 Dikime Yardım Etti",
     ("susleme_durum", "siraya_alindi"): "Süsleme Sırasına Alındı",
     ("susleme_durum", "sıraya_alındı"): "Süsleme Sırasına Alındı",
@@ -106,13 +110,12 @@ def sync_order_stage_from_events(order, stage):
     if not isinstance(field, models.CharField):
         return None
 
+    events = OrderEvent.objects.filter(order=order, event_type="stage", stage=stage)
+    if stage == "dikim_durum":
+        # Partial progress is a history entry, not a replacement for working state.
+        events = events.exclude(value__in=["kismi", "kismi_bitti"])
     latest_value = (
-        OrderEvent.objects.filter(
-            order=order,
-            event_type="stage",
-            stage=stage,
-        )
-        .order_by("-timestamp", "-id")
+        events.order_by("-timestamp", "-id")
         .values_list("value", flat=True)
         .first()
     )
