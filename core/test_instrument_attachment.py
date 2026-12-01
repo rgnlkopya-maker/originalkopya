@@ -75,6 +75,23 @@ class InstrumentPhotoUploadTests(TestCase):
             self.assertEqual(image.size, (64, 32))
 
     @patch("core.instrument_attachment_views.storage")
+    def test_avif_payload_uses_decoder_and_is_stored_as_jpeg(self, storage):
+        upload = SimpleUploadedFile("photo.HEIC", self.sample("AVIF"), content_type="image/heic")
+        self.assertRedirects(self.upload(upload), self.detail, fetch_redirect_response=False)
+        self.assertTrue(self.record.attachments.get().storage_path.endswith(".jpg"))
+        with Image.open(BytesIO(storage.return_value.upload.call_args.args[1])) as image:
+            self.assertEqual(image.format, "JPEG")
+
+    @patch("core.instrument_attachment_views.storage")
+    def test_unsupported_decoded_format_is_logged_and_not_stored(self, storage):
+        upload = SimpleUploadedFile("photo.jpg", self.sample("TIFF"), content_type="image/jpeg")
+        with self.assertLogs("core.instrument_attachment_views", level="ERROR") as logs:
+            self.upload(upload)
+        self.assertIn("Desteklenmeyen fotoğraf biçimi: TIFF", "\n".join(logs.output))
+        storage.assert_not_called()
+        self.assertFalse(self.record.attachments.exists())
+
+    @patch("core.instrument_attachment_views.storage")
     def test_regular_staff_cannot_upload(self, storage):
         staff = get_user_model().objects.create_user("staff-test")
         self.client.force_login(staff)

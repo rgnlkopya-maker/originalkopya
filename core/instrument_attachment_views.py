@@ -7,16 +7,17 @@ from uuid import uuid4
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import HttpResponseForbidden, HttpResponseNotFound
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 from PIL import Image, ImageOps
-from pillow_heif import get_file_mimetype, register_heif_opener
+from pillow_heif import register_heif_opener
 from supabase import create_client
 
 from .instrument_models import InstrumentAttachment, NegotiableInstrument
-from core.upload_security import MAX_IMAGE_BYTES, validate_image_upload
+from core.upload_security import ALLOWED_IMAGE_FORMATS, MAX_IMAGE_BYTES
 
 logger = logging.getLogger(__name__)
 register_heif_opener()
@@ -28,28 +29,33 @@ _MAX_JPEG_EDGE = 4096
 def _attachment_payload(file):
     if not 50 <= file.size <= MAX_IMAGE_BYTES:
         raise ValueError("Fotoğraf en fazla 10 MB olabilir.")
-    header = file.read(12)
-    file.seek(0)
-    if get_file_mimetype(header) in {"image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence"}:
-        source = file.read()
-        with Image.open(BytesIO(source), formats=["HEIF"]) as image:
-            if image.width * image.height > _MAX_HEIF_PIXELS:
-                raise ValueError("Fotoğraf çözünürlüğü çok yüksek.")
-            if max(image.size) > _MAX_JPEG_EDGE:
-                image.thumbnail((_MAX_JPEG_EDGE, _MAX_JPEG_EDGE), Image.Resampling.LANCZOS)
-            ImageOps.exif_transpose(image, in_place=True)
-            with image.convert("RGB") as rgb, BytesIO() as result:
-                rgb.info.clear()
-                rgb.save(result, format="JPEG", quality=92, subsampling=0)
-                if result.tell() > MAX_IMAGE_BYTES:
-                    result.seek(0)
-                    result.truncate()
-                    rgb.save(result, format="JPEG", quality=85)
-                if result.tell() > MAX_IMAGE_BYTES:
-                    raise ValueError("Dönüştürülen fotoğraf en fazla 10 MB olabilir.")
-                return ".jpg", "image/jpeg", result.getvalue()
-    ext, content_type = validate_image_upload(file)
-    return ext, content_type, file.read()
+    source = file.read(MAX_IMAGE_BYTES + 1)
+    if len(source) > MAX_IMAGE_BYTES:
+        raise ValidationError("Fotoğraf en fazla 10 MB olabilir.")
+    # Detect the image from the full payload, not a partial signature or MIME label.
+    with Image.open(BytesIO(source)) as image:
+        kind = image.format
+        if kind in ALLOWED_IMAGE_FORMATS:
+            image.verify()
+            ext, mime = ALLOWED_IMAGE_FORMATS[kind]
+            return ext, mime, source
+        if kind not in {"HEIF", "HEIC", "AVIF"}:
+            raise ValidationError(f"Desteklenmeyen fotoğraf biçimi: {kind}.")
+        if image.width * image.height > _MAX_HEIF_PIXELS:
+            raise ValidationError("Fotoğraf çözünürlüğü çok yüksek.")
+        if max(image.size) > _MAX_JPEG_EDGE:
+            image.thumbnail((_MAX_JPEG_EDGE, _MAX_JPEG_EDGE), Image.Resampling.LANCZOS)
+        ImageOps.exif_transpose(image, in_place=True)
+        with image.convert("RGB") as rgb, BytesIO() as result:
+            rgb.info.clear()
+            rgb.save(result, format="JPEG", quality=92, subsampling=0)
+            if result.tell() > MAX_IMAGE_BYTES:
+                result.seek(0)
+                result.truncate()
+                rgb.save(result, format="JPEG", quality=85)
+            if result.tell() > MAX_IMAGE_BYTES:
+                raise ValidationError("Dönüştürülen fotoğraf en fazla 10 MB olabilir.")
+            return ".jpg", "image/jpeg", result.getvalue()
 
 
 def allowed(user):
