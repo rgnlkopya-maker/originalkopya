@@ -1,13 +1,19 @@
+from base64 import b64encode
 from datetime import date, timedelta
+from io import BytesIO
 import json
+from urllib.parse import urlencode
 from uuid import UUID
+
+import qrcode
 
 from django import forms
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
@@ -125,6 +131,16 @@ def retail_preview(request):
     if request.method != "POST":
         if request.GET.get("data") == "1":
             return data()
+        if "qr" in request.GET:
+            dress = get_object_or_404(RetailDress, tag=request.GET["qr"])
+            path = reverse("retail_preview") + "?" + urlencode({"urun": dress.tag})
+            url = request.build_absolute_uri(path)
+            png = BytesIO()
+            qrcode.make(url).save(png, format="PNG")
+            return render(request, "core/retail_qr_label.html", {
+                "dress": dress, "calendar_path": path,
+                "qr_image": b64encode(png.getvalue()).decode("ascii"),
+            })
         return render(request, "core/retail_preview.html")
     if request.content_type != "application/json":
         return error("Geçersiz istek.")

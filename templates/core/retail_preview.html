@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block page_title %}<title>Perakende | MoliApp</title>{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'retail/preview.css' %}?v=2">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'retail/preview.css' %}?v=3">{% endblock %}
 {% block content %}
 <div id="retail">
 <main class="shell">
@@ -34,4 +34,4 @@
 <dialog id="detail" aria-labelledby="retail-detail-title"><div id="detail-body"></div></dialog><div id="toast" role="status" aria-live="polite"></div>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'retail/preview.js' %}?v=2" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'retail/preview.js' %}?v=3" defer></script>{% endblock %}

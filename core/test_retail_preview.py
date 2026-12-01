@@ -1,4 +1,7 @@
 import json
+from unittest.mock import patch
+
+import qrcode
 from datetime import timedelta
 from threading import Barrier, Thread
 from uuid import uuid4
@@ -56,6 +59,19 @@ class RetailTests(RetailFixture, TestCase):
         self.assertEqual(self.write(client=guarded, action="dress", tag="A1", model="Lara").status_code, 403)
         self.assertFalse(RetailDress.objects.exists())
         self.assertEqual(self.client.post(self.url, {"customer":"Örnek"}).status_code, 400)
+
+    def test_printable_label_encodes_private_product_calendar(self):
+        dress = RetailDress.objects.create(tag="LARA / 38", model="Lara", size="38", created_by=self.manager)
+        link = self.url + "?qr=LARA%20%2F%2038"
+        with patch("core.retail_preview.qrcode.make", wraps=qrcode.make) as make:
+            response = self.client.get(link)
+        self.assertContains(response, "data:image/png;base64,")
+        self.assertContains(response, dress.tag)
+        path = self.url + "?urun=LARA+%2F+38"
+        self.assertEqual(response.context["calendar_path"], path)
+        make.assert_called_once_with(f"http://testserver{path}")
+        self.assertEqual(Client().get(link).status_code, 302)
+        self.assertEqual(self.client.get(self.url + "?qr=unknown").status_code, 404)
 
     def test_persistence_overlap_and_cleaning(self):
         for tag in ("A1","A2","A3"):

@@ -10,10 +10,12 @@ const fmt = day=>day ? new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'sho
 const money = n=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(n||0);
 const safe = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let pieces = [];
-const pieceName = id=>{const p=pieces.find(x=>x.id===id);return p ? p.model+' · '+p.size+' beden' : 'Özel dikim'};
+const pieceName = id=>{const p=pieces.find(x=>x.id===id);return p?p.model+(p.size?' · '+p.size+' beden':''):'Özel dikim'};
 const names={reserved:'Ayrıldı',fitting:'Prova',alteration:'Tadilatta',ready:'Teslime hazır',delivered:'Teslim edildi',out:'Kirada',cleaning:'Temizlikte',closed:'İade tamamlandı',cancelled:'İptal'};
 const steps={sale:{reserved:['fitting','alteration','ready'],fitting:['alteration','ready'],alteration:['ready'],ready:['delivered']},rent:{reserved:['fitting','alteration','out'],fitting:['alteration','out'],alteration:['out'],out:['cleaning'],cleaning:['closed']}};
-let rows=[],tab='all',quick='',date=today,detailId='',mode='sale',loaded=false,busy=false;
+const openParams=new URLSearchParams(window.location.search);
+let calendarScope=openParams.has('urun')?'tag:'+openParams.get('urun'):openParams.has('model')?'model:'+openParams.get('model'):'';
+let rows=[],tab=calendarScope?'calendar':'all' ,quick='',date=today,detailId='',mode='sale',loaded=false,busy=false;
 function applyData(payload){
   const isToday = date===today;
   today = payload.today;
@@ -63,18 +65,76 @@ function render(){
   const list=rows.filter(r=>(tab==='all'||r.type===tab)&&(!quick||stats[quick](r))).sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   $('#pane').innerHTML='<div class="tools"><h2>'+safe(quickLabel[quick]||({all:'Mağaza işleri',sale:'Perakende satışlar',rent:'Kiralama kayıtları'}[tab]))+'</h2><span class="hint">'+list.length+' kayıt</span></div>'+
   (list.length?'<div class="scroll"><table class="records"><thead><tr><th>Müşteri</th><th>Gelinlik</th><th>Teslim / İade</th><th>Durum</th><th>Kalan</th><th></th></tr></thead><tbody>'+
-  list.map(r=>'<tr><td><strong>'+safe(r.customer)+'</strong><small>'+safe(r.id)+' · '+(r.type==='sale'?'Satış':'Kiralama')+'</small></td><td>'+safe(clothing(r))+(r.piece?'<small>'+safe(r.piece)+'</small>':'')+'</td><td>'+fmt(r.start)+(r.end?'<small>İade '+fmt(r.end)+'</small>':'')+'</td><td>'+pill(r)+'</td><td class="money">'+money(Math.max(0,r.total-r.paid))+'</td><td><button class="btn" data-detail="'+safe(r.id)+'">Detay</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Bu görünümde kayıt yok.</div>');
+  list.map(r=>'<tr><td><strong>'+safe(r.customer)+'</strong><small>'+safe(r.id)+' · '+(r.type==='sale'?'Satış':'Kiralama')+'</small></td><td>'+safe(clothing(r))+(r.piece?'<small><button type="button" class="calendar-code" data-piece="'+safe(r.piece)+'">'+safe(r.piece)+'</button></small>':'')+'</td><td>'+fmt(r.start)+(r.end?'<small>İade '+fmt(r.end)+'</small>':'')+'</td><td>'+pill(r)+'</td><td class="money">'+money(Math.max(0,r.total-r.paid))+'</td><td><button class="btn" data-detail="'+safe(r.id)+'">Detay</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Bu görünümde kayıt yok.</div>');
 }
-function avail(id,day){
-  const r=blocked(id,day,day);if(!r)return '<span class="available">Müsait</span>';
-  const label=r.type==='sale'?(r.status==='delivered'?'Satıldı':'Satışa ayrıldı'):r.status==='cleaning'?'Temizlikte':overdue(r)&&day>=today?'İade gecikti':r.status==='out'&&day<=r.end?'Kirada':day>r.end?'Hazırlık':'Ayrıldı';
-  return '<span class="tag '+(label==='İade gecikti'?'danger':'')+'">'+label+'</span>';
+function range(from,to){return fmt(from)+' – '+fmt(to)}
+function calendarTracks(records,first,last){
+  const events=[];
+  function push(r,from,to,type,label,when){
+    if(!from||!to||to<from||from>last||to<first)return;
+    const low=from<first?first:from, high=to>last?last:to;
+    events.push({r,from:low,to:high,type,label,when});
+  }
+  for(const r of records){
+    if(r.status==='cancelled')continue;
+    if(r.type==='rent'){
+      const usedUntil=r.returnedOn?r.returnedOn:r.end;
+      push(r,r.start,usedUntil,rentStyle(r),'Kiralama','Teslim '+fmt(r.start)+' · İade '+fmt(r.end));
+      if(r.returnedOn&&r.returnedOn!==r.end&&r.end>=r.start){
+        push(r,r.returnedOn,r.returnedOn,'return','İade alındı',fmt(r.returnedOn));
+      }
+      const prepFrom=r.returnedOn||add(r.end,1);
+      const prepTo=endBlock(r);
+      push(r,prepFrom,prepTo,r.status==='cleaning'?'clean':overdue(r)?'late':'clean',
+        r.status==='cleaning'?'Temizlikte':overdue(r)?'İade gecikti':'Hazırlık','');
+    }else{
+      push(r,r.start,r.start,'sale','Satış teslimi',fmt(r.start));
+    }
+    if(r.fitting)push(r,r.fitting,r.fitting,'fitting','Prova',fmt(r.fitting));
+  }
+  return events.sort((a,b)=>a.from.localeCompare(b.from)||a.to.localeCompare(b.to));
+}
+function rentStyle(r){return overdue(r)?'late':'rent'}
+function qrLink(tag){return '<a class="btn retail-qr" href="?qr='+encodeURIComponent(tag)+'" target="_blank" rel="noopener">QR etiketi</a>'}
+function changeCalendarScope(next){
+  calendarScope=next;
+  const url=new URL(window.location.href);
+  url.searchParams.delete('urun');url.searchParams.delete('model');
+  if(next.startsWith('tag:'))url.searchParams.set('urun',next.slice(4));
+  if(next.startsWith('model:'))url.searchParams.set('model',next.slice(6));
+  window.history.replaceState(null,'',url);
+  tab='calendar';quick='';render();
 }
 function calendar(){
-  const days=Array.from({length:7},(_,i)=>add(date,i));
-  $('#pane').innerHTML='<div class="tools"><h2>Gelinlik müsaitliği</h2><span class="hint">'+fmt(days[0])+' – '+fmt(days[6])+'</span></div><div class="chooser"><button class="btn" data-week="-7">Önceki hafta</button><button class="btn" data-week="7">Sonraki hafta</button><label>Tarih<input id="chosen-date" type="date" value="'+safe(date)+'" required></label></div><div class="scroll calendar-desktop"><table class="calendar"><thead><tr><th>Etiketli gelinlik</th>'+days.map(d=>'<th class="'+(d===today?'now':'')+'">'+fmt(d)+'</th>').join('')+'</tr></thead><tbody>'+
-  pieces.map(p=>'<tr><td><strong>'+safe(p.model)+'</strong><small>'+safe(p.id)+' · '+safe(p.size)+' beden</small></td>'+days.map(d=>'<td>'+avail(p.id,d)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
-  '<div class="calendar-mobile">'+pieces.map(p=>'<div class="mobile-slot"><div><strong>'+safe(p.model)+'</strong><small>'+safe(p.id)+' · '+safe(p.size)+' beden</small></div>'+avail(p.id,date)+'</div>').join('')+'</div>';
+  const days=Array.from({length:7},(_,i)=>add(date,i)), first=days[0],last=days[6];
+  const exact=calendarScope.startsWith('tag:')?calendarScope.slice(4):'';
+  const model=calendarScope.startsWith('model:')?calendarScope.slice(6):'';
+  const shown=pieces.filter(p=>(!exact||p.id===exact)&&(!model||p.model===model));
+  const models=[...new Set(pieces.map(p=>p.model))];
+  const option=(value,label)=>'<option value="'+safe(value)+'"'+(calendarScope===value?' selected':'')+'>'+safe(label)+'</option>';
+  const chart=events=>events.map(x=>{
+    const a=days.indexOf(x.from)+1,b=days.indexOf(x.to)+2;
+    return '<div class="timeline-event"><div class="event-copy"><strong>'+safe(x.r.customer)+'</strong><small>'+safe(x.label)+(x.when?' · '+safe(x.when):'')+'</small></div>'+
+      '<div class="week-track">'+days.map(()=>'<i aria-hidden="true"></i>').join('')+
+      '<button type="button" class="event-bar '+x.type+'" style="grid-column:'+a+'/'+b+'" data-detail="'+safe(x.r.id)+'" aria-label="'+safe(x.r.customer+' · '+x.label+(x.when?' · '+x.when:''))+'">'+safe(x.label)+'</button></div></div>';
+  }).join('');
+  const view=shown.map(p=>{
+    const records=rows.filter(r=>r.piece===p.id);
+    const events=calendarTracks(records,first,last);
+    const next=records.flatMap(r=>r.status==='cancelled'?[]:[r.start,r.fitting]).filter(d=>d&&d>last).sort()[0];
+    const hasSale=records.some(r=>r.type==='sale'&&r.status!=='cancelled'&&startBlock(r)<=first);
+    return '<section class="calendar-piece"><div class="piece-title"><div><strong>'+safe(pieceName(p.id))+'</strong><small><button type="button" class="calendar-code" data-piece="'+safe(p.id)+'">'+safe(p.id)+'</button></small></div>'+qrLink(p.id)+'</div>'+
+      (events.length?chart(events):'<div class="calendar-idle">'+(hasSale?'Satışa ayrıldı / satıldı':days.some(day=>blocked(p.id,day,day))?'Bu hafta ayrılmış': 'Bu hafta müsait')+(next?' <button type="button" class="calendar-code" data-jump="'+next+'">Sonraki kayıt · '+fmt(next)+'</button>':'')+'</div>')+'</section>' ;
+  }).join('');
+  const loose=!calendarScope?calendarTracks(rows.filter(r=>!r.piece),first,last):[];
+  $('#pane').innerHTML='<div class="tools"><h2>'+safe(exact?'Ürün takvimi':model?'Model takvimi':'Genel takvim')+'</h2><span class="hint">'+range(first,last)+'</span></div>'+
+  '<div class="chooser calendar-tools"><label>Ürün kodu / model<select id="calendar-product">'+option('','Tüm ürünler')+
+  '<optgroup label="Ürün kodları">'+pieces.map(p=>option('tag:'+p.id,p.id+' · '+pieceName(p.id))).join('')+'</optgroup>'+
+  '<optgroup label="Modeller">'+models.map(m=>option('model:'+m,m)).join('')+'</optgroup></select></label>'+
+  '<label>Hafta başlangıcı<input id="chosen-date" type="date" value="'+safe(date)+'" max="9998-12-24" required></label><div class="actions"><button type="button" class="btn" data-week="-7">Önceki hafta</button><button type="button" class="btn" data-week="7">Sonraki hafta</button></div></div>'+
+  '<div class="calendar-body"><div class="week-head"><span></span><div>'+days.map(d=>'<time datetime="'+d+'" class="'+(d===today?'now':'')+'">'+fmt(d)+'</time>').join('')+'</div></div>'+
+  view+(loose.length?'<section class="calendar-piece"><div class="piece-title"><strong>Özel dikim · Teslim ve prova</strong></div>'+chart(loose)+'</section>':'')+
+  (!view&&!loose.length?'<div class="empty">'+(calendarScope?'Ürün bulunamadı.':'Henüz ürün veya teslimat kaydı yok.')+'</div>':'')+'</div>';
 }
 const form=$('#entry');
 const dressForm=$('#dress-entry');
@@ -118,10 +178,13 @@ root.addEventListener('click',e=>{
   if(v.new)editor(v.new);
   if('dress' in v&&loaded){dressForm.reset();$('#dress-error').hidden=true;$('#dress-editor').showModal()}
   if(v.close)document.getElementById(v.close).close();
-  if(v.tab){tab=v.tab;quick='';render()}
+  if(v.tab==='calendar')changeCalendarScope('');
+  else if(v.tab){tab=v.tab;quick='';render()}
+  if(v.piece)changeCalendarScope('tag:'+v.piece);
+  if(v.jump){date=v.jump;calendar()}
   if(v.quick){tab='all';quick=quick===v.quick?'':v.quick;render()}
   if(v.detail)detail(v.detail);
-  if(v.week){date=add(date,Number(v.week));calendar()}
+  if(v.week){const next=add(date,Number(v.week));if(next>='0001-01-01'&&next<='9998-12-24'){date=next;calendar()}}
   const r=rows.find(x=>x.id===detailId);
   if(r&&v.status&&(steps[r.type][r.status]||[]).includes(v.status)){
     if(v.status==='out'&&today<r.start)return detailError('Planlanan teslim tarihi henüz gelmedi.');
@@ -130,6 +193,7 @@ root.addEventListener('click',e=>{
   if(r&&'refund' in v&&r.returnedOn&&!r.depositRefunded)revise({action:'refund',pk:r.pk});
   if(r&&'recordPayment' in v){const i=$('#payment');const n=Number(i.value);if(!i.checkValidity()||n<=0)return detailError('Kalan tutarı aşmayan, geçerli bir ödeme girin.');revise({action:'payment',pk:r.pk,amount:i.value})}
 });
-root.addEventListener('change',e=>{if(e.target.id==='chosen-date'&&e.target.value&&e.target.checkValidity()){date=e.target.value;calendar();$('#chosen-date').focus()}});
+root.addEventListener('change',e=>{if(e.target.id==='calendar-product'){changeCalendarScope(e.target.value);$('#calendar-product').focus()}
+  if(e.target.id==='chosen-date'&&e.target.value&&e.target.checkValidity()){date=e.target.value;calendar();$('#chosen-date').focus()}});
 load();
 })();

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perakende QR Etiketi | MoliApp</title>
+<style>
+body{font:16px system-ui,sans-serif;margin:20px;color:#18243c}main{display:grid;justify-items:center;width:42mm;margin:0 auto;padding:1mm;text-align:center;overflow-wrap:anywhere}img{width:29mm;height:29mm}.tag{font-weight:800;font-size:15px}.model{font-size:12px}.controls{margin:18px auto;width:max-content;display:flex;gap:10px;align-items:center}.controls a,.controls button{font:inherit;padding:7px 10px} @media print{body{margin:0}.controls{display:none}main{margin:0}}
+</style>
+</head>
+<body>
+<main>
+<div class="tag">{{ dress.tag }}</div>
+<div class="model">{{ dress.model }}{% if dress.size %} · {{ dress.size }} beden{% endif %}</div>
+<img src="data:image/png;base64,{{ qr_image }}" alt="Ürünün takvimini açan QR">
+</main>
+<div class="controls"><button type="button" id="print-label">Yazdır</button><a href="{{ calendar_path }}">Ürün takvimi</a></div>
+<script>document.getElementById('print-label').addEventListener('click',()=>window.print());</script>
+</body>
+</html>
