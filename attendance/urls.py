@@ -22,6 +22,7 @@ urlpatterns = [
     path("cihazlar/<int:user_id>/sifirla/", views.reset_device, name="attendance_reset_device"),
     path("panel/sifre/", views.dashboard, name="attendance_password_gate"),
     path("panel/", views.dashboard, name="attendance_dashboard"),
+    path("panel/muhasebe-isaretle/", views.mark_accounting, name="attendance_mark_accounting"),
     path("panel/kayit-duzenle/", views.edit_record, name="attendance_edit_record"),
     path("panel/excel/", excel_views.attendance_excel, name="attendance_excel"),
     path("panel/konum-kaydet/", views.save_workplace, name="attendance_save_workplace"),

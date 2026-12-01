@@ -28,7 +28,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from supabase import create_client
 
-from .models import AnnualLeaveOpeningUsage, AttendanceDevice, AttendanceRecord, WorkplaceSettings
+from .models import AnnualLeaveOpeningUsage, AttendanceAccountingMark, AttendanceDevice, AttendanceRecord, WorkplaceSettings
 
 DEVICE_COOKIE = "moli_attendance_device"
 DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 * 3
@@ -555,6 +555,19 @@ def attendance_calendar_users():
     return users
 
 
+def _accounting_candidate(record, today):
+    return record.work_date <= today and (
+        record.status in {"leave", "annual_leave", "absent", "sick"}
+        or (record.status == "worked" and (record.late_minutes or record.early_leave_minutes))
+    )
+
+
+def _accounting_mark_state(record, mark):
+    if mark and mark.attendance_status == record.status:
+        return mark.decision
+    return AttendanceAccountingMark.Decision.PENDING
+
+
 @login_required
 @user_passes_test(is_manager)
 def dashboard(request):
@@ -666,6 +679,26 @@ def dashboard(request):
         key: sum(row[key] for row in chosen_totals)
         for key in ("total_late", "total_early_leave", "total_overtime", "leave_days", "annual_leave_days", "sick_days", "absent_days")
     }
+    accounting_rows = []
+    accounting_filter = request.GET.get("accounting", "")
+    if accounting_filter not in {"", *AttendanceAccountingMark.Decision.values}:
+        accounting_filter = ""
+    if view_mode == "monthly" and has_full_access(request.user):
+        candidates = [r for r in records_qs if _accounting_candidate(r, today)]
+        marks = {
+            mark.record_id: mark
+            for mark in AttendanceAccountingMark.objects.filter(record_id__in=[r.pk for r in candidates])
+        }
+        for record in candidates:
+            mark = marks.get(record.pk)
+            state = _accounting_mark_state(record, mark)
+            if accounting_filter and state != accounting_filter:
+                continue
+            accounting_rows.append({
+                "record": record, "state": state,
+                "label": AttendanceAccountingMark.Decision(state).label,
+            })
+
     annual_leave_openings = []
     if has_full_access(request.user):
         as_of = min(today, period_end if view_mode == "monthly" else annual_end)
@@ -719,7 +752,65 @@ def dashboard(request):
         "can_edit": is_patron(request.user),
         "grand_totals": grand_totals,
         "annual_leave_openings": annual_leave_openings,
+        "accounting_rows": accounting_rows,
+        "accounting_filter": accounting_filter,
+        "can_mark_accounting": has_full_access(request.user),
     })
+
+@login_required
+@require_POST
+def mark_accounting(request):
+    if not request.user.is_active or not has_full_access(request.user):
+        return HttpResponse("Bu işlem yalnızca Patron/Müdür için kullanılabilir.", status=403)
+    decision = request.POST.get("decision")
+    if decision not in AttendanceAccountingMark.Decision.values:
+        return HttpResponse("Geçersiz işaret.", status=400)
+    try:
+        record_id = int(request.POST.get("record_id", ""))
+        if record_id <= 0 or record_id > 2**63 - 1:
+            raise ValueError
+    except (ValueError, TypeError):
+        return HttpResponse("Geçersiz kayıt.", status=400)
+
+    with transaction.atomic():
+        record = get_object_or_404(AttendanceRecord.objects.select_for_update(), pk=record_id)
+        if not _accounting_candidate(record, timezone.localdate()):
+            return HttpResponse("Bu gün işaretlenemez.", status=400)
+        if request.POST.get("attendance_status") != record.status:
+            return HttpResponse("Günün puantaj durumu değişmiş. Sayfayı yenileyip tekrar deneyin.", status=409)
+        if decision == AttendanceAccountingMark.Decision.REPORTED and record.status != "annual_leave":
+            return HttpResponse("Yalnızca yıllık izin kaydı bildirildi olarak işaretlenebilir.", status=400)
+        existing = AttendanceAccountingMark.objects.filter(record=record).first()
+        previous = _accounting_mark_state(record, existing)
+        if request.POST.get("expected_decision") != previous and decision != previous:
+            return HttpResponse("Muhasebe işareti değişmiş. Sayfayı yenileyip tekrar deneyin.", status=409)
+        if (previous != AttendanceAccountingMark.Decision.PENDING
+                and decision not in {previous, AttendanceAccountingMark.Decision.PENDING}):
+            return HttpResponse("Önce mevcut işareti kaldırın.", status=409)
+        if decision != previous:
+            AttendanceAccountingMark.objects.update_or_create(record=record, defaults={
+                "decision": decision, "attendance_status": record.status, "marked_by": request.user,
+            })
+            LogEntry.objects.create(
+                user_id=request.user.pk,
+                content_type=ContentType.objects.get_for_model(AttendanceAccountingMark),
+                object_id=str(record.pk),
+                object_repr=f"{record.user_id} · {record.work_date}",
+                action_flag=CHANGE,
+                change_message=json.dumps({
+                    "source": "attendance_accounting_mark", "old": previous, "new": decision,
+                }),
+            )
+
+    period = record.work_date
+    if period.day < 6:
+        period = period.replace(day=1) - timedelta(days=1)
+    selected = request.POST.get("accounting_filter", "")
+    params = {"view": "monthly", "year": period.year, "month": period.month}
+    if selected in AttendanceAccountingMark.Decision.values:
+        params["accounting"] = selected
+    return redirect(f"{reverse('attendance_dashboard')}?{urlencode(params)}#muhasebe-isaretleri")
+
 
 @login_required
 @user_passes_test(is_patron)

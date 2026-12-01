@@ -140,13 +140,65 @@ window.addEventListener('pageshow', function(event) {
   </tbody></table></div></div>
   {% endif %}
   <section class="attendance-summary">
-    <h3>Dönem Toplamları</h3>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h3>Dönem Toplamları</h3>
+      {% if view_mode == 'monthly' and can_mark_accounting %}
+        <a href="#muhasebe-isaretleri" class="btn btn-sm btn-outline-secondary">Muhasebe İşaretleri</a>
+      {% endif %}
+    </div>
     <p>Mesai günlerinde saat 20.00’de kaydı olmayan uygun personel “Gelmedi” olarak işaretlenir. Durumu ilgili güne tıklayarak düzeltebilirsiniz.</p>
     <div class="table-responsive"><table class="table table-borderless mb-0"><thead><tr><th>Personel</th><th>Geç kalma</th><th>Erken çıkış</th><th>Fazla mesai</th><th>İzin</th><th>Yıllık izin</th><th>Rapor</th><th>Gelmedi</th></tr></thead>
     <tbody>{% if view_mode == 'monthly' %}{% for t in monthly_totals %}<tr><td class="fw-semibold">{{ t.user.get_full_name|default:t.user.username }}</td><td>{{ t.total_late }} dk</td><td>{{ t.total_early_leave }} dk</td><td>{{ t.total_overtime }} dk</td><td>{{ t.leave_days }} gün</td><td>{{ t.annual_leave_days }} gün</td><td>{{ t.sick_days }} gün</td><td{% if t.absent_days %} class="text-danger fw-bold"{% endif %}>{{ t.absent_days }} gün</td></tr>{% endfor %}{% else %}{% for t in annual_totals %}<tr><td class="fw-semibold">{{ t.user.get_full_name|default:t.user.username }}</td><td>{{ t.total_late }} dk</td><td>{{ t.total_early_leave }} dk</td><td>{{ t.total_overtime }} dk</td><td>{{ t.leave_days }} gün</td><td>{{ t.annual_leave_days }} gün</td><td>{{ t.sick_days }} gün</td><td{% if t.absent_days %} class="text-danger fw-bold"{% endif %}>{{ t.absent_days }} gün</td></tr>{% endfor %}{% endif %}</tbody>
     <tfoot><tr><td>Genel toplam</td><td>{{ grand_totals.total_late }} dk</td><td>{{ grand_totals.total_early_leave }} dk</td><td>{{ grand_totals.total_overtime }} dk</td><td>{{ grand_totals.leave_days }} gün</td><td>{{ grand_totals.annual_leave_days }} gün</td><td>{{ grand_totals.sick_days }} gün</td><td>{{ grand_totals.absent_days }} gün</td></tr></tfoot>
     </table></div>
   </section>
+  {% if view_mode == 'monthly' and can_mark_accounting %}
+  <section id="muhasebe-isaretleri" class="attendance-summary">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <h3>Muhasebe İşaretleri</h3>
+      <div class="d-flex gap-2 flex-wrap" aria-label="Muhasebe işareti filtresi">
+        <a class="btn btn-sm {% if not accounting_filter %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="?view=monthly&year={{ year }}&month={{ month }}#muhasebe-isaretleri">Tümü</a>
+        <a class="btn btn-sm {% if accounting_filter == 'pending' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="?view=monthly&year={{ year }}&month={{ month }}&accounting=pending#muhasebe-isaretleri">Bekliyor</a>
+        <a class="btn btn-sm {% if accounting_filter == 'deducted' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="?view=monthly&year={{ year }}&month={{ month }}&accounting=deducted#muhasebe-isaretleri">Maaştan kesildi</a>
+        <a class="btn btn-sm {% if accounting_filter == 'reported' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="?view=monthly&year={{ year }}&month={{ month }}&accounting=reported#muhasebe-isaretleri">Muhasebeye bildirildi</a>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead><tr><th>Tarih</th><th>Personel</th><th>Puantaj</th><th>Muhasebe işareti</th><th>İşlem</th></tr></thead>
+        <tbody>
+        {% for row in accounting_rows %}
+          <tr>
+            <td>{{ row.record.work_date|date:"d.m.Y" }}</td>
+            <td>{{ row.record.user.get_full_name|default:row.record.user.username }}</td>
+            <td>{{ row.record.get_status_display }}{% if row.record.status == 'worked' %}{% if row.record.late_minutes %} · {{ row.record.late_minutes }} dk geç{% endif %}{% if row.record.early_leave_minutes %} · {{ row.record.early_leave_minutes }} dk erken çıkış{% endif %}{% endif %}</td>
+            <td><span class="badge {% if row.state == 'reported' %}text-bg-success{% elif row.state == 'deducted' %}text-bg-danger{% else %}text-bg-light{% endif %}">{{ row.label }}</span></td>
+            <td>
+              <form method="post" action="{% url 'attendance_mark_accounting' %}" class="d-flex flex-wrap gap-2">
+                {% csrf_token %}
+                <input type="hidden" name="record_id" value="{{ row.record.pk }}">
+                <input type="hidden" name="attendance_status" value="{{ row.record.status }}">
+                <input type="hidden" name="expected_decision" value="{{ row.state }}">
+                <input type="hidden" name="accounting_filter" value="{{ accounting_filter }}">
+                {% if row.state == 'pending' %}
+                  <button type="submit" name="decision" value="deducted" class="btn btn-sm btn-outline-danger">Maaştan kesildi</button>
+                  {% if row.record.status == 'annual_leave' %}
+                    <button type="submit" name="decision" value="reported" class="btn btn-sm btn-outline-success">Muhasebeye yıllık izin bildirildi</button>
+                  {% endif %}
+                {% else %}
+                  <button type="submit" name="decision" value="pending" class="btn btn-sm btn-outline-secondary">İşareti kaldır</button>
+                {% endif %}
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-muted">Bu filtrede kayıt yok.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
   {% if annual_leave_openings %}
   <section class="attendance-summary">
     <h3>Geçmiş Kullanımı Olanların Yıllık İzin Bakiyesi</h3>

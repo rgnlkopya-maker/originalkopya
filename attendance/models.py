@@ -261,3 +261,28 @@ class SalaryPaymentPlan(models.Model):
 
     class Meta:
         ordering = ["planned_on", "id"]
+
+
+class AttendanceAccountingMark(models.Model):
+    class Decision(models.TextChoices):
+        PENDING = "pending", "Bekliyor"
+        DEDUCTED = "deducted", "Maaştan kesildi"
+        REPORTED = "reported", "Muhasebeye yıllık izin bildirildi"
+
+    record = models.OneToOneField(AttendanceRecord, on_delete=models.CASCADE, related_name="accounting_mark")
+    decision = models.CharField(max_length=12, choices=Decision.choices)
+    attendance_status = models.CharField(max_length=20, choices=AttendanceRecord.STATUS_CHOICES)
+    marked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    marked_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(decision__in=["pending", "deducted", "reported"]),
+                name="attendance_accounting_valid_decision",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(decision="reported") | models.Q(attendance_status="annual_leave"),
+                name="attendance_accounting_report_only_annual",
+            ),
+        ]
