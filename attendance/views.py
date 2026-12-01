@@ -17,7 +17,6 @@ from django.contrib.auth import authenticate, login
 from django.contrib.admin.models import LogEntry, CHANGE
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
-from django.db.models import Count
 import json
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import User
@@ -623,14 +622,36 @@ def dashboard(request):
     )
     records = {(r.user_id, r.work_date): r for r in records_qs}
 
+    can_mark_accounting = view_mode == "monthly" and has_full_access(request.user)
+    extra_leave_visible = can_mark_accounting and request.GET.get("extra_leave") == "1"
+    extra_leave_users = {}
+    calendar_users = users
+    markable = {}
+    if can_mark_accounting:
+        visible_ids = {user.pk for user in users}
+        candidates = [r for r in records_qs if _accounting_candidate(r, today)]
+        marks = {m.record_id: m for m in AttendanceAccountingMark.objects.filter(record_id__in=[r.pk for r in candidates])}
+        for record in candidates:
+            if record.user_id not in visible_ids and (record.status == "annual_leave" or record.pk in marks):
+                extra_leave_users[record.user_id] = record.user
+        if extra_leave_visible:
+            calendar_users = [*users, *sorted(extra_leave_users.values(), key=lambda u: (u.get_full_name() or u.username).casefold())]
+        allowed_ids = visible_ids | (extra_leave_users.keys() if extra_leave_visible else set())
+        markable = {r.pk: _accounting_mark_state(r, marks.get(r.pk)) for r in candidates if r.user_id in allowed_ids}
+
     matrix_rows = []
     d = period_start
     while d <= period_end:
-        matrix_rows.append({
-            "date": d,
-            "is_weekend": d.weekday() >= 5,
-            "cells": [{"user": user, "record": records.get((user.id, d))} for user in users],
-        })
+        cells = []
+        for user in calendar_users:
+            record = records.get((user.id, d))
+            if user.pk in extra_leave_users and record and record.pk not in markable:
+                record = None
+            cells.append({
+                "user": user, "record": record, "accounting": markable.get(record.pk) if record else None,
+                "extra_empty": user.pk in extra_leave_users and record is None,
+            })
+        matrix_rows.append({"date": d, "is_weekend": d.weekday() >= 5, "cells": cells})
         d += timedelta(days=1)
 
     monthly_totals = []
@@ -679,58 +700,6 @@ def dashboard(request):
         key: sum(row[key] for row in chosen_totals)
         for key in ("total_late", "total_early_leave", "total_overtime", "leave_days", "annual_leave_days", "sick_days", "absent_days")
     }
-    accounting_rows = []
-    accounting_filter = request.GET.get("accounting", "")
-    if accounting_filter not in {"", *AttendanceAccountingMark.Decision.values}:
-        accounting_filter = ""
-    if view_mode == "monthly" and has_full_access(request.user):
-        candidates = [r for r in records_qs if _accounting_candidate(r, today)]
-        marks = {
-            mark.record_id: mark
-            for mark in AttendanceAccountingMark.objects.filter(record_id__in=[r.pk for r in candidates])
-        }
-        for record in candidates:
-            mark = marks.get(record.pk)
-            state = _accounting_mark_state(record, mark)
-            if accounting_filter and state != accounting_filter:
-                continue
-            accounting_rows.append({
-                "record": record, "state": state,
-                "label": AttendanceAccountingMark.Decision(state).label,
-            })
-
-    annual_leave_openings = []
-    if has_full_access(request.user):
-        as_of = min(today, period_end if view_mode == "monthly" else annual_end)
-        eligible = list(AnnualLeaveOpeningUsage.objects
-            .filter(effective_on__lte=as_of).select_related("user", "user__hr_profile")
-            .order_by("user__first_name", "user__last_name"))
-        if eligible:
-            from core.services.annual_leave import earned_annual_leave
-
-            dated_counts = dict(AttendanceRecord.objects.filter(
-                user_id__in=[entry.user_id for entry in eligible],
-                status="annual_leave", work_date__lte=as_of,
-            ).values("user_id").annotate(days=Count("pk")).values_list("user_id", "days"))
-            for entry in eligible:
-                profile = getattr(entry.user, "hr_profile", None)
-                effective_as_of = min(as_of, profile.employment_end_date) if profile and profile.employment_end_date else as_of
-                dated = dated_counts.get(entry.user_id, 0)
-                if effective_as_of < as_of:
-                    dated = AttendanceRecord.objects.filter(
-                        user=entry.user, status="annual_leave", work_date__lte=effective_as_of,
-                    ).count()
-                if entry.effective_on > effective_as_of:
-                    continue
-                used = entry.days + dated
-                remaining = None
-                if profile and profile.employment_start_date:
-                    earned = earned_annual_leave(profile.employment_start_date, effective_as_of, profile.birth_date)
-                    remaining = max(0, earned + profile.annual_leave_carryover - used)
-                annual_leave_openings.append({
-                    "user": entry.user, "opening_days": entry.days, "dated_days": dated,
-                    "used_days": used, "remaining_days": remaining,
-                })
     return render(request, "attendance_v2/dashboard.html", {
         "workplace": workplace,
         "users": users,
@@ -751,42 +720,47 @@ def dashboard(request):
         "view_mode": view_mode,
         "can_edit": is_patron(request.user),
         "grand_totals": grand_totals,
-        "annual_leave_openings": annual_leave_openings,
-        "accounting_rows": accounting_rows,
-        "accounting_filter": accounting_filter,
-        "can_mark_accounting": has_full_access(request.user),
+        "can_mark_accounting": can_mark_accounting,
+        "calendar_users": calendar_users,
+        "has_extra_leave_users": bool(extra_leave_users),
+        "extra_leave_visible": extra_leave_visible,
     })
 
 @login_required
 @require_POST
 def mark_accounting(request):
+    def error(message, status):
+        return JsonResponse({"ok": False, "message": message}, status=status)
+
     if not request.user.is_active or not has_full_access(request.user):
-        return HttpResponse("Bu işlem yalnızca Patron/Müdür için kullanılabilir.", status=403)
+        return error("Bu işlem yalnızca Patron/Müdür için kullanılabilir.", 403)
     decision = request.POST.get("decision")
     if decision not in AttendanceAccountingMark.Decision.values:
-        return HttpResponse("Geçersiz işaret.", status=400)
+        return error("Geçersiz işaret.", 400)
     try:
         record_id = int(request.POST.get("record_id", ""))
         if record_id <= 0 or record_id > 2**63 - 1:
             raise ValueError
     except (ValueError, TypeError):
-        return HttpResponse("Geçersiz kayıt.", status=400)
+        return error("Geçersiz kayıt.", 400)
 
     with transaction.atomic():
-        record = get_object_or_404(AttendanceRecord.objects.select_for_update(), pk=record_id)
+        record = AttendanceRecord.objects.select_for_update().filter(pk=record_id).first()
+        if record is None:
+            return error("Puantaj kaydı bulunamadı.", 404)
         if not _accounting_candidate(record, timezone.localdate()):
-            return HttpResponse("Bu gün işaretlenemez.", status=400)
+            return error("Bu gün işaretlenemez.", 400)
         if request.POST.get("attendance_status") != record.status:
-            return HttpResponse("Günün puantaj durumu değişmiş. Sayfayı yenileyip tekrar deneyin.", status=409)
+            return error("Günün puantaj durumu değişmiş. Sayfayı yenileyip tekrar deneyin.", 409)
         if decision == AttendanceAccountingMark.Decision.REPORTED and record.status != "annual_leave":
-            return HttpResponse("Yalnızca yıllık izin kaydı bildirildi olarak işaretlenebilir.", status=400)
+            return error("Yalnızca yıllık izin kaydı bildirildi olarak işaretlenebilir.", 400)
         existing = AttendanceAccountingMark.objects.filter(record=record).first()
         previous = _accounting_mark_state(record, existing)
         if request.POST.get("expected_decision") != previous and decision != previous:
-            return HttpResponse("Muhasebe işareti değişmiş. Sayfayı yenileyip tekrar deneyin.", status=409)
+            return error("Muhasebe işareti değişmiş. Sayfayı yenileyip tekrar deneyin.", 409)
         if (previous != AttendanceAccountingMark.Decision.PENDING
                 and decision not in {previous, AttendanceAccountingMark.Decision.PENDING}):
-            return HttpResponse("Önce mevcut işareti kaldırın.", status=409)
+            return error("Önce mevcut işareti kaldırın.", 409)
         if decision != previous:
             AttendanceAccountingMark.objects.update_or_create(record=record, defaults={
                 "decision": decision, "attendance_status": record.status, "marked_by": request.user,
@@ -802,14 +776,10 @@ def mark_accounting(request):
                 }),
             )
 
-    period = record.work_date
-    if period.day < 6:
-        period = period.replace(day=1) - timedelta(days=1)
-    selected = request.POST.get("accounting_filter", "")
-    params = {"view": "monthly", "year": period.year, "month": period.month}
-    if selected in AttendanceAccountingMark.Decision.values:
-        params["accounting"] = selected
-    return redirect(f"{reverse('attendance_dashboard')}?{urlencode(params)}#muhasebe-isaretleri")
+    return JsonResponse({
+        "ok": True, "decision": decision,
+        "label": AttendanceAccountingMark.Decision(decision).label,
+    })
 
 
 @login_required
