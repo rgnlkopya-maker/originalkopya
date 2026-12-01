@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% load static %}
 {% block page_title %}<title>Perakende | MoliApp</title>{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'retail/preview.css' %}?v=1">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'retail/preview.css' %}?v=2">{% endblock %}
 {% block content %}
 <div id="retail">
 <main class="shell">
-<section class="hero"><div><h1>Perakende</h1><span class="demo">Deneme ekranı</span></div><div class="actions"><button class="btn" data-new="sale">＋ Satış</button><button class="btn primary" data-new="rent">＋ Kiralama</button></div></section>
+<section class="hero"><div><h1>Perakende</h1></div><div class="actions"><button class="btn" data-dress>＋ Gelinlik</button><button class="btn" data-new="sale">＋ Satış</button><button class="btn primary" data-new="rent">＋ Kiralama</button></div></section>
 <section class="stats" aria-label="Bugünün işleri">
 <button class="stat" data-quick="fitting"><span class="icon purple" aria-hidden="true">◇</span><span>Bugünkü provalar</span><strong id="fitting-count">0</strong></button>
 <button class="stat" data-quick="delivery"><span class="icon blue" aria-hidden="true">□</span><span>Bugünkü teslimler</span><strong id="delivery-count">0</strong></button>
@@ -13,9 +13,10 @@
 </section>
 <section class="board">
 <nav class="tabs" aria-label="Mağaza bölümleri"><button data-tab="all" class="active">İş listesi</button><button data-tab="sale">Satışlar</button><button data-tab="rent">Kiralamalar</button><button data-tab="calendar">Takvim</button></nav>
-<div id="pane"></div></section>
+<div id="pane" aria-live="polite"><div class="empty">Kayıtlar yükleniyor…</div></div></section>
 </main>
-<dialog id="editor" aria-labelledby="editor-title"><form id="entry"><div class="dialog-head"><h2 id="editor-title"></h2><button type="button" class="close" data-close="editor" aria-label="Kapat">×</button></div>
+<dialog id="dress-editor" aria-labelledby="dress-title"><form id="dress-entry"><div class="dialog-head"><h2 id="dress-title">Gelinlik ekle</h2><button type="button" class="close" data-close="dress-editor" aria-label="Kapat">×</button></div><div class="formgrid"><label>Etiket<input name="tag" maxlength="40" required></label><label>Model<input name="model" maxlength="80" required></label><label>Beden<input name="size" maxlength="20"></label></div><p id="dress-error" class="error" role="alert" hidden></p><div class="dialog-foot"><button type="button" class="btn" data-close="dress-editor">Vazgeç</button><button class="btn primary">Kaydet</button></div></form></dialog>
+<dialog id="editor" aria-labelledby="editor-title"><form id="entry">{% csrf_token %}<div class="dialog-head"><h2 id="editor-title"></h2><button type="button" class="close" data-close="editor" aria-label="Kapat">×</button></div>
 <div class="formgrid">
 <label>Müşteri adı<input name="customer" required maxlength="80" placeholder="Ad soyad"></label>
 <label id="mode-label">Satış türü<select name="saleMode"><option value="stock">Hazır ürün</option><option value="custom">Özel dikim</option></select></label>
@@ -33,4 +34,4 @@
 <dialog id="detail" aria-labelledby="retail-detail-title"><div id="detail-body"></div></dialog><div id="toast" role="status" aria-live="polite"></div>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'retail/preview.js' %}?v=1" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'retail/preview.js' %}?v=2" defer></script>{% endblock %}

@@ -987,3 +987,6 @@ class CashOpeningBalance(models.Model):
         constraints = [
             models.CheckConstraint(condition=models.Q(amount__gte=0), name="cash_opening_nonnegative_amount"),
         ]
+
+# Register the self-contained retail models with Django.
+from .retail_models import RetailActivity, RetailDress, RetailRecord
