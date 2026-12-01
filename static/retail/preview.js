@@ -67,8 +67,15 @@ function render(){
   (list.length?'<div class="scroll"><table class="records"><thead><tr><th>Müşteri</th><th>Gelinlik</th><th>Teslim / İade</th><th>Durum</th><th>Kalan</th><th></th></tr></thead><tbody>'+
   list.map(r=>'<tr><td><strong>'+safe(r.customer)+'</strong><small>'+safe(r.id)+' · '+(r.type==='sale'?'Satış':'Kiralama')+'</small></td><td>'+safe(clothing(r))+(r.piece?'<small><button type="button" class="calendar-code" data-piece="'+safe(r.piece)+'">'+safe(r.piece)+'</button></small>':'')+'</td><td>'+fmt(r.start)+(r.end?'<small>İade '+fmt(r.end)+'</small>':'')+'</td><td>'+pill(r)+'</td><td class="money">'+money(Math.max(0,r.total-r.paid))+'</td><td><button class="btn" data-detail="'+safe(r.id)+'">Detay</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Bu görünümde kayıt yok.</div>');
 }
-function range(from,to){return fmt(from)+' – '+fmt(to)}
-function calendarTracks(records,first,last){
+const monthFmt = new Intl.DateTimeFormat('tr-TR',{month:'long',year:'numeric',timeZone:'UTC'});
+const dayFmt = new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'long',weekday:'long',timeZone:'UTC'});
+const dateUTC = day=>new Date(day+'T12:00:00Z');
+const monthStart = day=>day.slice(0,7)+'-01';
+function shiftMonth(day,n){
+  const d=dateUTC(monthStart(day));d.setUTCMonth(d.getUTCMonth()+n);
+  return d.getUTCFullYear()>=1&&d.getUTCFullYear()<=9998?iso(d):null;
+}
+function calendarTracks(records,first,last,showAvailability){
   const events=[];
   function push(r,from,to,type,label,when){
     if(!from||!to||to<from||from>last||to<first)return;
@@ -84,9 +91,15 @@ function calendarTracks(records,first,last){
         push(r,r.returnedOn,r.returnedOn,'return','İade alındı',fmt(r.returnedOn));
       }
       const prepFrom=r.returnedOn||add(r.end,1);
-      const prepTo=endBlock(r);
-      push(r,prepFrom,prepTo,r.status==='cleaning'?'clean':overdue(r)?'late':'clean',
-        r.status==='cleaning'?'Temizlikte':overdue(r)?'İade gecikti':'Hazırlık','');
+      if(showAvailability){
+        push(r,prepFrom,endBlock(r),overdue(r)?'late':'clean',
+          r.status==='cleaning'?'Temizlikte':overdue(r)?'İade gecikti':'Hazırlık','');
+      }else if(r.status==='cleaning'&&r.returnedOn){
+        push(r,r.returnedOn,r.returnedOn,'clean','Temizlikte','');
+      }else if(overdue(r)){
+        push(r,today,today,'late','İade gecikti','');
+      }
+      if(r.status==='closed'&&r.readyOn)push(r,r.readyOn,r.readyOn,'clean','Temizlik tamam','');
     }else{
       push(r,r.start,r.start,'sale','Satış teslimi',fmt(r.start));
     }
@@ -106,35 +119,71 @@ function changeCalendarScope(next){
   tab='calendar';quick='';render();
 }
 function calendar(){
-  const days=Array.from({length:7},(_,i)=>add(date,i)), first=days[0],last=days[6];
+  const month=monthStart(date), next=shiftMonth(date,1);
+  const monthEnd=next?add(next,-1):'9998-12-31';
+  const first=add(month,-((dateUTC(month).getUTCDay()+6)%7));
+  const last=add(monthEnd,(7-dateUTC(monthEnd).getUTCDay())%7);
   const exact=calendarScope.startsWith('tag:')?calendarScope.slice(4):'';
   const model=calendarScope.startsWith('model:')?calendarScope.slice(6):'';
   const shown=pieces.filter(p=>(!exact||p.id===exact)&&(!model||p.model===model));
+  const shownIds=new Set(shown.map(p=>p.id));
   const models=[...new Set(pieces.map(p=>p.model))];
+  const records=calendarScope?rows.filter(r=>shownIds.has(r.piece)):rows;
+  const events=calendarTracks(records,first,last,Boolean(calendarScope));
+  const byDay=new Map();
+  for(const e of events)for(let day=e.from;day<=e.to;day=add(day,1)){
+    if(!byDay.has(day))byDay.set(day,[]);
+    byDay.get(day).push(e);
+  }
+  const displayRank={sale:0,return:0,fitting:1,rent:2,late:2,clean:3};
+  for(const entries of byDay.values()) entries.sort((a,b)=>displayRank[a.type]-displayRank[b.type]);
   const option=(value,label)=>'<option value="'+safe(value)+'"'+(calendarScope===value?' selected':'')+'>'+safe(label)+'</option>';
-  const chart=events=>events.map(x=>{
-    const a=days.indexOf(x.from)+1,b=days.indexOf(x.to)+2;
-    return '<div class="timeline-event"><div class="event-copy"><strong>'+safe(x.r.customer)+'</strong><small>'+safe(x.label)+(x.when?' · '+safe(x.when):'')+'</small></div>'+
-      '<div class="week-track">'+days.map(()=>'<i aria-hidden="true"></i>').join('')+
-      '<button type="button" class="event-bar '+x.type+'" style="grid-column:'+a+'/'+b+'" data-detail="'+safe(x.r.id)+'" aria-label="'+safe(x.r.customer+' · '+x.label+(x.when?' · '+x.when:''))+'">'+safe(x.label)+'</button></div></div>';
-  }).join('');
-  const view=shown.map(p=>{
-    const records=rows.filter(r=>r.piece===p.id);
-    const events=calendarTracks(records,first,last);
-    const next=records.flatMap(r=>r.status==='cancelled'?[]:[r.start,r.fitting]).filter(d=>d&&d>last).sort()[0];
-    const hasSale=records.some(r=>r.type==='sale'&&r.status!=='cancelled'&&startBlock(r)<=first);
-    return '<section class="calendar-piece"><div class="piece-title"><div><strong>'+safe(pieceName(p.id))+'</strong><small><button type="button" class="calendar-code" data-piece="'+safe(p.id)+'">'+safe(p.id)+'</button></small></div>'+qrLink(p.id)+'</div>'+
-      (events.length?chart(events):'<div class="calendar-idle">'+(hasSale?'Satışa ayrıldı / satıldı':days.some(day=>blocked(p.id,day,day))?'Bu hafta ayrılmış': 'Bu hafta müsait')+(next?' <button type="button" class="calendar-code" data-jump="'+next+'">Sonraki kayıt · '+fmt(next)+'</button>':'')+'</div>')+'</section>' ;
-  }).join('');
-  const loose=!calendarScope?calendarTracks(rows.filter(r=>!r.piece),first,last):[];
-  $('#pane').innerHTML='<div class="tools"><h2>'+safe(exact?'Ürün takvimi':model?'Model takvimi':'Genel takvim')+'</h2><span class="hint">'+range(first,last)+'</span></div>'+
+  const dayNames=['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi','Pazar'];
+  const shortNames=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
+  function eventTitle(x){return x.r.customer+' · '+clothing(x.r)+' · '+x.label+(x.when?' · '+x.when:'')}
+  function dayLabel(x,d){
+    if(x.type==='rent'||x.type==='late'&&x.label==='Kiralama'){
+      if(d===x.r.start&&d===(x.r.returnedOn||x.r.end))return 'Teslim ve iade';
+      if(d===x.r.returnedOn)return 'İade alındı';
+      if(d===x.r.start)return 'Teslim';
+      if(d===x.r.end)return 'Planlanan iade';
+    }
+    return x.label;
+  }
+  function dayCell(d){
+    const entries=byDay.get(d)||[];
+    const inMonth=d.startsWith(month.slice(0,7));
+    const title=dayFmt.format(dateUTC(d));
+    const classes=[inMonth?'':'outside',d===date?'chosen-day':'',d===today?'today':''].filter(Boolean).join(' ');
+    return '<td class="'+classes+'" data-calendar-date="'+d+'"><button type="button" class="day-select" data-day="'+d+'" aria-pressed="'+(d===date)+'"'+(d===today?' aria-current="date"':'')+' aria-label="'+safe(title+(entries.length?' · '+entries.length+' kayıt':''))+'"><time datetime="'+d+'">'+Number(d.slice(-2))+'</time></button>'+
+      '<div class="day-dots" aria-hidden="true">'+entries.slice(0,3).map(x=>'<i class="'+x.type+'"></i>').join('')+'</div>'+
+      '<div class="day-items">'+entries.slice(0,2).map(x=>'<button type="button" class="day-event '+x.type+'" data-detail="'+safe(x.r.id)+'" title="'+safe(eventTitle(x))+'" aria-label="'+safe(eventTitle(x))+'"><strong>'+safe(x.r.customer)+'</strong><small>'+safe(dayLabel(x,d))+'</small></button>').join('')+
+      (entries.length>2?'<button type="button" class="day-more" data-day="'+d+'">+'+(entries.length-2)+' kayıt</button>':'')+'</div></td>';
+  }
+  let body='';
+  for(let week=first;week<=last;week=add(week,7)){
+    body+='<tr>'+Array.from({length:7},(_,i)=>dayCell(add(week,i))).join('')+'</tr>';
+  }
+  const picked=byDay.get(date)||[];
+  const availability=exact&&shown.length&&!picked.length
+    ? (blocked(exact,date,date)?'Bu gün müsait değil.':'Bu gün müsait.'):'Bu güne ait kayıt yok.';
+  $('#pane').innerHTML='<div class="tools"><h2>'+safe(exact?'Ürün takvimi':model?'Model takvimi':'Genel takvim')+'</h2></div>'+
   '<div class="chooser calendar-tools"><label>Ürün kodu / model<select id="calendar-product">'+option('','Tüm ürünler')+
   '<optgroup label="Ürün kodları">'+pieces.map(p=>option('tag:'+p.id,p.id+' · '+pieceName(p.id))).join('')+'</optgroup>'+
   '<optgroup label="Modeller">'+models.map(m=>option('model:'+m,m)).join('')+'</optgroup></select></label>'+
-  '<label>Hafta başlangıcı<input id="chosen-date" type="date" value="'+safe(date)+'" max="9998-12-24" required></label><div class="actions"><button type="button" class="btn" data-week="-7">Önceki hafta</button><button type="button" class="btn" data-week="7">Sonraki hafta</button></div></div>'+
-  '<div class="calendar-body"><div class="week-head"><span></span><div>'+days.map(d=>'<time datetime="'+d+'" class="'+(d===today?'now':'')+'">'+fmt(d)+'</time>').join('')+'</div></div>'+
-  view+(loose.length?'<section class="calendar-piece"><div class="piece-title"><strong>Özel dikim · Teslim ve prova</strong></div>'+chart(loose)+'</section>':'')+
-  (!view&&!loose.length?'<div class="empty">'+(calendarScope?'Ürün bulunamadı.':'Henüz ürün veya teslimat kaydı yok.')+'</div>':'')+'</div>';
+  (exact&&shown.length?qrLink(exact):'')+'</div>'+
+  '<div class="calendar-body">'+
+  '<div class="month-nav"><strong id="retail-month">'+monthFmt.format(dateUTC(month))+'</strong><div class="actions">'+
+  '<button type="button" class="btn" data-month="-1" aria-label="Önceki ay"'+(!shiftMonth(date,-1)?' disabled':'')+'>‹</button><button type="button" class="btn" data-today>Bugün</button>'+
+  '<button type="button" class="btn" data-month="1" aria-label="Sonraki ay"'+(!next?' disabled':'')+'>›</button></div></div>'+
+  '<table class="month-grid" aria-labelledby="retail-month"><thead><tr>'+dayNames.map((d,i)=>'<th scope="col" aria-label="'+d+'"><span class="full-day">'+d+'</span><span class="short-day">'+shortNames[i]+'</span></th>').join('')+
+  '</tr></thead><tbody>'+body+'</tbody></table>'+
+  '<section class="selected-calendar-day"><h3>'+dayFmt.format(dateUTC(date))+'</h3>'+
+  (picked.length?'<ul>'+picked.map(x=>'<li><button type="button" class="calendar-agenda-row" data-detail="'+safe(x.r.id)+'"><span class="agenda-dot '+x.type+'" aria-hidden="true"></span>'+
+     '<span><strong>'+safe(x.r.customer)+'</strong><small>'+safe(clothing(x.r))+(x.r.piece?' · '+safe(x.r.piece):'')+'</small></span>'+
+     '<span class="agenda-state"><strong>'+safe(dayLabel(x,date))+'</strong>'+(x.when?'<small>'+safe(x.when)+'</small>':'')+'</span></button></li>').join('')+'</ul>':
+     '<p>'+safe(calendarScope&&!shown.length?'Ürün bulunamadı.':availability)+'</p>')+
+  '</section></div>';
 }
 const form=$('#entry');
 const dressForm=$('#dress-entry');
@@ -174,17 +223,24 @@ function detail(id){
 function revise(payload){const id=detailId;save(payload,()=>{render();if($('#detail').open)detail(id);toast('Kayıt güncellendi.')},detailError)}
 function detailError(msg){$('#detail-error').hidden=false;$('#detail-error').textContent=msg}
 root.addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;const v=b.dataset;
+  const b=e.target.closest('button');
+  if(!b){
+    const cell=e.target.closest('[data-calendar-date]');
+    if(cell)cell.querySelector('.day-select')?.click();
+    return;
+  }
+  const v=b.dataset;
   if(v.new)editor(v.new);
   if('dress' in v&&loaded){dressForm.reset();$('#dress-error').hidden=true;$('#dress-editor').showModal()}
   if(v.close)document.getElementById(v.close).close();
   if(v.tab==='calendar')changeCalendarScope('');
   else if(v.tab){tab=v.tab;quick='';render()}
   if(v.piece)changeCalendarScope('tag:'+v.piece);
-  if(v.jump){date=v.jump;calendar()}
   if(v.quick){tab='all';quick=quick===v.quick?'':v.quick;render()}
   if(v.detail)detail(v.detail);
-  if(v.week){const next=add(date,Number(v.week));if(next>='0001-01-01'&&next<='9998-12-24'){date=next;calendar()}}
+  if(v.month){const next=shiftMonth(date,Number(v.month));if(next){date=next;calendar();$('[data-month="'+v.month+'"]')?.focus()}}
+  if('today' in v){date=today;calendar();$('[data-today]')?.focus()}
+  if(v.day&&v.day>='0001-01-01'&&v.day<='9998-12-31'){date=v.day;calendar();$('[data-day="'+v.day+'"]')?.focus()}
   const r=rows.find(x=>x.id===detailId);
   if(r&&v.status&&(steps[r.type][r.status]||[]).includes(v.status)){
     if(v.status==='out'&&today<r.start)return detailError('Planlanan teslim tarihi henüz gelmedi.');
@@ -193,7 +249,6 @@ root.addEventListener('click',e=>{
   if(r&&'refund' in v&&r.returnedOn&&!r.depositRefunded)revise({action:'refund',pk:r.pk});
   if(r&&'recordPayment' in v){const i=$('#payment');const n=Number(i.value);if(!i.checkValidity()||n<=0)return detailError('Kalan tutarı aşmayan, geçerli bir ödeme girin.');revise({action:'payment',pk:r.pk,amount:i.value})}
 });
-root.addEventListener('change',e=>{if(e.target.id==='calendar-product'){changeCalendarScope(e.target.value);$('#calendar-product').focus()}
-  if(e.target.id==='chosen-date'&&e.target.value&&e.target.checkValidity()){date=e.target.value;calendar();$('#chosen-date').focus()}});
+root.addEventListener('change',e=>{if(e.target.id==='calendar-product'){changeCalendarScope(e.target.value);$('#calendar-product').focus()}});
 load();
 })();
