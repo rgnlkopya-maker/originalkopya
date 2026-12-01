@@ -1,0 +1,31 @@
+# BendisApp web only. This Blueprint does not own or create a database.
+services:
+  - type: web
+    name: bendisapp
+    runtime: python
+    region: frankfurt
+    branch: bendis-demo
+    plan: 0.5c-512mb
+    autoDeployTrigger: "off"
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    preDeployCommand: >-
+      python -c "import os; from urllib.parse import urlsplit; assert urlsplit(os.environ['DATABASE_URL']).path == '/bendisapp_pilot', 'Unexpected database'"
+      && export BASE_URL="${RENDER_EXTERNAL_URL:?}"
+      && python manage.py migrate --noinput
+    startCommand: >-
+      python -c "import os; from urllib.parse import urlsplit; assert urlsplit(os.environ['DATABASE_URL']).path == '/bendisapp_pilot', 'Unexpected database'"
+      && export BASE_URL="${RENDER_EXTERNAL_URL:?}" ALLOWED_HOSTS="${RENDER_EXTERNAL_HOSTNAME:?}"
+      && exec gunicorn demo_app.wsgi:application
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: CREATE_ADMIN
+        value: "0"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: bendisapp-pilot-db-fg2u
+          property: connectionString
+      - key: SUPABASE_BUCKET_NAME
+        value: bendis-order-qr
