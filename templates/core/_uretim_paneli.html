@@ -172,6 +172,11 @@
                                         {% elif e.value == 'basladi' and e.aciklama == 'Tekrar Başladım' and e.stage == 'susleme_durum' %}Süslemeye Tekrar Başladım
                                         {% elif e.stage == 'ust_etek_dikimi' and e.value == 'basladi' %}Üst Etek Dikimi Başladı
                                         {% elif e.stage == 'ust_etek_dikimi' and e.value == 'bitti' %}Üst Etek Dikimi Bitti
+                                        {% elif e.stage == 'beden_kaplamasi' and e.value == 'basladi' and e.aciklama == 'Tekrar Başladım' %}Beden Kaplaması Tekrar Başladı
+                                        {% elif e.stage == 'beden_kaplamasi' and e.value == 'siraya_alindi' %}Beden Kaplaması Sıraya Alındı
+                                        {% elif e.stage == 'beden_kaplamasi' and e.value == 'basladi' %}Beden Kaplaması Başladı
+                                        {% elif e.stage == 'beden_kaplamasi' and e.value == 'beklemede' %}Beden Kaplaması Beklemeye Alındı
+                                        {% elif e.stage == 'beden_kaplamasi' and e.value == 'bitti' %}Beden Kaplaması Bitti
                                         {% elif e.stage == 'dikim_durum' and e.value == 'basladi' %}Dikime Başlandı
                                         {% elif e.stage == 'dikim_durum' and e.value == 'kismi_bitti' %}Kısmi Dikim Yapıldı
                                         {% elif e.stage == 'dikim_durum' and e.value == 'bitti' %}Dikim Bitti
@@ -356,6 +361,14 @@
                 <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">↻ Tekrar Başladım</button>
                 <button type="button" class="soft-btn btn-soft-help" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"ust_etek_dikimi_yardim","value":"basladi"}'>🤝 Yardım Etmeye Başladım</button>
                 <button type="button" class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"ust_etek_dikimi_yardim","value":"bitti"}'>✓ Yardımı Bitirdim</button>
+            </div>
+            <div class="stage-card-header mt-2 pt-2 border-top"><div class="stage-card-title"><span>Beden Kaplaması</span></div></div>
+            <div class="stage-actions">
+                <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"beden_kaplamasi","value":"siraya_alindi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Beden Kaplaması Sıraya Alındı</button>
+                <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"beden_kaplamasi","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Beden Kaplaması Başladı</button>
+                <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('beden_kaplamasi');">Beden Kaplaması Beklemeye Alındı</button>
+                <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"beden_kaplamasi","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Beden Kaplaması Tekrar Başladı</button>
+                <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"beden_kaplamasi","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Beden Kaplaması Bitti</button>
             </div>
         </div>
 

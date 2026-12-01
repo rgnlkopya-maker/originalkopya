@@ -10,9 +10,10 @@ MAIN_TO_HELP = {
     "ust_etek_dikimi": "ust_etek_dikimi_yardim",
 }
 HELP_TO_MAIN = {v: k for k, v in MAIN_TO_HELP.items()}
-SEWING_STAGES = MAIN_TO_HELP.keys() | HELP_TO_MAIN.keys()
-LABELS = {"dikim_durum": "Dikim", "ust_etek_dikimi": "Üst Etek Dikimi"}
-FINISH_BUTTON = {"dikim_durum": "Dikim Bitti", "ust_etek_dikimi": "Üst Etek Dikimi Bitti"}
+BODICE_COVERING = "beden_kaplamasi"
+SEWING_STAGES = MAIN_TO_HELP.keys() | HELP_TO_MAIN.keys() | {BODICE_COVERING}
+LABELS = {"dikim_durum": "Dikim", "ust_etek_dikimi": "Üst Etek Dikimi", BODICE_COVERING: "Beden Kaplaması"}
+FINISH_BUTTON = {stage: f"{label} Bitti" for stage, label in LABELS.items()}
 ACTIVITY_VALUES = ("basladi", "beklemede", "bitti")
 
 
@@ -45,7 +46,7 @@ def sewing_warning(order, user, stage, value, description, is_manager):
     is_help = stage in HELP_TO_MAIN
     main = HELP_TO_MAIN.get(stage, stage)
     label = LABELS[main]
-    help_stage = MAIN_TO_HELP[main]
+    help_stage = MAIN_TO_HELP.get(main)
     if is_help and value not in {"basladi", "bitti"}:
         return Warning("Dikim yardımında Yardım Etmeye Başladım ve Yardımı Bitirdim butonlarını kullanın.")
     if value in {"siraya_alindi", "sıraya_alındı"}:
@@ -59,7 +60,7 @@ def sewing_warning(order, user, stage, value, description, is_manager):
     if last_finish:
         own = own.filter(later_than(last_finish))
     own_main = own.filter(stage=main).order_by("-timestamp", "-id").first()
-    own_help = own.filter(stage=help_stage).order_by("-timestamp", "-id").first()
+    own_help = own.filter(stage=help_stage).order_by("-timestamp", "-id").first() if help_stage else None
     own_state = own_main.value if own_main else None
     if own_state == "basladi":
         latest_main = base.filter(stage=main, value__in=ACTIVITY_VALUES).order_by("-timestamp", "-id").first()
@@ -86,7 +87,8 @@ def sewing_warning(order, user, stage, value, description, is_manager):
                 return Warning("Beklemeye aldığınız işi bitirmeden önce Tekrar Başladım işlemini yapmalısınız.")
             if not ((own_state == "basladi") or
                     (own_help and own_help.value in {"basladi", "bitti"})):
-                return Warning(f"Önce bu siparişte {label} işine veya yardımına başlamalısınız.")
+                activity = f"{label} işine veya yardımına" if help_stage else f"{label} işine"
+                return Warning(f"Önce bu siparişte {activity} başlamalısınız.")
         if value == "beklemede" and not is_manager and (own_state != "basladi"):
             return Warning(f"Beklemeye almak için önce bu siparişte {label} işine başlamalısınız.")
         if value == "basladi":

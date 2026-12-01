@@ -1114,7 +1114,9 @@ def update_stage(request, pk):
             return HttpResponseBadRequest("Bu malzeme siparişin otomatik üretim tüketiminde zaten düşülmüş.")
         aciklama = f"{material.kod} · {material.ad} | {lace_stock.renk or 'Renksiz'} | {lace_qty.normalize():f} {material.get_birim_display()} | {lace_stock.warehouse.ad}"
 
-    work_stages = {"kesim_durum", "dikim_durum", "ust_etek_dikimi", "susleme_durum", "utu_durum"}
+    from .services.sewing_rules import BODICE_COVERING, MAIN_TO_HELP, SEWING_STAGES, close_sewing_helpers, sewing_warning
+
+    work_stages = {"kesim_durum", "dikim_durum", "ust_etek_dikimi", "susleme_durum", "utu_durum", BODICE_COVERING}
     if value == "beklemede" and stage not in (work_stages | {"susleme_yardim"}):
         return HttpResponseBadRequest("Bu aşama beklemeye alınamaz.")
     if value == "beklemede" and not (aciklama or "").strip():
@@ -1126,9 +1128,7 @@ def update_stage(request, pk):
     if stage == "kesim_durum" and value == "bitti":
         order = Order.objects.select_for_update().get(pk=order.pk)
 
-    # Dikim and Üst Etek share the employee gate, not each other's stage state.
-    from .services.sewing_rules import MAIN_TO_HELP, SEWING_STAGES, close_sewing_helpers, sewing_warning
-
+    # In-house sewing operations share the employee gate, not each other’s stage state.
     if stage in SEWING_STAGES:
         from django.contrib.auth import get_user_model
         get_user_model().objects.select_for_update().get(pk=request.user.pk)
@@ -1380,6 +1380,10 @@ def update_stage(request, pk):
         ("ust_etek_dikimi", "siraya_alindi"): "Üst Etek Dikim Sırasına Alındı",
         ("ust_etek_dikimi", "basladi"): "Üst Etek Dikimi Başladı",
         ("ust_etek_dikimi", "bitti"): "Üst Etek Dikimi Bitti",
+        ("beden_kaplamasi", "siraya_alindi"): "Beden Kaplaması Sıraya Alındı",
+        ("beden_kaplamasi", "basladi"): "Beden Kaplaması Başladı",
+        ("beden_kaplamasi", "beklemede"): "Beden Kaplaması Beklemeye Alındı",
+        ("beden_kaplamasi", "bitti"): "Beden Kaplaması Bitti",
         ("dikim_yardim", "basladi"): "Dikim Yardımına Başladı",
         ("dikim_yardim", "bitti"): "Dikim Yardımını Bitirdi",
         ("ust_etek_dikimi_yardim", "basladi"): "Üst Etek Dikimi Yardımına Başladı",
@@ -1404,6 +1408,8 @@ def update_stage(request, pk):
         ("sevkiyat_durum", "tadilata_geldi"): "Tadilata Geldi",
     }
     stage_label = stage_labels.get((stage, value), f"{stage.replace('_', ' ').title()} → {value.replace('_', ' ').title()}")
+    if stage == BODICE_COVERING and value == "basladi" and (aciklama or "").strip() == "Tekrar Başladım":
+        stage_label = "Beden Kaplaması Tekrar Başladı"
     actor_name = request.user.get_full_name().strip() or request.user.username
     matched_flags = list(
         OrderFlag.objects.filter(order=order, is_active=True)

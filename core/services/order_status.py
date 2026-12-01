@@ -39,6 +39,10 @@ STATUS_LABELS = {
     ("ust_etek_dikimi", "siraya_alindi"): "Üst Etek Dikim Sırasına Alındı",
     ("ust_etek_dikimi", "basladi"): "Üst Etek Dikimi Başladı",
     ("ust_etek_dikimi", "bitti"): "Üst Etek Dikimi Bitti",
+    ("beden_kaplamasi", "siraya_alindi"): "Beden Kaplaması Sıraya Alındı",
+    ("beden_kaplamasi", "basladi"): "Beden Kaplaması Başladı",
+    ("beden_kaplamasi", "beklemede"): "Beden Kaplaması Beklemeye Alındı",
+    ("beden_kaplamasi", "bitti"): "Beden Kaplaması Bitti",
     ("dikim_yardim", "basladi"): "Dikim Yardımına Başladı",
     ("dikim_yardim", "bitti"): "Dikim Yardımını Bitirdi",
     ("ust_etek_dikimi_yardim", "basladi"): "Üst Etek Dikimi Yardımına Başladı",
@@ -88,6 +92,7 @@ def status_label(event):
             "kesim_durum": "Kesime Tekrar Başladım",
             "dikim_durum": "Dikime Tekrar Başladım",
             "ust_etek_dikimi": "Üst Etek Dikimine Tekrar Başladım",
+            "beden_kaplamasi": "Beden Kaplaması Tekrar Başladı",
             "susleme_durum": "Süslemeye Tekrar Başladım",
             "susleme_yardim": "Süsleme Yardımına Tekrar Başladım",
         }
