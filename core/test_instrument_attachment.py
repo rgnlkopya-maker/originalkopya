@@ -83,6 +83,21 @@ class InstrumentPhotoUploadTests(TestCase):
             self.assertEqual(image.format, "JPEG")
 
     @patch("core.instrument_attachment_views.storage")
+    def test_ios_mpo_transport_with_jpeg_label_keeps_only_primary_frame(self, storage):
+        payload = BytesIO()
+        with Image.new("RGB", (128, 64), "red") as primary, Image.new("RGB", (48, 32), "blue") as auxiliary:
+            primary.save(payload, format="MPO", save_all=True, append_images=[auxiliary])
+        upload = SimpleUploadedFile("IMG_test.jpeg", payload.getvalue(), content_type="image/jpeg")
+        self.assertRedirects(self.upload(upload), self.detail, fetch_redirect_response=False)
+        self.assertTrue(self.record.attachments.get().storage_path.endswith(".jpg"))
+        with Image.open(BytesIO(storage.return_value.upload.call_args.args[1])) as image:
+            self.assertEqual((image.format, image.size), ("JPEG", (128, 64)))
+            red, green, blue = image.getpixel((0, 0))
+            self.assertGreater(red, 240)
+            self.assertLess(max(green, blue), 15)
+        self.assertEqual(storage.return_value.upload.call_count, 1)
+
+    @patch("core.instrument_attachment_views.storage")
     def test_unsupported_decoded_format_is_logged_and_not_stored(self, storage):
         upload = SimpleUploadedFile("photo.jpg", self.sample("TIFF"), content_type="image/jpeg")
         with self.assertLogs("core.instrument_attachment_views", level="ERROR") as logs:

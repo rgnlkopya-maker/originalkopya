@@ -22,7 +22,7 @@ from core.upload_security import ALLOWED_IMAGE_FORMATS, MAX_IMAGE_BYTES
 logger = logging.getLogger(__name__)
 register_heif_opener()
 
-_MAX_HEIF_PIXELS = 50_000_000  # Covers 48 MP iPhone photos; limits decoded memory.
+_MAX_CONVERSION_PIXELS = 50_000_000  # Covers 48 MP iPhone photos; limits decoded memory.
 _MAX_JPEG_EDGE = 4096
 
 
@@ -39,9 +39,13 @@ def _attachment_payload(file):
             image.verify()
             ext, mime = ALLOWED_IMAGE_FORMATS[kind]
             return ext, mime, source
-        if kind not in {"HEIF", "HEIC", "AVIF"}:
+        if kind not in {"HEIF", "HEIC", "AVIF", "MPO"}:
             raise ValidationError(f"Desteklenmeyen fotoğraf biçimi: {kind}.")
-        if image.width * image.height > _MAX_HEIF_PIXELS:
+        # iOS can hand the web form an MPO (JPEG with auxiliary images),
+        # even when Photos shows HEIF. Keep only the primary JPEG frame.
+        if kind == "MPO":
+            image.seek(0)
+        if image.width * image.height > _MAX_CONVERSION_PIXELS:
             raise ValidationError("Fotoğraf çözünürlüğü çok yüksek.")
         if max(image.size) > _MAX_JPEG_EDGE:
             image.thumbnail((_MAX_JPEG_EDGE, _MAX_JPEG_EDGE), Image.Resampling.LANCZOS)
