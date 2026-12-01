@@ -147,6 +147,22 @@ window.addEventListener('pageshow', function(event) {
     <tfoot><tr><td>Genel toplam</td><td>{{ grand_totals.total_late }} dk</td><td>{{ grand_totals.total_early_leave }} dk</td><td>{{ grand_totals.total_overtime }} dk</td><td>{{ grand_totals.leave_days }} gün</td><td>{{ grand_totals.annual_leave_days }} gün</td><td>{{ grand_totals.sick_days }} gün</td><td>{{ grand_totals.absent_days }} gün</td></tr></tfoot>
     </table></div>
   </section>
+  {% if annual_leave_openings %}
+  <section class="attendance-summary">
+    <h3>Geçmiş Kullanımı Olanların Yıllık İzin Bakiyesi</h3>
+    <div class="table-responsive">
+      <table class="table mb-0">
+        <thead><tr><th>Personel</th><th>Muhasebeden Gelen</th><th>MoliApp</th><th>Toplam Kullanım</th><th>Kalan</th></tr></thead>
+        <tbody>
+          {% for entry in annual_leave_openings %}
+          <tr><td><a href="{% url 'employee_detail' entry.user.pk %}">{{ entry.user.get_full_name|default:entry.user.username }}</a></td>
+          <td>{{ entry.opening_days }}</td><td>{{ entry.dated_days }}</td><td>{{ entry.used_days }}</td><td>{{ entry.remaining_days|default_if_none:"—" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
   <details class="attendance-administration">
     <summary><i class="bi bi-gear me-2"></i>İşyeri konumları ve yönetim ayarları</summary>
       <section class="location-panel mb-4">

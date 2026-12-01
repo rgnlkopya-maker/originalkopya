@@ -12,7 +12,7 @@ from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from attendance.models import AttendanceRecord, EmployeeHRProfile
+from attendance.models import AnnualLeaveOpeningUsage, AttendanceRecord, EmployeeHRProfile
 from app_settings.models import UserAccess
 from app_settings.access import has_feature_access, has_access, has_full_access
 from app_settings.permission_registry import FEATURE_GROUPS
@@ -150,6 +150,27 @@ def employee_detail(request,user_id):
     employee=get_object_or_404(User,pk=user_id);profile,_=EmployeeHRProfile.objects.get_or_create(user=employee);user_profile,_=UserProfile.objects.get_or_create(user=employee);access,_=UserAccess.objects.get_or_create(user=employee)
     if request.method=="POST":
         action=request.POST.get("action","edit_employee").strip()
+        if action == "add_annual_leave_opening":
+            if not has_full_access(request.user):
+                return HttpResponseForbidden("Yalnızca patron veya müdür geçmiş izin kullanımı ekleyebilir.")
+            try:
+                days = int(request.POST.get("opening_days", ""))
+                effective_on = date.fromisoformat(request.POST.get("opening_effective_on", ""))
+                if not 1 <= days <= 32767 or effective_on > timezone.localdate():
+                    raise ValueError
+            except (TypeError, ValueError):
+                messages.error(request, "Geçerli bir gün sayısı ve ileri tarih olmayan bir geçiş tarihi girin.")
+            else:
+                opening, created = AnnualLeaveOpeningUsage.objects.get_or_create(
+                    user=employee, defaults={"days": days, "effective_on": effective_on, "created_by": request.user}
+                )
+                if created:
+                    messages.success(request, "Muhasebeden gelen geçmiş yıllık izin kullanımı kaydedildi.")
+                elif (opening.days, opening.effective_on) == (days, effective_on):
+                    messages.info(request, "Aynı açılış kaydı zaten var; tekrar eklenmedi.")
+                else:
+                    messages.error(request, "Bu personelin açılış kaydı zaten var; kayıt değiştirilmedi.")
+            return redirect("employee_detail", user_id=employee.pk)
         if action == "toggle_system_freeze":
             if not (request.user.is_superuser or request.user.groups.filter(name__in=["patron", "mudur"]).exists()):
                 return HttpResponseForbidden("Yalnızca patron veya müdür sistemi dondurabilir.")
@@ -235,7 +256,12 @@ def employee_detail(request,user_id):
         )
         for section, items in FEATURE_GROUPS
     ]
-    today=timezone.localdate();range_start,range_end,preset=_selected_range(request,today,profile.employment_start_date,profile.employment_end_date);range_records=AttendanceRecord.objects.filter(user=employee,work_date__range=(range_start,range_end));worked_days=range_records.filter(status="worked").count();leave_days=range_records.filter(status="leave").count();sick_days=range_records.filter(status="sick").count();annual_leave_period=range_records.filter(status="annual_leave").count();late_minutes=range_records.aggregate(v=Sum("late_minutes"))["v"] or 0;overtime_minutes=range_records.aggregate(v=Sum("overtime_minutes"))["v"] or 0;used_annual_leave=AttendanceRecord.objects.filter(user=employee,status="annual_leave",work_date__lte=range_end).count();earned_leave=earned_annual_leave(profile.employment_start_date,range_end,profile.birth_date);total_leave=earned_leave+profile.annual_leave_carryover;remaining_leave=max(0,total_leave-used_annual_leave);service_years,service_months,service_days=_service_parts(profile.employment_start_date,range_end)
+    today=timezone.localdate();range_start,range_end,preset=_selected_range(request,today,profile.employment_start_date,profile.employment_end_date);range_records=AttendanceRecord.objects.filter(user=employee,work_date__range=(range_start,range_end));worked_days=range_records.filter(status="worked").count();leave_days=range_records.filter(status="leave").count();sick_days=range_records.filter(status="sick").count();annual_leave_period=range_records.filter(status="annual_leave").count();late_minutes=range_records.aggregate(v=Sum("late_minutes"))["v"] or 0;overtime_minutes=range_records.aggregate(v=Sum("overtime_minutes"))["v"] or 0
+    opening_usage = AnnualLeaveOpeningUsage.objects.filter(user=employee).first()
+    opening_used_days = opening_usage.days if opening_usage and opening_usage.effective_on <= range_end else 0
+    dated_used_days = AttendanceRecord.objects.filter(user=employee,status="annual_leave",work_date__lte=range_end).count()
+    used_annual_leave = dated_used_days + opening_used_days
+    earned_leave=earned_annual_leave(profile.employment_start_date,range_end,profile.birth_date);total_leave=earned_leave+profile.annual_leave_carryover;remaining_leave=max(0,total_leave-used_annual_leave);service_years,service_months,service_days=_service_parts(profile.employment_start_date,range_end)
     work_events_qs=OrderEvent.objects.select_related("order","order__musteri").filter(user=employee.username,event_type="stage",timestamp__date__range=(range_start,range_end)).exclude(stage__in=FINANCIAL_STAGES).order_by("-timestamp","-id");raw_counts=list(work_events_qs.values("stage","value").annotate(count=Count("id")).order_by("stage","value"));operation_counts=[{"stage":row["stage"],"value":row["value"],"label":_event_label(row["stage"],row["value"]),"count":row["count"]} for row in raw_counts]
     issue_qs=QualityIssue.objects.filter(sorumlu_personeller=employee,created_at__date__range=(range_start,range_end)).select_related("order","order__musteri","kaydeden").distinct().order_by("-created_at","-id");issue_count=issue_qs.count();open_issue_count=issue_qs.filter(durum="ACIK").count()
     if issue_count:operation_counts.append({"stage":"quality_issue","value":"issue","label":"⚠️ Hata Kaydı","count":issue_count})
@@ -243,4 +269,4 @@ def employee_detail(request,user_id):
     for event in work_events_qs:activity_items.append(SimpleNamespace(timestamp=event.timestamp,operation_label=_event_label(event.stage,event.value),order=event.order,aciklama=event.aciklama or ""))
     for issue in issue_qs:activity_items.append(SimpleNamespace(timestamp=issue.created_at,operation_label=f"⚠️ Hata: {issue.konu} · {'Açık' if issue.durum=='ACIK' else 'Çözüldü'}",order=issue.order,aciklama=issue.aciklama or ""))
     activity_items.sort(key=lambda item:item.timestamp,reverse=True);work_events_total=len(activity_items);work_events_page=Paginator(activity_items,100).get_page(request.GET.get("work_page"));role=employee.groups.first().name if employee.groups.exists() else "personel";role_labels={"personel":"Personel","mudur":"Müdür","patron":"Patron"};team_label=dict(TEAM_CHOICES).get(user_profile.gorev,user_profile.gorev.title())
-    return render(request,"teams/employee_detail.html",{"employee":employee,"access":access,"access_sections":access_sections,"scope_orders":scope_orders,"scope_customers":scope_customers,"role_has_full_access":employee_has_full_access,"profile":profile,"today":today,"role":role,"role_label":role_labels.get(role,role.title()),"team_label":team_label,"user_profile":user_profile,"can_toggle_system_freeze": (request.user.is_superuser or request.user.groups.filter(name__in=["patron","mudur"]).exists()) and employee.pk != request.user.pk and not employee.is_superuser,"gorevler":TEAM_CHOICES,"range_start":range_start,"range_end":range_end,"preset":preset,"service_years":service_years,"service_months":service_months,"service_days":service_days,"earned_leave":earned_leave,"used_annual_leave":used_annual_leave,"total_leave":total_leave,"remaining_leave":remaining_leave,"worked_days":worked_days,"leave_days":leave_days,"sick_days":sick_days,"annual_leave_period":annual_leave_period,"late_minutes":late_minutes,"overtime_minutes":overtime_minutes,"operation_counts":operation_counts,"work_events_total":work_events_total,"work_events_page":work_events_page,"issue_count":issue_count,"open_issue_count":open_issue_count})
+    return render(request,"teams/employee_detail.html",{"employee":employee,"access":access,"access_sections":access_sections,"scope_orders":scope_orders,"scope_customers":scope_customers,"role_has_full_access":employee_has_full_access,"profile":profile,"today":today,"role":role,"role_label":role_labels.get(role,role.title()),"team_label":team_label,"user_profile":user_profile,"can_toggle_system_freeze": (request.user.is_superuser or request.user.groups.filter(name__in=["patron","mudur"]).exists()) and employee.pk != request.user.pk and not employee.is_superuser,"gorevler":TEAM_CHOICES,"range_start":range_start,"range_end":range_end,"preset":preset,"service_years":service_years,"service_months":service_months,"service_days":service_days,"earned_leave":earned_leave,"opening_usage":opening_usage,"opening_used_days":opening_used_days,"dated_used_days":dated_used_days,"can_add_leave_opening":has_full_access(request.user),"used_annual_leave":used_annual_leave,"total_leave":total_leave,"remaining_leave":remaining_leave,"worked_days":worked_days,"leave_days":leave_days,"sick_days":sick_days,"annual_leave_period":annual_leave_period,"late_minutes":late_minutes,"overtime_minutes":overtime_minutes,"operation_counts":operation_counts,"work_events_total":work_events_total,"work_events_page":work_events_page,"issue_count":issue_count,"open_issue_count":open_issue_count})

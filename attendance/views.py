@@ -1,4 +1,4 @@
-from app_settings.access import has_access
+from app_settings.access import has_access, has_full_access
 import hashlib
 import io
 import math
@@ -17,6 +17,7 @@ from django.contrib.auth import authenticate, login
 from django.contrib.admin.models import LogEntry, CHANGE
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
+from django.db.models import Count
 import json
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import User
@@ -27,7 +28,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from supabase import create_client
 
-from .models import AttendanceDevice, AttendanceRecord, WorkplaceSettings
+from .models import AnnualLeaveOpeningUsage, AttendanceDevice, AttendanceRecord, WorkplaceSettings
 
 DEVICE_COOKIE = "moli_attendance_device"
 DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 * 3
@@ -665,6 +666,38 @@ def dashboard(request):
         key: sum(row[key] for row in chosen_totals)
         for key in ("total_late", "total_early_leave", "total_overtime", "leave_days", "annual_leave_days", "sick_days", "absent_days")
     }
+    annual_leave_openings = []
+    if has_full_access(request.user):
+        as_of = min(today, period_end if view_mode == "monthly" else annual_end)
+        eligible = list(AnnualLeaveOpeningUsage.objects
+            .filter(effective_on__lte=as_of).select_related("user", "user__hr_profile")
+            .order_by("user__first_name", "user__last_name"))
+        if eligible:
+            from core.services.annual_leave import earned_annual_leave
+
+            dated_counts = dict(AttendanceRecord.objects.filter(
+                user_id__in=[entry.user_id for entry in eligible],
+                status="annual_leave", work_date__lte=as_of,
+            ).values("user_id").annotate(days=Count("pk")).values_list("user_id", "days"))
+            for entry in eligible:
+                profile = getattr(entry.user, "hr_profile", None)
+                effective_as_of = min(as_of, profile.employment_end_date) if profile and profile.employment_end_date else as_of
+                dated = dated_counts.get(entry.user_id, 0)
+                if effective_as_of < as_of:
+                    dated = AttendanceRecord.objects.filter(
+                        user=entry.user, status="annual_leave", work_date__lte=effective_as_of,
+                    ).count()
+                if entry.effective_on > effective_as_of:
+                    continue
+                used = entry.days + dated
+                remaining = None
+                if profile and profile.employment_start_date:
+                    earned = earned_annual_leave(profile.employment_start_date, effective_as_of, profile.birth_date)
+                    remaining = max(0, earned + profile.annual_leave_carryover - used)
+                annual_leave_openings.append({
+                    "user": entry.user, "opening_days": entry.days, "dated_days": dated,
+                    "used_days": used, "remaining_days": remaining,
+                })
     return render(request, "attendance_v2/dashboard.html", {
         "workplace": workplace,
         "users": users,
@@ -685,6 +718,7 @@ def dashboard(request):
         "view_mode": view_mode,
         "can_edit": is_patron(request.user),
         "grand_totals": grand_totals,
+        "annual_leave_openings": annual_leave_openings,
     })
 
 @login_required

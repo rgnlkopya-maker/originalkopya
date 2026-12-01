@@ -69,6 +69,23 @@ class EmployeeHRProfile(models.Model):
         return f"{self.user} özlük profili"
 
 
+class AnnualLeaveOpeningUsage(models.Model):
+    """One accounting baseline; not a calendar attendance record."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    days = models.PositiveSmallIntegerField()
+    effective_on = models.DateField()
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(days__gt=0), name="annual_leave_opening_days_positive"),
+        ]
+
+
 class AttendanceDevice(models.Model):
     STATUS_CHOICES = [
         ("pending", "Onay Bekliyor"),
