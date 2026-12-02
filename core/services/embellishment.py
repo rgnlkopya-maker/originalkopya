@@ -14,6 +14,10 @@ EMBELLISHMENT_SUBSTAGES = {
         "Pile", "Pile Yapma Sırasına Alındı", "Pileye Başladım",
         "Pileyi Beklemeye Aldım", "Pileye Tekrar Başladım", "Pileyi Bitirdim",
     ),
+    "drape_yapimi": (
+        "Drape", "Drape Sırasına Alındı", "Drapeye Başladım",
+        "Drapeyi Beklemeye Aldım", "Drapeye Tekrar Başladım", "Drapeyi Bitirdim",
+    ),
 }
 EMBELLISHMENT_STAGES = {"susleme_durum", "susleme_yardim", *EMBELLISHMENT_SUBSTAGES}
 SUBSTAGE_VALUES = {"siraya_alindi", "basladi", "beklemede", "bitti"}

@@ -65,7 +65,7 @@ class EmbellishmentPanelTests(TestCase):
         self.client.force_login(self.manager)
         self.assertNotContains(detail(), "Malzemesi Kesildi")
 
-    def test_all_three_sequences_and_labels(self):
+    def test_all_substage_sequences_and_labels(self):
         for stage, labels in EMBELLISHMENT_SUBSTAGES.items():
             with self.subTest(stage=stage):
                 self.assertEqual(self.apply(stage, "siraya_alindi").status_code, 200)
@@ -158,3 +158,12 @@ class EmbellishmentPanelTests(TestCase):
         self.assertEqual(self.apply("pile_yapimi", "bitti").status_code, 200)
         self.client.force_login(self.worker)
         self.assertEqual(self.apply("nakis_yapimi", "basladi", self.other).status_code, 200)
+
+    def test_open_drape_shares_the_embellishment_lock(self):
+        self.assertEqual(self.apply("drape_yapimi", "basladi").status_code, 200)
+        blocked = self.apply("pile_yapimi", "basladi", self.other)
+        self.assertEqual(blocked.status_code, 409)
+        self.assertEqual(blocked.json()["order_id"], self.order.pk)
+        self.assertEqual(self.apply("drape_yapimi", "beklemede", aciklama="Ara").status_code, 200)
+        self.assertEqual(self.apply("pile_yapimi", "basladi", self.other).status_code, 200)
+        self.assertEqual(self.apply("drape_yapimi", "basladi", aciklama=RESTART).status_code, 409)
