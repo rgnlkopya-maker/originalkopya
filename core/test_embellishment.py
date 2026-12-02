@@ -271,7 +271,8 @@ class EmbellishmentPanelTests(TestCase):
         for stage, section in parsed.sections.items():
             self.assertEqual(section, {"open": False, "summaries": 1,
                                       "buttons": 7 if stage == "susleme_durum" else 5})
-        self.assertContains(response, "min-height:88px")
+        self.assertContains(response, 'name="viewport" content="width=device-width', count=1)
+        self.assertContains(response, "width:100%; min-height:264px")
 
         response = self.apply("pile_yapimi", "basladi", hx=True)
         self.assertContains(response, 'data-embellish-section="pile_yapimi"')
