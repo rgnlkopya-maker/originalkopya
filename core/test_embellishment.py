@@ -100,6 +100,25 @@ class EmbellishmentPanelTests(TestCase):
             self.assertContains(self.client.get(url), f'data-production-section="{section}"')
         self.assertContains(self.client.get(url), ">Hazır &amp; Sevkiyat</summary>")
 
+    def test_employee_specific_panel_does_not_change_modelling_role(self):
+        url = reverse("order_detail", args=[self.order.pk])
+        UserProfile.objects.filter(user__in=[self.material_user, self.sewing]).update(gorev="modelleme")
+        self.client.force_login(self.material_user)
+        page = self.client.get(url)
+        self.assertContains(page, 'data-production-section="material"')
+        self.assertContains(page, 'data-production-section="outsourcing"')
+        self.assertContains(page, 'data-embellish-section="susleme_yardim"')
+        for label in ("Malzemesi Eksik", "Malzemesi Kesildi", "Malzemesi Boyandı", "Dantel Ayır"):
+            self.assertContains(page, f">{label}</button>")
+        for section in ("cut", "ready_ship"):
+            self.assertNotContains(page, f'data-production-section="{section}"')
+        self.assertNotContains(page, 'data-sewing-section="dikim_durum"')
+        self.client.force_login(self.sewing)
+        peer_page = self.client.get(url)
+        self.assertContains(peer_page, 'data-production-section="cut"')
+        self.assertContains(peer_page, 'data-production-section="ready_ship"')
+        self.assertContains(peer_page, 'data-sewing-section="dikim_durum"')
+
     def test_all_substage_sequences_and_labels(self):
         for stage, labels in EMBELLISHMENT_SUBSTAGES.items():
             with self.subTest(stage=stage):

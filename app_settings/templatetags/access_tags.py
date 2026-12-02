@@ -58,6 +58,11 @@ def production_panel_sections(user):
     if has_full_access(user):
         return all_sections
 
+    # Account-specific display preference; do not alter the job or access grants.
+    if user.pk == 10:
+        visible = {"material", "embellish", "common"}
+        return {name: enabled and name in visible for name, enabled in all_sections.items()}
+
     task = getattr(getattr(user, "userprofile", None), "gorev", "") or ""
     roles = set(re.split(r"[,;/+|\s]+", task.strip().casefold()))
     mapped = {
