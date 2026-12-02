@@ -271,7 +271,11 @@ class EmbellishmentPanelTests(TestCase):
         for stage, section in parsed.sections.items():
             self.assertEqual(section, {"open": False, "summaries": 1,
                                       "buttons": 7 if stage == "susleme_durum" else 5})
-        self.assertContains(response, "min-height:88px")
+        self.assertNotContains(response, '<meta name="viewport"')
+        self.assertContains(response, "@media (pointer: coarse), (max-width: 767px)")
+        self.assertContains(response, "#uretim-paneli .embellish-body .stage-actions > button.soft-btn")
+        self.assertContains(response, "min-height: 192px")
+        self.assertContains(response, "min-height: 264px")
 
         response = self.apply("pile_yapimi", "basladi", hx=True)
         self.assertContains(response, 'data-embellish-section="pile_yapimi"')

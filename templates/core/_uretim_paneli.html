@@ -139,6 +139,26 @@
             width:100%; min-height:88px; padding:14px 12px; font-size:18px;
         }
     }
+    /* Only action buttons inside the expandable embellishment sections. */
+    @media (pointer: coarse), (max-width: 767px) {
+        #uretim-paneli .embellish-body .stage-actions {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        #uretim-paneli .embellish-body .stage-actions > button.soft-btn {
+            box-sizing: border-box;
+            width: 100%;
+            min-height: 192px;
+            padding: 14px 12px;
+            font-size: 34px;
+            white-space: normal;
+        }
+    }
+    @media (max-width: 767px) {
+        #uretim-paneli .embellish-body .stage-actions > button.soft-btn {
+            min-height: 264px;
+            font-size: 26px;
+        }
+    }
 </style>
 
 <hr>
