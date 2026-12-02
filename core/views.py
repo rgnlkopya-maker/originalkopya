@@ -1042,12 +1042,22 @@ def staff_after_hours_location_verify(request):
 
 @login_required
 @require_POST
-@transaction.atomic
 def update_stage(request, pk):
-    stage = request.POST.get("stage")
-    value = request.POST.get("value")
+    return _update_stage(request, pk, request.POST.get("stage"), request.POST.get("value"))
+
+
+@login_required
+@require_POST
+def report_missing_material(request, pk):
+    # Reporting isn't permission to update other production or stock stages.
+    return _update_stage(request, pk, "malzeme_durum", "eksik")
+
+
+@transaction.atomic
+def _update_stage(request, pk, stage, value):
+    reporting_missing = (stage, value) == ("malzeme_durum", "eksik")
     sending = (stage == "sevkiyat_durum" and value in {"gonderildi", "tekrar_gonderildi", "tekrar_sevk"}) or (stage == "konsinye_durum" and value == "verildi")
-    queryset = Order.objects.select_for_update() if sending else Order.objects.all()
+    queryset = Order.objects.select_for_update() if sending or reporting_missing else Order.objects.all()
     order = get_object_or_404(queryset, pk=pk)
     if not order_scope_allows(request.user, order):
         return HttpResponseForbidden("Bu siparişte işlem yapma yetkiniz yok.")
@@ -1068,7 +1078,14 @@ def update_stage(request, pk):
         BODICE_COVERING, EMBELLISHMENT_STAGES, EMBELLISHMENT_SUBSTAGES, SUBSTAGE_VALUES, embellishment_label,
     )
 
-    if stage == "malzeme_durum" and not can_use_production_material(request.user):
+    if reporting_missing:
+        if not has_feature_access(request.user, "orders.view_detail"):
+            return HttpResponseForbidden("Bu siparişte işlem yapma yetkiniz yok.")
+        aciklama = (aciklama or "").strip()
+        if not aciklama:
+            return HttpResponseBadRequest("Eksik malzemeyi açıklayınız.")
+        fasoncu_id = nakisci_id = None
+    elif stage == "malzeme_durum" and not can_use_production_material(request.user):
         return HttpResponseForbidden("Malzeme işlemi yapma yetkiniz yok.")
     if stage in EMBELLISHMENT_SUBSTAGES:
         if not has_feature_access(request.user, "orders.update_production"):

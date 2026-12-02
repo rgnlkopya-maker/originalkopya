@@ -148,6 +148,7 @@ _RULES = [
     (re.compile(r"^/order/\d+/edit/$"), "orders.edit"),
     (re.compile(r"^/order/\d+/delete/$"), "orders.delete"),
     (re.compile(r"^/orders/\d+/update/$"), "orders.update_production"),
+    (re.compile(r"^/orders/\d+/malzeme-eksik/$"), "orders.view_detail"),
     (re.compile(r"^/order/\d+/production-transfer(?:/search)?/$"), "orders.transfer_history"),
     (re.compile(r"^/orders/\d+/(?:upload-image|add-image)/$"), "orders.upload_image"),
     (re.compile(r"^/order/\d+/delete-image-by-url/$"), "orders.delete_image"),

@@ -57,6 +57,7 @@ def _action_label(path):
         ("/images/", "Sipariş görseli işlemi"),
         ("/delete/", "Kayıt silme işlemi"),
         ("/update/", "Üretim durumunu güncelledi"),
+        ("/malzeme-eksik/", "Eksik malzeme bildirdi"),
         ("/edit/", "Kayıt bilgilerini düzenledi"),
         ("/users/", "Personel/kullanıcı işlemi"),
         ("/urun-kartlari/", "Ürün veya malzeme kartı işlemi"),

@@ -334,6 +334,13 @@
     {% endif %}
     <div class="stage-column{% if order.production_locked %} shipped-lock{% endif %}">
         {% if order.production_locked %}<div class="alert alert-secondary mb-0" role="status">🔒 Sipariş sevk edildi. {% if production_sections.ship %}Üretim işlemlerini açmak için İade Geldi veya Tadilata Geldi seçiniz.{% endif %}</div>{% endif %}
+        {% if user|can_feature:"orders.view_detail" %}
+        <div class="stage-card">
+            <div class="stage-actions">
+                <button type="button" class="soft-btn btn-soft-warning" onclick="return malzemeEksik();"{% if order.production_locked %} disabled{% endif %}>Malzemesi Eksik</button>
+            </div>
+        </div>
+        {% endif %}
         {% if production_sections.material %}
         <div class="stage-card">
             <div class="stage-card-header"><div class="stage-card-title"><span class="icon">🧶</span> <span>Malzeme</span></div><div class="stage-card-sub">Kesim öncesi malzeme işlemleri</div></div>
@@ -341,7 +348,6 @@
                 <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"malzeme_durum","value":"kesildi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Malzemesi Kesildi</button>
                 <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"malzeme_durum","value":"boyandi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Malzemesi Boyandı</button>
                 <button type="button" class="soft-btn btn-soft-info" onclick="return openLaceStock(this);">Dantel Ayır</button>
-                <button class="soft-btn btn-soft-warning" onclick="return malzemeEksik(this);">Malzemesi Eksik</button>
             </div>
         </div>
         {% endif %}
@@ -507,10 +513,10 @@ function beklemeyeAl(stage) {
     return false;
 }
 
-function malzemeEksik(button) {
+function malzemeEksik() {
     const text = prompt("Eksik malzemeyi açıklayınız:");
     if (!text || !text.trim()) return false;
-    htmx.ajax('POST', "{% url 'update_stage' order.id %}", {headers:{'X-CSRFToken':'{{ csrf_token }}'},target:'#uretim-paneli',swap:'innerHTML',values:{stage:'malzeme_durum',value:'eksik',aciklama:text.trim()}});
+    htmx.ajax('POST', "{% url 'report_missing_material' order.id %}", {headers:{'X-CSRFToken':'{{ csrf_token }}'},target:'#uretim-paneli',swap:'innerHTML',values:{aciklama:text.trim()}});
     return false;
 }
 

@@ -193,3 +193,51 @@ class EmbellishmentPanelTests(TestCase):
         self.assertEqual(self.apply("dikim_durum", "basladi", self.other).status_code, 200)
         self.assertEqual(self.apply(BODICE_COVERING, "bitti").status_code, 200)
         self.assertEqual(self.apply("pile_yapimi", "basladi", self.other).status_code, 200)
+
+    def test_missing_material_is_shared_without_granting_other_actions(self):
+        from app_settings.models import UserAccess
+
+        view_url = reverse("order_detail", args=[self.order.pk])
+        report_url = reverse("report_missing_material", args=[self.order.pk])
+        access, _ = UserAccess.objects.get_or_create(user=self.worker)
+        access.feature_permissions = {"orders.update_production": False}
+        access.save(update_fields=["feature_permissions"])
+
+        page = self.client.get(view_url)
+        self.assertContains(page, ">Malzemesi Eksik</button>", count=1)
+        self.assertNotContains(page, ">Malzemesi Kesildi</button>")
+        self.assertNotContains(page, ">Malzemesi Boyandı</button>")
+        self.assertNotContains(page, ">Dantel Ayır</button>")
+        self.assertEqual(self.client.post(report_url, {"aciklama": "  "}).status_code, 400)
+        self.assertEqual(self.client.get(report_url).status_code, 405)
+        self.assertEqual(self.apply("malzeme_durum", "boyandi").status_code, 403)
+        self.assertEqual(self.apply("malzeme_durum", "dantel_ayrildi").status_code, 403)
+
+        response = self.client.post(report_url, {
+            "aciklama": "  İki metre astar  ", "stage": "sevkiyat_durum",
+            "value": "gonderildi", "fasoncu": "999", "nakisci": "999",
+        }, HTTP_HX_REQUEST="true")
+        self.assertContains(response, "İki metre astar")
+        event = OrderEvent.objects.get(order=self.order)
+        self.assertEqual((event.stage, event.value, event.aciklama),
+                         ("malzeme_durum", "eksik", "İki metre astar"))
+        self.assertEqual(event.user, self.worker.username)
+        self.assertIsNone(event.fasoncu_id)
+        self.assertIsNone(event.nakisci_id)
+        self.assertFalse(MaterialStockMovement.objects.filter(order=self.order).exists())
+
+    def test_missing_material_keeps_order_and_shipment_permissions(self):
+        from app_settings.models import UserAccess
+
+        report_url = reverse("report_missing_material", args=[self.order.pk])
+        access, _ = UserAccess.objects.get_or_create(user=self.worker)
+        access.feature_permissions = {"orders.view_detail": False}
+        access.save(update_fields=["feature_permissions"])
+        self.assertEqual(self.client.post(report_url, {"aciklama": "Astar"}).status_code, 403)
+        access.feature_permissions = {}
+        access.save(update_fields=["feature_permissions"])
+        OrderEvent.objects.bulk_create([
+            OrderEvent(order=self.order, user=self.manager.username, stage="sevkiyat_durum", value="gonderildi")
+        ])
+        self.assertEqual(self.client.post(report_url, {"aciklama": "Astar"}).status_code, 400)
+        self.assertFalse(self.order.events.filter(value="eksik").exists())
