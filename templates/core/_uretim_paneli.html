@@ -89,7 +89,8 @@
     .embellish-row + .embellish-row { margin-top:8px; }
     .stage-actions.embellish-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
     .stage-actions.embellish-row-three { grid-template-columns:repeat(3,minmax(0,1fr)); }
-    .embellish-body .stage-actions > .soft-btn {
+    .embellish-body .stage-actions > .soft-btn,
+    .embellish-body .stage-actions > .stage-dropdown > .soft-btn {
         min-width:0; min-height:64px; padding:10px 12px; font-size:15px;
         font-weight:700; line-height:1.2; border-radius:12px; overflow-wrap:anywhere;
     }
@@ -135,16 +136,18 @@
     @media (max-width: 767px) {
         .embellish-summary { min-height:56px; }
         .embellish-body .stage-actions { grid-template-columns:minmax(0,1fr); }
-        .embellish-body .stage-actions > .soft-btn {
+        .embellish-body .stage-actions > .soft-btn,
+        .embellish-body .stage-actions > .stage-dropdown > .soft-btn {
             width:100%; min-height:88px; padding:14px 12px; font-size:18px;
         }
     }
-    /* Only action buttons inside the expandable embellishment sections. */
+    /* Only action buttons inside the expandable production sections. */
     @media (pointer: coarse), (max-width: 767px) {
         #uretim-paneli .embellish-body .stage-actions {
             grid-template-columns: minmax(0, 1fr);
         }
-        #uretim-paneli .embellish-body .stage-actions > button.soft-btn {
+        #uretim-paneli .embellish-body .stage-actions > button.soft-btn,
+        #uretim-paneli .embellish-body .stage-actions > .stage-dropdown > button.soft-btn {
             box-sizing: border-box;
             width: 100%;
             min-height: 192px;
@@ -154,7 +157,8 @@
         }
     }
     @media (max-width: 767px) {
-        #uretim-paneli .embellish-body .stage-actions > button.soft-btn {
+        #uretim-paneli .embellish-body .stage-actions > button.soft-btn,
+        #uretim-paneli .embellish-body .stage-actions > .stage-dropdown > button.soft-btn {
             min-height: 264px;
             font-size: 26px;
         }
@@ -397,36 +401,42 @@
     {% endif %}
     <div class="stage-column{% if order.production_locked %} shipped-lock{% endif %}">
         {% if order.production_locked %}<div class="alert alert-secondary mb-0" role="status">🔒 Sipariş sevk edildi. {% if production_sections.ship %}Üretim işlemlerini açmak için İade Geldi veya Tadilata Geldi seçiniz.{% endif %}</div>{% endif %}
-        {% if user|can_feature:"orders.view_detail" %}
-        <div class="stage-card">
-            <div class="stage-actions">
-                <button type="button" class="soft-btn btn-soft-warning" onclick="return malzemeEksik();"{% if order.production_locked %} disabled{% endif %}>Malzemesi Eksik</button>
+        {% if production_sections.material or user|can_feature:"orders.view_detail" %}
+        <details class="stage-card embellish-section" data-production-section="material">
+            <summary class="embellish-summary embellish-summary-main">Malzeme</summary>
+            <div class="embellish-body"{% if order.production_locked %} inert{% endif %}>
+                {% if user|can_feature:"orders.view_detail" %}
+                <div class="stage-actions embellish-row">
+                    <button type="button" class="soft-btn btn-soft-warning" onclick="return malzemeEksik();"{% if order.production_locked %} disabled{% endif %}>Malzemesi Eksik</button>
+                </div>
+                {% endif %}
+                {% if production_sections.material %}
+                <div class="stage-actions embellish-row embellish-row-three">
+                    <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"malzeme_durum","value":"kesildi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Malzemesi Kesildi</button>
+                    <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"malzeme_durum","value":"boyandi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Malzemesi Boyandı</button>
+                    <button type="button" class="soft-btn btn-soft-info" onclick="return openLaceStock(this);">Dantel Ayır</button>
+                </div>
+                {% endif %}
             </div>
-        </div>
-        {% endif %}
-        {% if production_sections.material %}
-        <div class="stage-card">
-            <div class="stage-card-header"><div class="stage-card-title"><span class="icon">🧶</span> <span>Malzeme</span></div><div class="stage-card-sub">Kesim öncesi malzeme işlemleri</div></div>
-            <div class="stage-actions">
-                <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"malzeme_durum","value":"kesildi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Malzemesi Kesildi</button>
-                <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"malzeme_durum","value":"boyandi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Malzemesi Boyandı</button>
-                <button type="button" class="soft-btn btn-soft-info" onclick="return openLaceStock(this);">Dantel Ayır</button>
-            </div>
-        </div>
+        </details>
         {% endif %}
 
         {% if production_sections.cut %}
-        <div class="stage-card">
-            <div class="stage-card-header"><div class="stage-card-title"><span class="icon">✂️</span> <span>Kesim</span></div><div class="stage-card-sub">Kesim süreç adımları</div></div>
-            <div class="stage-actions">
-                <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kesim_durum","value":"siraya_alindi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Kesim Sırasına Alındı</button>
-                <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kesim_durum","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Başla</button>
-                <button class="soft-btn btn-soft-warning" onclick="return kismiIslem(this,'kesim_durum','kismi_bitti');">Kısmi Kesim</button>
-                <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kesim_durum","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Kesim Bitti</button>
-                <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('kesim_durum');">⏸ Beklemeye Al</button>
-                <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kesim_durum","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">↻ Tekrar Başladım</button>
+        <details class="stage-card embellish-section" data-production-section="cut">
+            <summary class="embellish-summary embellish-summary-main">Kesim</summary>
+            <div class="embellish-body"{% if order.production_locked %} inert{% endif %}>
+                <div class="stage-actions embellish-row">
+                    <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kesim_durum","value":"siraya_alindi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Kesim Sırasına Alındı</button>
+                    <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kesim_durum","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Başla</button>
+                    <button class="soft-btn btn-soft-warning" onclick="return kismiIslem(this,'kesim_durum','kismi_bitti');">Kısmi Kesim</button>
+                    <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kesim_durum","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Kesim Bitti</button>
+                </div>
+                <div class="stage-actions embellish-row">
+                    <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('kesim_durum');">⏸ Beklemeye Al</button>
+                    <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kesim_durum","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">↻ Tekrar Başladım</button>
+                </div>
             </div>
-        </div>
+        </details>
         {% endif %}
 
         {% if production_sections.sew %}
@@ -474,10 +484,6 @@
                         <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('susleme_durum');">Beklemeye Aldım</button>
                         <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Tekrar Başladım</button>
                     </div>
-                    <div class="stage-actions embellish-row">
-                        <button class="soft-btn btn-soft-help" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_yardim","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Yardıma Başladım</button>
-                        <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_yardim","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Yardımı Bitirdim</button>
-                    </div>
                 </div>
             </details>
             {% embellishment_substages as substages %}
@@ -497,57 +503,76 @@
                 </div>
             </details>
             {% endfor %}
+            <details class="embellish-section" data-embellish-section="susleme_yardim">
+                <summary class="embellish-summary">Yardım Etme</summary>
+                <div class="embellish-body"{% if order.production_locked %} inert{% endif %}>
+                    <div class="stage-actions embellish-row">
+                        {% include "core/_embellishment_button.html" with stage="susleme_yardim" action="basladi" color="help" label="Yardım Etmeye Başladım" %}
+                        {% include "core/_embellishment_button.html" with stage="susleme_yardim" action="bitti" color="success" label="Yardım Etmek Bitti" %}
+                    </div>
+                </div>
+            </details>
         </section>
         {% endif %}
 
         {% if production_sections.ready or production_sections.ship %}
-        <div class="stage-card shipping-return-card">
-            <div class="stage-card-header"><div class="stage-card-title"><span class="icon">📦</span> <span>{% if production_sections.ready and production_sections.ship %}Hazır & Sevkiyat{% elif production_sections.ready %}Hazır{% else %}Sevkiyat{% endif %}</span></div><div class="stage-card-sub">{% if production_sections.ready and production_sections.ship %}Depoya giriş & sevkiyat{% elif production_sections.ready %}Kalite ve depoya giriş{% else %}Gönderim ve iadeler{% endif %}</div></div>
-            <div class="stage-actions">
+        <details class="stage-card embellish-section shipping-return-card" data-production-section="ready_ship">
+            <summary class="embellish-summary embellish-summary-main">{% if production_sections.ready and production_sections.ship %}Hazır &amp; Sevkiyat{% elif production_sections.ready %}Hazır{% else %}Sevkiyat{% endif %}</summary>
+            <div class="embellish-body">
                 {% if production_sections.ready %}
-                <button class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kalite_kontrol","value":"kontrol_ettim"}' hx-target="#uretim-paneli" hx-swap="innerHTML">✓ Kontrol Ettim</button>
-                <button type="button" class="soft-btn btn-soft-warning" onclick="return kaliteHataGordum();">⚠ Hata Gördüm</button>
-                <button type="button" class="soft-btn btn-soft-success" data-bs-toggle="modal" data-bs-target="#stokModal">Depoya Girdi</button>
+                <div class="stage-actions embellish-row embellish-row-three"{% if order.production_locked %} inert{% endif %}>
+                    <button class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kalite_kontrol","value":"kontrol_ettim"}' hx-target="#uretim-paneli" hx-swap="innerHTML">✓ Kontrol Ettim</button>
+                    <button type="button" class="soft-btn btn-soft-warning" onclick="return kaliteHataGordum();">⚠ Hata Gördüm</button>
+                    <button type="button" class="soft-btn btn-soft-success" data-bs-toggle="modal" data-bs-target="#stokModal">Depoya Girdi</button>
+                </div>
                 {% endif %}
                 {% if production_sections.ship %}
-                {% if order.invoice_shipment_locked %}
-                <button type="button" class="soft-btn btn-soft-dark" disabled>🔒 {{ order.invoice_shipment_release_on|date:"d.m.Y" }} tarihine kadar sevk edilemez</button>
-                {% else %}
-                <button class="soft-btn btn-soft-dark" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"sevkiyat_durum","value":"gonderildi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">🚚 Gönderildi</button>
-                {% endif %}
-                <button class="soft-btn btn-soft-warning shipping-return-action" {% if not order.production_locked %}disabled{% endif %} hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"sevkiyat_durum","value":"iade_geldi"}' hx-confirm="Bu siparişin iade geldiğini kaydetmek istiyor musunuz?" hx-target="#uretim-paneli" hx-swap="innerHTML">↩️ İade Geldi</button>
-                <button class="soft-btn btn-soft-info shipping-return-action" {% if not order.production_locked %}disabled{% endif %} hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"sevkiyat_durum","value":"tadilata_geldi"}' hx-confirm="Bu siparişin tadilata geldiğini kaydetmek istiyor musunuz?" hx-target="#uretim-paneli" hx-swap="innerHTML">🪡 Tadilata Geldi</button>
-                {% if not order.invoice_shipment_locked and user|can_feature:'consignment.send' %}
-                <button type="button" class="soft-btn btn-soft-info"
-                    hx-post="{% url 'consignment_send_order' order.id %}"
-                    hx-vals='{"quantity":"1"}'
-                    hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}'
-                    hx-target="#uretim-paneli" hx-swap="innerHTML"
-                    hx-confirm="Bu ürün müşteriye konsinye verilsin mi?">🏷️ Konsinyeye Verildi</button>
-                {% endif %}
-                {% if consignment_active_qty and user|can_feature:'consignment.return' %}
-                <button type="button" class="soft-btn btn-soft-warning"
-                    hx-post="{% url 'consignment_return_order' order.id %}"
-                    hx-vals='{"quantity":"1"}'
-                    hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}'
-                    hx-target="#uretim-paneli" hx-swap="innerHTML"
-                    hx-confirm="Bu ürün konsinyeden geri geldi olarak kaydedilsin mi?">↩️ Konsinyeden Geri Geldi</button>
-                {% endif %}
+                <div class="stage-actions embellish-row"{% if order.production_locked %} inert{% endif %}>
+                    {% if order.invoice_shipment_locked %}
+                    <button type="button" class="soft-btn btn-soft-dark" disabled>🔒 {{ order.invoice_shipment_release_on|date:"d.m.Y" }} tarihine kadar sevk edilemez</button>
+                    {% else %}
+                    <button class="soft-btn btn-soft-dark" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"sevkiyat_durum","value":"gonderildi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">🚚 Gönderildi</button>
+                    {% endif %}
+                </div>
+                <div class="stage-actions embellish-row">
+                    <button class="soft-btn btn-soft-warning shipping-return-action" {% if not order.production_locked %}disabled{% endif %} hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"sevkiyat_durum","value":"iade_geldi"}' hx-confirm="Bu siparişin iade geldiğini kaydetmek istiyor musunuz?" hx-target="#uretim-paneli" hx-swap="innerHTML">↩️ İade Geldi</button>
+                    <button class="soft-btn btn-soft-info shipping-return-action" {% if not order.production_locked %}disabled{% endif %} hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"sevkiyat_durum","value":"tadilata_geldi"}' hx-confirm="Bu siparişin tadilata geldiğini kaydetmek istiyor musunuz?" hx-target="#uretim-paneli" hx-swap="innerHTML">🪡 Tadilata Geldi</button>
+                </div>
+                <div class="stage-actions embellish-row"{% if order.production_locked %} inert{% endif %}>
+                    {% if not order.invoice_shipment_locked and user|can_feature:'consignment.send' %}
+                    <button type="button" class="soft-btn btn-soft-info"
+                        hx-post="{% url 'consignment_send_order' order.id %}"
+                        hx-vals='{"quantity":"1"}'
+                        hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}'
+                        hx-target="#uretim-paneli" hx-swap="innerHTML"
+                        hx-confirm="Bu ürün müşteriye konsinye verilsin mi?">🏷️ Konsinyeye Verildi</button>
+                    {% endif %}
+                    {% if consignment_active_qty and user|can_feature:'consignment.return' %}
+                    <button type="button" class="soft-btn btn-soft-warning"
+                        hx-post="{% url 'consignment_return_order' order.id %}"
+                        hx-vals='{"quantity":"1"}'
+                        hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}'
+                        hx-target="#uretim-paneli" hx-swap="innerHTML"
+                        hx-confirm="Bu ürün konsinyeden geri geldi olarak kaydedilsin mi?">↩️ Konsinyeden Geri Geldi</button>
+                    {% endif %}
+                </div>
                 {% endif %}
             </div>
-        </div>
+        </details>
         {% endif %}
 
         {% if production_sections.common %}
-        <div class="stage-card shared-production-card">
-            <div class="stage-card-header"><div class="stage-card-title"><span class="icon">🤝</span> <span>Nakış ve Fason</span></div><div class="stage-card-sub">Atölye dışı işlemler</div></div>
-            <div class="stage-actions">
-                <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-warning dropdown-toggle" type="button" data-bs-toggle="dropdown">Nakışa Verildi</button><ul class="dropdown-menu">{% for n in nakisciler %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ n.id }}','nakis_durumu','verildi');">{{ n.ad }}</a></li>{% endfor %}</ul></div>
-                <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-info dropdown-toggle" type="button" data-bs-toggle="dropdown">Nakıştan Alındı</button><ul class="dropdown-menu">{% for n in nakisciler %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ n.id }}','nakis_durumu','alindi');">{{ n.ad }}</a></li>{% endfor %}</ul></div>
-                <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-warning dropdown-toggle" type="button" data-bs-toggle="dropdown">Fasona Verildi</button><ul class="dropdown-menu">{% for f in fasoncular %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ f.id }}','dikim_fason_durumu','verildi');">{{ f.ad }}</a></li>{% endfor %}</ul></div>
-                <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-info dropdown-toggle" type="button" data-bs-toggle="dropdown">Fasondan Alındı</button><ul class="dropdown-menu">{% for f in fasoncular %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ f.id }}','dikim_fason_durumu','alindi');">{{ f.ad }}</a></li>{% endfor %}</ul></div>
+        <details class="stage-card embellish-section shared-production-card" data-production-section="outsourcing">
+            <summary class="embellish-summary embellish-summary-main">Nakış ve Fason</summary>
+            <div class="embellish-body"{% if order.production_locked %} inert{% endif %}>
+                <div class="stage-actions embellish-row">
+                    <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-warning dropdown-toggle" type="button" data-bs-toggle="dropdown">Nakışa Verildi</button><ul class="dropdown-menu">{% for n in nakisciler %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ n.id }}','nakis_durumu','verildi');">{{ n.ad }}</a></li>{% endfor %}</ul></div>
+                    <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-info dropdown-toggle" type="button" data-bs-toggle="dropdown">Nakıştan Alındı</button><ul class="dropdown-menu">{% for n in nakisciler %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ n.id }}','nakis_durumu','alindi');">{{ n.ad }}</a></li>{% endfor %}</ul></div>
+                    <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-warning dropdown-toggle" type="button" data-bs-toggle="dropdown">Fasona Verildi</button><ul class="dropdown-menu">{% for f in fasoncular %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ f.id }}','dikim_fason_durumu','verildi');">{{ f.ad }}</a></li>{% endfor %}</ul></div>
+                    <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-info dropdown-toggle" type="button" data-bs-toggle="dropdown">Fasondan Alındı</button><ul class="dropdown-menu">{% for f in fasoncular %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ f.id }}','dikim_fason_durumu','alindi');">{{ f.ad }}</a></li>{% endfor %}</ul></div>
+                </div>
             </div>
-        </div>
+        </details>
         {% endif %}
     </div>
 </div>
@@ -576,8 +601,8 @@ setTimeout(function(){var el=document.getElementById('order-stage-flag-alert');i
     const panel = document.getElementById('uretim-paneli');
     if (!panel || panel.dataset.embellishAccordionBound) return;
     panel.dataset.embellishAccordionBound = '1';
-    const sections = 'details[data-embellish-section], details[data-sewing-section]';
-    const sectionKey = details => details.dataset.embellishSection || details.dataset.sewingSection;
+    const sections = 'details[data-embellish-section], details[data-sewing-section], details[data-production-section]';
+    const sectionKey = details => details.dataset.embellishSection || details.dataset.sewingSection || details.dataset.productionSection;
     let opened = null;
     panel.addEventListener('htmx:beforeSwap', function(event) {
         if (event.detail.target !== panel || !event.detail.shouldSwap) return;

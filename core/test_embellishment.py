@@ -85,6 +85,21 @@ class EmbellishmentPanelTests(TestCase):
         self.assertContains(response, "htmx:beforeSwap")
         self.assertContains(response, "htmx:afterSwap")
 
+    def test_other_accordions_keep_existing_role_visibility(self):
+        url = reverse("order_detail", args=[self.order.pk])
+        page = self.client.get(url)
+        self.assertContains(page, 'data-embellish-section="susleme_yardim"')
+        self.assertContains(page, 'data-production-section="material"')
+        self.assertContains(page, 'data-production-section="outsourcing"')
+        self.assertContains(page, ">Malzemesi Eksik</button>")
+        self.assertNotContains(page, ">Malzemesi Kesildi</button>")
+        self.assertNotContains(page, 'data-production-section="cut"')
+        self.assertNotContains(page, 'data-production-section="ready_ship"')
+        self.client.force_login(self.manager)
+        for section in ("material", "cut", "ready_ship", "outsourcing"):
+            self.assertContains(self.client.get(url), f'data-production-section="{section}"')
+        self.assertContains(self.client.get(url), ">Hazır &amp; Sevkiyat</summary>")
+
     def test_all_substage_sequences_and_labels(self):
         for stage, labels in EMBELLISHMENT_SUBSTAGES.items():
             with self.subTest(stage=stage):
@@ -286,10 +301,10 @@ class EmbellishmentPanelTests(TestCase):
         self.assertEqual(response.status_code, 200)
         parsed = AccordionParser()
         parsed.feed(response.content.decode())
-        self.assertEqual(set(parsed.sections), {"susleme_durum", *EMBELLISHMENT_SUBSTAGES})
+        self.assertEqual(set(parsed.sections), {"susleme_durum", "susleme_yardim", *EMBELLISHMENT_SUBSTAGES})
         for stage, section in parsed.sections.items():
             self.assertEqual(section, {"open": False, "summaries": 1,
-                                      "buttons": 7 if stage == "susleme_durum" else 5})
+                                      "buttons": 2 if stage == "susleme_yardim" else 5})
         self.assertNotContains(response, '<meta name="viewport"')
         self.assertContains(response, "@media (pointer: coarse), (max-width: 767px)")
         self.assertContains(response, "#uretim-paneli .embellish-body .stage-actions > button.soft-btn")
