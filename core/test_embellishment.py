@@ -9,7 +9,7 @@ from django.urls import reverse
 
 from attendance.models import AttendanceRecord
 from core.models import Order, OrderEvent, UrunKod, UserProfile
-from core.services.embellishment import EMBELLISHMENT_SUBSTAGES, RESTART
+from core.services.embellishment import BODICE_COVERING, EMBELLISHMENT_SUBSTAGES, RESTART
 from product_cards.models import Material, MaterialStockMovement, MaterialWarehouseStock, ProductCard, ProductMaterial, Warehouse
 
 
@@ -58,7 +58,8 @@ class EmbellishmentPanelTests(TestCase):
         self.assertNotContains(page, 'id="lace-stock-dialog"')
         self.client.force_login(self.sewing)
         page = detail()
-        self.assertContains(page, "Beden Kaplaması Başladı")
+        self.assertNotContains(page, "Beden Kaplaması Başladı")
+        self.assertContains(page, "Üst Etek Dikimi Başladı")
         self.assertNotContains(page, "Pileye Başladım")
         self.client.force_login(self.material_user)
         self.assertContains(detail(), "Malzemesi Kesildi")
@@ -167,3 +168,28 @@ class EmbellishmentPanelTests(TestCase):
         self.assertEqual(self.apply("drape_yapimi", "beklemede", aciklama="Ara").status_code, 200)
         self.assertEqual(self.apply("pile_yapimi", "basladi", self.other).status_code, 200)
         self.assertEqual(self.apply("drape_yapimi", "basladi", aciklama=RESTART).status_code, 409)
+
+    def test_old_bodice_start_remains_finishable_without_blocking_new_work(self):
+        old = OrderEvent.objects.create(
+            order=self.order, user=self.worker.username, stage=BODICE_COVERING,
+            value="basladi", timestamp=self.now, sewing_rules_tracked=True,
+        )
+        self.assertEqual(self.apply("drape_yapimi", "basladi", self.other).status_code, 200)
+        self.assertEqual(self.apply(BODICE_COVERING, "bitti").status_code, 200)
+        old.refresh_from_db()
+        self.assertEqual(old.value, "basladi")
+        self.assertTrue(old.sewing_rules_tracked)
+
+    def test_old_bodice_pause_can_resume_and_new_start_blocks_other_orders(self):
+        for value in ("basladi", "beklemede"):
+            OrderEvent.objects.create(
+                order=self.order, user=self.worker.username, stage=BODICE_COVERING,
+                value=value, timestamp=self.now,
+                sewing_rules_tracked=True if value == "basladi" else None,
+            )
+        self.assertEqual(self.apply(BODICE_COVERING, "bitti").status_code, 409)
+        self.assertEqual(self.apply(BODICE_COVERING, "basladi", aciklama=RESTART).status_code, 200)
+        self.assertEqual(self.apply("pile_yapimi", "basladi", self.other).status_code, 409)
+        self.assertEqual(self.apply("dikim_durum", "basladi", self.other).status_code, 200)
+        self.assertEqual(self.apply(BODICE_COVERING, "bitti").status_code, 200)
+        self.assertEqual(self.apply("pile_yapimi", "basladi", self.other).status_code, 200)

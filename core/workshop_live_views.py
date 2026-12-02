@@ -25,7 +25,6 @@ LOCAL_STAGES = {
     "kesim_durum": "Kesim",
     "dikim_durum": "Dikim",
     "ust_etek_dikimi": "Üst Etek Dikimi",
-    "beden_kaplamasi": "Beden Kaplaması",
     "susleme_durum": "Süsleme",
     "utu_durum": "Ütü",
     **{stage: labels[0] for stage, labels in EMBELLISHMENT_SUBSTAGES.items()},

@@ -1,5 +1,7 @@
 """Separate work histories for operations within Süsleme."""
 
+BODICE_COVERING = "beden_kaplamasi"
+
 EMBELLISHMENT_SUBSTAGES = {
     "pelerin_montesi": (
         "Pelerin Montesi", "Pelerin Yapma Sırasına Aldım", "Pelerin Montesine Başladım",
@@ -13,6 +15,11 @@ EMBELLISHMENT_SUBSTAGES = {
     "pile_yapimi": (
         "Pile", "Pile Yapma Sırasına Alındı", "Pileye Başladım",
         "Pileyi Beklemeye Aldım", "Pileye Tekrar Başladım", "Pileyi Bitirdim",
+    ),
+    BODICE_COVERING: (
+        "Beden Kaplaması", "Beden Kaplaması Sıraya Alındı", "Beden Kaplaması Başladı",
+        "Beden Kaplaması Beklemeye Alındı", "Beden Kaplaması Tekrar Başladı",
+        "Beden Kaplaması Bitti",
     ),
     "drape_yapimi": (
         "Drape", "Drape Sırasına Alındı", "Drapeye Başladım",

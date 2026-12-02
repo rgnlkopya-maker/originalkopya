@@ -8,7 +8,6 @@ from core.views import update_stage
 
 MAIN = "dikim_durum"
 TOP = "ust_etek_dikimi"
-BODY = "beden_kaplamasi"
 EMBELLISH = "susleme_durum"
 HELP = "dikim_yardim"
 TOP_HELP = "ust_etek_dikimi_yardim"
@@ -45,7 +44,7 @@ class SewingRulesTests(TestCase):
     def test_new_starts_on_other_orders_keep_previous_sewing_open(self):
         self.assertEqual(self.go(TOP, "basladi").status_code, 200)
         self.assertIs(self.a.events.get().sewing_rules_tracked, True)
-        for stage in (MAIN, TOP, BODY, HELP, TOP_HELP):
+        for stage in (MAIN, TOP, HELP, TOP_HELP):
             with self.subTest(stage=stage):
                 self.assertEqual(self.go(stage, "basladi", order=self.b).status_code, 200)
                 self.assertEqual(self.b.events.filter(stage=stage).latest("id").value, "basladi")
@@ -100,7 +99,7 @@ class SewingRulesTests(TestCase):
     def test_obsolete_ui_actions_removed_only_in_sewing(self):
         response = self.go(MAIN, "sıraya_alındı", hx=True)
         self.assertContains(response, '>Kısmi Kesim</button>')
-        self.assertContains(response, '>Fason Verildi</button>')
+        self.assertContains(response, '>Fasona Verildi</button>')
         self.assertContains(response, '>Kısmi Dikim</button>')
         self.assertContains(response, '"stage":"ust_etek_dikimi_yardim","value":"basladi"')
         self.assertEqual(self.go(MAIN, "kismi_bitti").status_code, 409)

@@ -10,9 +10,8 @@ MAIN_TO_HELP = {
     "ust_etek_dikimi": "ust_etek_dikimi_yardim",
 }
 HELP_TO_MAIN = {v: k for k, v in MAIN_TO_HELP.items()}
-BODICE_COVERING = "beden_kaplamasi"
-SEWING_STAGES = MAIN_TO_HELP.keys() | HELP_TO_MAIN.keys() | {BODICE_COVERING}
-LABELS = {"dikim_durum": "Dikim", "ust_etek_dikimi": "Üst Etek Dikimi", BODICE_COVERING: "Beden Kaplaması"}
+SEWING_STAGES = MAIN_TO_HELP.keys() | HELP_TO_MAIN.keys()
+LABELS = {"dikim_durum": "Dikim", "ust_etek_dikimi": "Üst Etek Dikimi"}
 ACTIVITY_VALUES = ("basladi", "beklemede", "bitti")
 
 
