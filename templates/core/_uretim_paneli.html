@@ -430,29 +430,45 @@
         {% endif %}
 
         {% if production_sections.sew %}
-        <div class="stage-card">
-            <div class="stage-card-header"><div class="stage-card-title"><span class="icon">🧵</span> <span>Dikim</span></div><div class="stage-card-sub">Dikim süreç adımları</div></div>
-            <div class="stage-actions">
-                <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"sıraya_alındı"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Sıraya Alındı</button>
-                <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Dikim Başladı</button>
-                <button type="button" class="soft-btn btn-soft-warning" onclick="return kismiIslem(this,'dikim_durum','kismi_bitti');">Kısmi Dikim</button>
-                <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Dikim Bitti</button>
-                <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('dikim_durum');">⏸ Beklemeye Al</button>
-                <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">↻ Tekrar Başladım</button>
-                <button type="button" class="soft-btn btn-soft-help" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"dikim_yardim","value":"basladi"}'>🤝 Yardım Etmeye Başladım</button>
-                <button type="button" class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"dikim_yardim","value":"bitti"}'>✓ Yardımı Bitirdim</button>
-            </div>
-            <div class="stage-card-header mt-2 pt-2 border-top"><div class="stage-card-title"><span>Üst Etek Dikimi</span></div></div>
-            <div class="stage-actions">
-                <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"siraya_alindi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Üst Etek Dikim Sırasına Alındı</button>
-                <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Üst Etek Dikimi Başladı</button>
-                <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Üst Etek Dikimi Bitti</button>
-                <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('ust_etek_dikimi');">⏸ Beklemeye Al</button>
-                <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">↻ Tekrar Başladım</button>
-                <button type="button" class="soft-btn btn-soft-help" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"ust_etek_dikimi_yardim","value":"basladi"}'>🤝 Yardım Etmeye Başladım</button>
-                <button type="button" class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"ust_etek_dikimi_yardim","value":"bitti"}'>✓ Yardımı Bitirdim</button>
-            </div>
-        </div>
+        <section class="stage-card embellish-card" aria-label="Dikim işlemleri">
+            <details class="embellish-section" data-sewing-section="dikim_durum">
+                <summary class="embellish-summary embellish-summary-main"><span><span aria-hidden="true">🧵</span> Dikim</span></summary>
+                <div class="embellish-body"{% if order.production_locked %} inert{% endif %}>
+                    <div class="stage-actions embellish-row">
+                        <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"sıraya_alındı"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Sıraya Alındı</button>
+                        <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Dikim Başladı</button>
+                        <button type="button" class="soft-btn btn-soft-warning" onclick="return kismiIslem(this,'dikim_durum','kismi_bitti');">Kısmi Dikim</button>
+                        <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Dikim Bitti</button>
+                    </div>
+                    <div class="stage-actions embellish-row">
+                        <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('dikim_durum');">⏸ Beklemeye Al</button>
+                        <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">↻ Tekrar Başladım</button>
+                    </div>
+                    <div class="stage-actions embellish-row">
+                        <button type="button" class="soft-btn btn-soft-help" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"dikim_yardim","value":"basladi"}'>🤝 Yardım Etmeye Başladım</button>
+                        <button type="button" class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"dikim_yardim","value":"bitti"}'>✓ Yardımı Bitirdim</button>
+                    </div>
+                </div>
+            </details>
+            <details class="embellish-section" data-sewing-section="ust_etek_dikimi">
+                <summary class="embellish-summary">Üst Etek Dikimi</summary>
+                <div class="embellish-body"{% if order.production_locked %} inert{% endif %}>
+                    <div class="stage-actions embellish-row embellish-row-three">
+                        <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"siraya_alindi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Üst Etek Dikim Sırasına Alındı</button>
+                        <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Üst Etek Dikimi Başladı</button>
+                        <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Üst Etek Dikimi Bitti</button>
+                    </div>
+                    <div class="stage-actions embellish-row">
+                        <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('ust_etek_dikimi');">⏸ Beklemeye Al</button>
+                        <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">↻ Tekrar Başladım</button>
+                    </div>
+                    <div class="stage-actions embellish-row">
+                        <button type="button" class="soft-btn btn-soft-help" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"ust_etek_dikimi_yardim","value":"basladi"}'>🤝 Yardım Etmeye Başladım</button>
+                        <button type="button" class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"ust_etek_dikimi_yardim","value":"bitti"}'>✓ Yardımı Bitirdim</button>
+                    </div>
+                </div>
+            </details>
+        </section>
         {% endif %}
 
         {% if production_sections.embellish %}
@@ -571,18 +587,18 @@ setTimeout(function(){var el=document.getElementById('order-stage-flag-alert');i
     const panel = document.getElementById('uretim-paneli');
     if (!panel || panel.dataset.embellishAccordionBound) return;
     panel.dataset.embellishAccordionBound = '1';
+    const sections = 'details[data-embellish-section], details[data-sewing-section]';
+    const sectionKey = details => details.dataset.embellishSection || details.dataset.sewingSection;
     let opened = null;
     panel.addEventListener('htmx:beforeSwap', function(event) {
         if (event.detail.target !== panel || !event.detail.shouldSwap) return;
-        opened = new Set(Array.from(
-            panel.querySelectorAll('details[data-embellish-section][open]'),
-            details => details.dataset.embellishSection
-        ));
+        opened = new Set(Array.from(panel.querySelectorAll(sections))
+            .filter(details => details.open).map(sectionKey));
     });
     panel.addEventListener('htmx:afterSwap', function(event) {
         if (event.detail.target !== panel || !opened) return;
-        panel.querySelectorAll('details[data-embellish-section]').forEach(function(details) {
-            details.open = opened.has(details.dataset.embellishSection);
+        panel.querySelectorAll(sections).forEach(function(details) {
+            details.open = opened.has(sectionKey(details));
         });
         opened = null;
     });

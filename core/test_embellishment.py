@@ -66,6 +66,21 @@ class EmbellishmentPanelTests(TestCase):
         self.client.force_login(self.manager)
         self.assertNotContains(detail(), "Malzemesi Kesildi")
 
+    def test_sewing_sections_are_collapsed_role_scoped_and_refreshable(self):
+        url = reverse("order_detail", args=[self.order.pk])
+        self.assertNotContains(self.client.get(url), "data-sewing-section=")
+        self.client.force_login(self.sewing)
+        page = self.client.get(url)
+        for stage in ("dikim_durum", "ust_etek_dikimi"):
+            with self.subTest(stage=stage):
+                self.assertContains(page, f'<details class="embellish-section" data-sewing-section="{stage}">')
+        self.assertContains(page, ">Kısmi Dikim</button>")
+        self.assertNotContains(page, "data-embellish-section=")
+        response = self.apply("dikim_durum", "basladi", hx=True)
+        self.assertContains(response, 'data-sewing-section="dikim_durum"')
+        self.assertContains(response, "htmx:beforeSwap")
+        self.assertContains(response, "htmx:afterSwap")
+
     def test_all_substage_sequences_and_labels(self):
         for stage, labels in EMBELLISHMENT_SUBSTAGES.items():
             with self.subTest(stage=stage):
