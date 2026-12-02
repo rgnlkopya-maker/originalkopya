@@ -18,6 +18,7 @@ from django.views.decorators.http import require_POST
 from app_settings.access import can_view_workshop_live
 from planning.models import PlanningEntry, ShipmentPlan
 from .models import Order, OrderEvent, ProductionStageControlExclusion
+from .services.embellishment import EMBELLISHMENT_SUBSTAGES
 from .services.order_status import status_label, latest_status_event
 
 LOCAL_STAGES = {
@@ -27,6 +28,7 @@ LOCAL_STAGES = {
     "beden_kaplamasi": "Beden Kaplaması",
     "susleme_durum": "Süsleme",
     "utu_durum": "Ütü",
+    **{stage: labels[0] for stage, labels in EMBELLISHMENT_SUBSTAGES.items()},
 }
 
 

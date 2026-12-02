@@ -7,7 +7,7 @@ from django.views.decorators.http import require_POST
 
 from app_settings.access import has_access, order_scope_allows
 from .models import Order, OrderFlag
-
+from .services.embellishment import EMBELLISHMENT_STAGES
 
 STAGE_GROUPS = {
     "malzeme": {"malzeme_durum"},
@@ -15,7 +15,7 @@ STAGE_GROUPS = {
     "dikim": {"dikim_durum", "dikim_yardim"},
     "fason_dikim": {"dikim_fason_durumu"},
     "nakis": {"nakis_durumu"},
-    "susleme": {"susleme_durum", "susleme_yardim"},
+    "susleme": EMBELLISHMENT_STAGES,
     "sevkiyat": {"hazir_durum", "sevkiyat_durum", "konsinye_durum"},
 }
 

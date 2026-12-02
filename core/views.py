@@ -1063,6 +1063,18 @@ def update_stage(request, pk):
 
     if not stage or not value:
         return HttpResponseForbidden("Eksik veri")
+    from app_settings.access import can_use_production_material, has_feature_access
+    from .services.embellishment import (
+        EMBELLISHMENT_STAGES, EMBELLISHMENT_SUBSTAGES, SUBSTAGE_VALUES, embellishment_label,
+    )
+
+    if stage == "malzeme_durum" and not can_use_production_material(request.user):
+        return HttpResponseForbidden("Malzeme işlemi yapma yetkiniz yok.")
+    if stage in EMBELLISHMENT_SUBSTAGES:
+        if not has_feature_access(request.user, "orders.update_production"):
+            return HttpResponseForbidden("Üretim işlemi yapma yetkiniz yok.")
+        if value not in SUBSTAGE_VALUES:
+            return HttpResponseBadRequest("Geçersiz süsleme işlemi.")
     if stage == "invoice_shipment_release_on":
         return HttpResponseBadRequest("Kilit tarihi yalnızca sipariş föyünden düzenlenebilir.")
 
@@ -1117,7 +1129,7 @@ def update_stage(request, pk):
     from .services.sewing_rules import BODICE_COVERING, MAIN_TO_HELP, SEWING_STAGES, close_sewing_helpers, sewing_warning
 
     work_stages = {"kesim_durum", "dikim_durum", "ust_etek_dikimi", "susleme_durum", "utu_durum", BODICE_COVERING}
-    if value == "beklemede" and stage not in (work_stages | {"susleme_yardim"}):
+    if value == "beklemede" and stage not in (work_stages | EMBELLISHMENT_STAGES):
         return HttpResponseBadRequest("Bu aşama beklemeye alınamaz.")
     if value == "beklemede" and not (aciklama or "").strip():
         return HttpResponseBadRequest("Beklemeye alma sebebi zorunludur.")
@@ -1150,29 +1162,50 @@ def update_stage(request, pk):
         if stage in MAIN_TO_HELP and value == "bitti":
             close_sewing_helpers(order, stage)
 
-    # Süsleme ve yardım işlemleri aynı sipariş ve kullanıcı için atomik doğrulanır.
+    # Süsleme, yardım ve alt işlemler aynı sipariş ve kullanıcı için atomik doğrulanır.
     open_help = None
-    if stage in {"susleme_durum", "susleme_yardim"}:
+    if stage in EMBELLISHMENT_STAGES:
         from django.contrib.auth import get_user_model
         get_user_model().objects.select_for_update().get(pk=request.user.pk)
         order = Order.objects.select_for_update().get(pk=order.pk)
+        if order.production_locked:
+            return HttpResponseBadRequest(
+                "Sipariş sevk edildi. Önce İade Geldi veya Tadilata Geldi işlemi yapmalısınız."
+            )
         is_manager = request.user.is_superuser or request.user.groups.filter(name__in=["patron", "mudur"]).exists()
+        main_stage = stage if stage in EMBELLISHMENT_SUBSTAGES else "susleme_durum"
+        own_stages = {main_stage} if stage in EMBELLISHMENT_SUBSTAGES else {main_stage, "susleme_yardim"}
         last_finish = OrderEvent.objects.filter(
-            order=order, stage="susleme_durum", value="bitti", event_type="stage"
+            order=order, stage=main_stage, value="bitti", event_type="stage"
         ).order_by("-timestamp", "-id").first()
         own_events = OrderEvent.objects.filter(
             order=order, user=request.user.username, event_type="stage",
-            stage__in=["susleme_durum", "susleme_yardim"],
+            stage__in=own_stages,
             value__in=["basladi", "beklemede", "bitti"]
         )
         if last_finish:
             own_events = own_events.filter(Q(timestamp__gt=last_finish.timestamp) |
                                            Q(timestamp=last_finish.timestamp, pk__gt=last_finish.pk))
-        own_main = own_events.filter(stage="susleme_durum").order_by("-timestamp", "-id").first()
-        own_help = own_events.filter(stage="susleme_yardim").order_by("-timestamp", "-id").first()
+        own_main = own_events.filter(stage=main_stage).order_by("-timestamp", "-id").first()
+        own_help = (own_events.filter(stage="susleme_yardim").order_by("-timestamp", "-id").first()
+                    if main_stage == "susleme_durum" else None)
         open_help = own_help if own_help and own_help.value == "basladi" else None
         warning = None
-        if stage == "susleme_yardim" and value == "bitti" and not open_help:
+        if stage in EMBELLISHMENT_SUBSTAGES:
+            name = EMBELLISHMENT_SUBSTAGES[stage][0]
+            current = own_main.value if own_main else None
+            restart = value == "basladi" and (aciklama or "").strip() == "Tekrar Başladım"
+            if restart and current != "beklemede":
+                warning = f"{name}: Tekrar başlamadan önce işi beklemeye almalısınız."
+            elif value == "basladi" and not restart and current == "beklemede":
+                warning = f"{name}: Beklemedeki işe Tekrar Başladım ile devam etmelisiniz."
+            elif value == "basladi" and current == "basladi":
+                warning = f"{name}: Bu işe zaten başladınız."
+            elif value == "bitti" and current == "beklemede":
+                warning = f"{name}: Bitirmeden önce Tekrar Başladım işlemini yapmalısınız."
+            elif value in {"beklemede", "bitti"} and current != "basladi" and not is_manager:
+                warning = f"{name}: Önce bu siparişte işe başlamalısınız."
+        elif stage == "susleme_yardim" and value == "bitti" and not open_help:
             warning = "Yardımı bitirmek için önce bu siparişte Yardım Etmeye Başladım işlemini yapmalısınız."
         elif stage == "susleme_durum" and value == "bitti" and not is_manager:
             if own_main and own_main.value == "beklemede":
@@ -1202,15 +1235,15 @@ def update_stage(request, pk):
                 })
             return JsonResponse({"status": "blocked", "message": warning}, status=409)
 
-    # Süsleme ve süsleme yardımı aynı personel için tek aktif iş kuralını paylaşır.
+    # Süsleme, yardım ve alt işlemler aynı kişinin siparişler arası iş kuralını paylaşır.
     # Yardım başladı/beklemede/bitti olayları siparişin ana süsleme durumunu değiştirmez.
-    if stage in {"susleme_durum", "susleme_yardim"} and value == "basladi":
+    if stage in EMBELLISHMENT_STAGES and value == "basladi":
         from django.contrib.auth import get_user_model
         get_user_model().objects.select_for_update().get(pk=request.user.pk)
         activity_events = (
             OrderEvent.objects.filter(
                 user=request.user.username,
-                stage__in=["susleme_durum", "susleme_yardim"],
+                stage__in=EMBELLISHMENT_STAGES,
                 event_type="stage",
                 value__in=["basladi", "beklemede", "bitti"],
                 order__is_active=True,
@@ -1231,10 +1264,10 @@ def update_stage(request, pk):
             if previous.value == "basladi" and previous.order_id != order.pk:
                 # A later embellishment action by someone else transfers/completes
                 # the work. Queue-only and help actions do not release it.
-                if previous.stage == "susleme_durum":
+                if previous.stage != "susleme_yardim":
                     later_handoff = OrderEvent.objects.filter(
                         order_id=previous.order_id,
-                        stage="susleme_durum",
+                        stage=previous.stage,
                         event_type="stage",
                         value__in=["basladi", "kismi_bitti", "bitti"],
                     ).exclude(user=request.user.username).filter(
@@ -1254,6 +1287,8 @@ def update_stage(request, pk):
                 break
         if blocking_event is not None:
             blocking_order = blocking_event.order
+            substage = EMBELLISHMENT_SUBSTAGES.get(blocking_event.stage)
+            blocking_name = substage[0] if substage else None
             if request.headers.get("HX-Request"):
                 return render(request, "core/_uretim_paneli.html", {
                     "order": order,
@@ -1263,11 +1298,13 @@ def update_stage(request, pk):
                     "is_manager": request.user.groups.filter(name__in=["patron", "mudur"]).exists(),
                     "consignment_active_qty": ConsignmentStock.objects.filter(source_order=order).aggregate(v=Sum("quantity_remaining"))["v"] or 0,
                     "blocked_susleme_order": blocking_order,
+                    "blocked_susleme_name": blocking_name,
                     "blocked_susleme_is_help": blocking_event.stage == "susleme_yardim",
                 })
             return JsonResponse({
                 "status": "blocked",
-                "message": "Önceki süsleme işiniz devam ediyor. Önce beklemeye alın veya bitirin.",
+                "message": (f"Önceki {blocking_name or 'süsleme'} işiniz devam ediyor. "
+                            "Önce beklemeye alın veya bitirin."),
                 "order_id": blocking_order.pk,
                 "order_url": f"/order/{blocking_order.pk}/",
             }, status=409)
@@ -1277,8 +1314,12 @@ def update_stage(request, pk):
         help_events = OrderEvent.objects.filter(
             order=order, stage="susleme_yardim", event_type="stage",
             value__in=["basladi", "beklemede", "bitti"]
-        ).order_by("user", "-timestamp", "-id").distinct("user")
+        ).order_by("-timestamp", "-id")
+        seen_helpers = set()
         for help_event in list(help_events):
+            if help_event.user in seen_helpers:
+                continue
+            seen_helpers.add(help_event.user)
             if help_event.value in {"basladi", "beklemede"}:
                 OrderEvent.objects.create(
                     order=order, user=help_event.user, stage="susleme_yardim", value="bitti",
@@ -1403,7 +1444,7 @@ def update_stage(request, pk):
         ("sevkiyat_durum", "iade_geldi"): "İade Geldi",
         ("sevkiyat_durum", "tadilata_geldi"): "Tadilata Geldi",
     }
-    stage_label = stage_labels.get((stage, value), f"{stage.replace('_', ' ').title()} → {value.replace('_', ' ').title()}")
+    stage_label = embellishment_label(stage, value, aciklama) or stage_labels.get((stage, value), f"{stage.replace('_', ' ').title()} → {value.replace('_', ' ').title()}")
     if stage == BODICE_COVERING and value == "basladi" and (aciklama or "").strip() == "Tekrar Başladım":
         stage_label = "Beden Kaplaması Tekrar Başladı"
     actor_name = request.user.get_full_name().strip() or request.user.username
@@ -1708,6 +1749,10 @@ def delete_order_event(request, event_id):
     # 🛡️ Sadece patron veya müdür silebilir / geri alabilir
     if not request.user.groups.filter(name__in=["patron", "mudur"]).exists():
         return HttpResponseForbidden("Bu işlemi yapma yetkiniz yok.")
+
+    from app_settings.access import can_use_production_material
+    if event.stage == "malzeme_durum" and not can_use_production_material(request.user):
+        return HttpResponseForbidden("Malzeme işlemi yapma yetkiniz yok.")
 
     order = event.order
     order_id = order.id
@@ -4204,7 +4249,10 @@ def health_check(request):
 
 @login_required
 def order_lace_stock_options(request, pk):
+    from app_settings.access import can_use_production_material
     from product_cards.models import MaterialWarehouseStock
+    if not can_use_production_material(request.user):
+        return HttpResponseForbidden("Malzeme işlemi yapma yetkiniz yok.")
     order = get_object_or_404(Order, pk=pk)
     if not order_scope_allows(request.user, order) or not order.is_active or order.production_locked:
         return HttpResponseForbidden("Bu siparişe dantel ayrılamaz.")

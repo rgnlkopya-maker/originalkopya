@@ -7,6 +7,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from app_settings.access import has_access, order_scope_allows
 from core.models import Order, OrderEvent
+from core.services.embellishment import EMBELLISHMENT_SUBSTAGES
 from core.services.order_status import sync_order_stage_from_events
 
 
@@ -17,6 +18,7 @@ PRODUCTION_STAGES = {
     "dikim_fason_durumu",
     "nakis_durumu",
     "susleme_durum",
+    *EMBELLISHMENT_SUBSTAGES,
     "susleme_fason_durumu",
     "hazir_durum",
 }

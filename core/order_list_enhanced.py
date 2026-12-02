@@ -11,7 +11,13 @@ from datetime import timedelta
 
 from .models import Order, OrderEvent, OrderFlag, URUN_TIPI_CHOICES
 
+from .services.embellishment import EMBELLISHMENT_SUBSTAGES, SUBSTAGE_VALUES, embellishment_label
+
 STAGE_TRANSLATIONS = {
+    **{
+        (stage, value): embellishment_label(stage, value)
+        for stage in EMBELLISHMENT_SUBSTAGES for value in SUBSTAGE_VALUES
+    },
     ("kesim_durum", "beklemede"): "Kesim Beklemeye Alındı",
     ("dikim_durum", "beklemede"): "Dikim Beklemeye Alındı",
     ("ust_etek_dikimi", "beklemede"): "Üst Etek Dikimi Beklemeye Alındı",
@@ -205,7 +211,7 @@ def order_list(request):
         ("cutting", "Kesim", {"kesim_durum"}),
         ("sewing", "Dikim", {"dikim_durum"}),
         ("embroidery_outsource", "Nakış / Fason", {"nakis_durum", "dikim_fason_durumu", "susleme_fason_durumu"}),
-        ("embellishment", "Süsleme", {"susleme_durum"}),
+        ("embellishment", "Süsleme", {"susleme_durum", *EMBELLISHMENT_SUBSTAGES}),
         ("warehouse", "Hazır ve Sevkiyat", {"sevkiyat_durum", "konsinye_durum", "konsinye"}),
     ]
     graph_stage = request.GET.get("graph_stage", "").strip()

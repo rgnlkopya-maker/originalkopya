@@ -3,6 +3,8 @@ import re
 from django import template
 
 from app_settings.access import has_access, has_feature_access, has_full_access, can_view_workshop_live
+from app_settings.access import can_use_production_material
+from core.services.embellishment import EMBELLISHMENT_SUBSTAGES, embellishment_label
 from app_settings.models import SystemSettings
 from app_settings.middleware import staff_break_active
 
@@ -51,16 +53,17 @@ def production_panel_sections(user):
     off = dict.fromkeys(all_sections, False)
     if not has_feature_access(user, "orders.update_production"):
         return off
+    all_sections["material"] = can_use_production_material(user)
     if has_full_access(user):
         return all_sections
 
     task = getattr(getattr(user, "userprofile", None), "gorev", "") or ""
     roles = set(re.split(r"[,;/+|\s]+", task.strip().casefold()))
     mapped = {
-        "kesim": {"cut", "material"},
-        "dikim": {"sew", "material"},
-        "susleme": {"embellish", "material"},
-        "süsleme": {"embellish", "material"},
+        "kesim": {"cut"},
+        "dikim": {"sew"},
+        "susleme": {"embellish"},
+        "süsleme": {"embellish"},
         "hazir": {"ready"},
         "hazır": {"ready"},
         "sevkiyat": {"ship"},
@@ -72,4 +75,14 @@ def production_panel_sections(user):
     if not roles or not roles.issubset(mapped):
         return all_sections
     visible = {"common"}.union(*(mapped[role] for role in roles))
-    return {name: name in visible for name in all_sections}
+    return {name: all_sections[name] if name == "material" else name in visible for name in all_sections}
+
+
+@register.simple_tag
+def embellishment_substages():
+    return EMBELLISHMENT_SUBSTAGES.items()
+
+
+@register.filter
+def embellishment_event_label(event):
+    return embellishment_label(event.stage, event.value, event.aciklama)

@@ -67,6 +67,14 @@
     .stage-card-title span.icon { font-size:18px; }
     .stage-card-sub { font-size:11px; color:#6b7280; }
     .stage-actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .embellish-heading { font-size:20px; margin:0; }
+    .embellish-subheading { font-size:16px; font-weight:700; margin:0 0 8px; }
+    .embellish-substage { border-top:1px solid #e5e7eb; margin-top:14px; padding-top:12px; }
+    .embellish-row + .embellish-row { margin-top:8px; }
+    .stage-actions.embellish-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .stage-actions.embellish-row-three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .embellish-row > .soft-btn { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+
     .soft-btn { padding:7px 12px; border-radius:999px; border:none; font-size:12px; cursor:pointer; transition:all .18s ease-in-out; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
     .soft-btn:active { transform:scale(.96); }
     .btn-soft-primary { background:#e0ecff; color:#1d4ed8; }
@@ -120,7 +128,7 @@
 {% if blocked_susleme_order %}
 <div id="susleme-active-warning" class="alert alert-warning border border-warning p-3 mb-3" role="alert" style="border-width:2px!important;">
   <h5 class="fw-bold mb-2">⚠️ Yeni işe başlanamadı: Önceki süsleme işiniz devam ediyor</h5>
-  <p class="mb-2">Önceki siparişi açıp {% if blocked_susleme_is_help %}<strong>Yardımı Bitirdim</strong>{% else %}<strong>Beklemeye Al</strong> veya <strong>Süsleme Bitti</strong>{% endif %} işlemini yapmalısınız. Bu işlem yapılmadan yeni başlangıç kaydedilmeyecek.</p>
+  <p class="mb-2">Önceki siparişi açıp {% if blocked_susleme_is_help %}<strong>Yardımı Bitirdim</strong>{% elif blocked_susleme_name %}<strong>{{ blocked_susleme_name }}</strong> bölümünde <strong>Beklemeye Al</strong> veya <strong>Bitir</strong>{% else %}<strong>Beklemeye Aldım</strong> veya <strong>Süslemeyi Bitirdim</strong>{% endif %} işlemini yapmalısınız. Bu işlem yapılmadan yeni başlangıç kaydedilmeyecek.</p>
   <div class="bg-white rounded p-3 border">
     <strong>Sipariş {{ blocked_susleme_order.siparis_numarasi }}</strong>
     <div>Ürün: {{ blocked_susleme_order.urun_kodu }}</div>
@@ -157,7 +165,9 @@
                             <div class="d-flex justify-content-between align-items-start">
                                 <div>
                                     <div class="timeline-main">
-                                        {% if e.stage == 'malzeme_durum' and e.value == 'kesildi' %}Malzemesi Kesildi
+                                        {% with substage_label=e|embellishment_event_label %}
+                                        {% if substage_label %}{{ substage_label }}
+                                        {% elif e.stage == 'malzeme_durum' and e.value == 'kesildi' %}Malzemesi Kesildi
                                         {% elif e.stage == 'malzeme_durum' and e.value == 'boyandi' %}Malzemesi Boyandı
                                         {% elif e.stage == 'malzeme_durum' and e.value == 'dantel_ayrildi' %}Dantel Ayrıldı
                                         {% elif e.stage == 'malzeme_durum' and e.value == 'danteli_ayarlandi' %}Danteli Ayarlandı
@@ -215,7 +225,7 @@
                                         {% elif e.stage == 'sevkiyat_durum' and e.value == 'gonderildi' %}Sevkiyat Gönderildi
                                         {% elif e.stage == 'konsinye_durum' and e.value == 'verildi' %}Konsinyeye Verildi
                                         {% elif e.stage == 'konsinye_durum' and e.value == 'geri_geldi' %}Konsinyeden Geri Geldi
-                                        {% else %}{{ e.stage|title }} → {{ e.value|title }}{% endif %}
+                                        {% else %}{{ e.stage|title }} → {{ e.value|title }}{% endif %}{% endwith %}
                                     </div>
                                     <div class="timeline-meta">{{ e.timestamp|date:"d.m.Y H:i" }} — 👤 {{ e.user }}</div>
                                     <div class="timeline-tags">
@@ -227,7 +237,7 @@
                                         {% if e.nakisci %} • 🪡 {{ e.nakisci.ad|upper }}{% endif %}
                                     </div>
                                 </div>
-                                {% if is_manager %}
+                                {% if is_manager and e.stage != 'malzeme_durum' or is_manager and production_sections.material %}
                                     {% if e.stage == 'malzeme_durum' and e.value == 'dantel_ayrildi' %}
                                     <form action="{% url 'delete_order_event' e.id %}" method="POST" onsubmit="return confirm('Dantel ayırma işlemi geri alınsın ve dantel stoğa iade edilsin mi?');">{% csrf_token %}<button type="submit" class="timeline-delete-btn">İşlemi Geri Al</button></form>
                                     {% elif e.stage == 'konsinye_durum' %}
@@ -250,6 +260,7 @@
         {% endif %}
     </div>
 
+    {% if production_sections.material %}
     <dialog id="lace-stock-dialog" style="border:1px solid #dbe1ed;border-radius:16px;width:min(94vw,540px);padding:20px;max-height:85vh;overflow:auto">
       <h5 class="fw-bold">Siparişe Dantel Ayır</h5>
       <p class="small text-muted">{{ order.urun_kodu }} · {{ order.renk }} · {{ order.beden }}</p>
@@ -325,6 +336,7 @@
       return false;
     }
     </script>
+    {% endif %}
     <div class="stage-column{% if order.production_locked %} shipped-lock{% endif %}">
         {% if order.production_locked %}<div class="alert alert-secondary mb-0" role="status">🔒 Sipariş sevk edildi. {% if production_sections.ship %}Üretim işlemlerini açmak için İade Geldi veya Tadilata Geldi seçiniz.{% endif %}</div>{% endif %}
         {% if production_sections.material %}
@@ -388,18 +400,39 @@
         {% endif %}
 
         {% if production_sections.embellish %}
-        <div class="stage-card">
-            <div class="stage-card-header"><div class="stage-card-title"><span class="icon">✨</span> <span>Süsleme</span></div><div class="stage-card-sub">Süsleme süreç adımları</div></div>
-            <div class="stage-actions">
-                <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"sıraya_alındı"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Sıraya Alındı</button>
-                <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Süsleme Başladı</button>
-                <button class="soft-btn btn-soft-help" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_yardim","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">🤝 Yardım Etmeye Başladım</button>
-                <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_yardim","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">✓ Yardımı Bitirdim</button>
-                <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Süsleme Bitti</button>
-                <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('susleme_durum');">⏸ Beklemeye Al</button>
-                <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">↻ Tekrar Başladım</button>
+        <section class="stage-card" aria-labelledby="embellishment-title">
+            <div class="stage-card-header">
+                <h3 id="embellishment-title" class="stage-card-title embellish-heading"><span class="icon">✨</span> Süsleme</h3>
             </div>
-        </div>
+            <div class="stage-actions embellish-row embellish-row-three">
+                <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"sıraya_alındı"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Süsleme Sırasına Alındı</button>
+                <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Süslemeye Başladım</button>
+                <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Süslemeyi Bitirdim</button>
+            </div>
+            <div class="stage-actions embellish-row">
+                <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('susleme_durum');">Beklemeye Aldım</button>
+                <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Tekrar Başladım</button>
+            </div>
+            <div class="stage-actions embellish-row">
+                <button class="soft-btn btn-soft-help" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_yardim","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Yardıma Başladım</button>
+                <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_yardim","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Yardımı Bitirdim</button>
+            </div>
+            {% embellishment_substages as substages %}
+            {% for stage, labels in substages %}
+            <section class="embellish-substage" aria-labelledby="{{ stage }}-title">
+                <h4 id="{{ stage }}-title" class="embellish-subheading">{{ labels.0 }}</h4>
+                <div class="stage-actions embellish-row embellish-row-three">
+                    {% include "core/_embellishment_button.html" with action="siraya_alindi" color="secondary" label=labels.1 %}
+                    {% include "core/_embellishment_button.html" with action="basladi" color="primary" label=labels.2 %}
+                    {% include "core/_embellishment_button.html" with action="bitti" color="success" label=labels.5 %}
+                </div>
+                <div class="stage-actions embellish-row">
+                    <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('{{ stage|escapejs }}');">{{ labels.3 }}</button>
+                    {% include "core/_embellishment_button.html" with action="basladi" color="info" label=labels.4 restart=True %}
+                </div>
+            </section>
+            {% endfor %}
+        </section>
         {% endif %}
 
         {% if production_sections.ready or production_sections.ship %}
@@ -442,7 +475,7 @@
 
         {% if production_sections.common %}
         <div class="stage-card shared-production-card">
-            <div class="stage-card-header"><div class="stage-card-title"><span class="icon">🤝</span> <span>Ortak İşlemler</span></div><div class="stage-card-sub">Nakış ve fason dikim</div></div>
+            <div class="stage-card-header"><div class="stage-card-title"><span class="icon">🤝</span> <span>Nakış ve Fason</span></div><div class="stage-card-sub">Atölye dışı işlemler</div></div>
             <div class="stage-actions">
                 <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-warning dropdown-toggle" type="button" data-bs-toggle="dropdown">Nakışa Verildi</button><ul class="dropdown-menu">{% for n in nakisciler %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ n.id }}','nakis_durumu','verildi');">{{ n.ad }}</a></li>{% endfor %}</ul></div>
                 <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-info dropdown-toggle" type="button" data-bs-toggle="dropdown">Nakıştan Alındı</button><ul class="dropdown-menu">{% for n in nakisciler %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ n.id }}','nakis_durumu','alindi');">{{ n.ad }}</a></li>{% endfor %}</ul></div>

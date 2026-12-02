@@ -1,0 +1,160 @@
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.test import TestCase
+from django.urls import reverse
+
+from attendance.models import AttendanceRecord
+from core.models import Order, OrderEvent, UrunKod, UserProfile
+from core.services.embellishment import EMBELLISHMENT_SUBSTAGES, RESTART
+from product_cards.models import Material, MaterialStockMovement, MaterialWarehouseStock, ProductCard, ProductMaterial, Warehouse
+
+
+class EmbellishmentPanelTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.now = datetime(2026, 12, 2, 8, 30, tzinfo=timezone.utc)
+        User = get_user_model()
+        cls.worker = User.objects.create_user("embellishment-worker")
+        cls.helper = User.objects.create_user("embellishment-helper")
+        cls.material_user = User.objects.create_user("material-worker", id=10)
+        cls.sewing = User.objects.create_user("sewing-worker")
+        cls.manager = User.objects.create_user("manager-without-material", id=100)
+        cls.manager.groups.add(Group.objects.get_or_create(name="mudur")[0])
+        for user, role in [(cls.worker, "susleme"), (cls.helper, "susleme"), (cls.material_user, "sevkiyat"), (cls.sewing, "dikim")]:
+            UserProfile.objects.update_or_create(user=user, defaults={"gorev": role})
+            AttendanceRecord.objects.create(user=user, work_date=cls.now.date(), check_in=cls.now - timedelta(hours=1))
+        with patch("core.signals_qr.ensure_order_qr"):
+            cls.order = Order.objects.create(siparis_tipi="SERI", urun_kodu="TESTMODEL", adet=1)
+            cls.other = Order.objects.create(siparis_tipi="SERI", urun_kodu="OTHERTEST", adet=1)
+
+    def setUp(self):
+        self.clock = patch("django.utils.timezone.now", return_value=self.now)
+        self.clock.start()
+        self.addCleanup(self.clock.stop)
+        self.client.force_login(self.worker)
+
+    def apply(self, stage, value, order=None, hx=False, **fields):
+        headers = {"HTTP_HX_REQUEST": "true"} if hx else {}
+        return self.client.post(
+            reverse("update_stage", args=[(order or self.order).pk]),
+            {"stage": stage, "value": value, **fields},
+            **headers,
+        )
+
+    def test_controls_and_roles_on_order_detail(self):
+        def detail():
+            return self.client.get(reverse("order_detail", args=[self.order.pk]))
+        page = detail()
+        for heading, *_ in EMBELLISHMENT_SUBSTAGES.values():
+            self.assertContains(page, heading)
+        self.assertContains(page, "Süslemeye Başladım")
+        self.assertContains(page, "Nakış ve Fason")
+        self.assertNotContains(page, "Ortak İşlemler")
+        self.assertNotContains(page, "Malzemesi Kesildi")
+        self.assertNotContains(page, 'id="lace-stock-dialog"')
+        self.client.force_login(self.sewing)
+        page = detail()
+        self.assertContains(page, "Beden Kaplaması Başladı")
+        self.assertNotContains(page, "Pileye Başladım")
+        self.client.force_login(self.material_user)
+        self.assertContains(detail(), "Malzemesi Kesildi")
+        self.client.force_login(self.manager)
+        self.assertNotContains(detail(), "Malzemesi Kesildi")
+
+    def test_all_three_sequences_and_labels(self):
+        for stage, labels in EMBELLISHMENT_SUBSTAGES.items():
+            with self.subTest(stage=stage):
+                self.assertEqual(self.apply(stage, "siraya_alindi").status_code, 200)
+                self.assertEqual(self.apply(stage, "bitti").status_code, 409)
+                self.assertEqual(self.apply(stage, "basladi", aciklama=RESTART).status_code, 409)
+                self.assertEqual(self.apply(stage, "basladi").status_code, 200)
+                self.assertEqual(self.apply(stage, "basladi").status_code, 409)
+                self.assertEqual(self.apply(stage, "beklemede").status_code, 400)
+                self.assertEqual(self.apply(stage, "beklemede", aciklama="Mola").status_code, 200)
+                self.assertEqual(self.apply(stage, "basladi").status_code, 409)
+                self.assertEqual(self.apply(stage, "bitti").status_code, 409)
+                restart = self.apply(stage, "basladi", aciklama=RESTART, hx=True)
+                self.assertContains(restart, labels[4])
+                self.assertEqual(self.apply(stage, "bitti").status_code, 200)
+                self.assertEqual(self.apply(stage, "bitti").status_code, 409)
+                order_page = self.client.get(reverse("order_detail", args=[self.order.pk]))
+                self.assertEqual(order_page.context["current_status"], labels[5])
+                list_page = self.client.get(reverse("order_list"), {"graph_view": "1"})
+                row = next(order for order in list_page.context["orders"] if order.pk == self.order.pk)
+                self.assertEqual(row.formatted_status, labels[5])
+        self.assertFalse(self.order.events.filter(stage="susleme_durum").exists())
+
+    def test_cross_order_lock_and_substage_independence(self):
+        self.assertEqual(self.apply("pelerin_montesi", "basladi").status_code, 200)
+        self.assertEqual(self.apply("pile_yapimi", "basladi").status_code, 200)
+        self.assertEqual(self.apply("pile_yapimi", "bitti").status_code, 200)
+        blocked = self.apply("susleme_durum", "basladi", self.other)
+        self.assertEqual(blocked.status_code, 409)
+        self.assertEqual(blocked.json()["order_id"], self.order.pk)
+        self.assertContains(self.apply("susleme_yardim", "basladi", self.other, hx=True), "Pelerin Montesi")
+        self.assertEqual(self.apply("pelerin_montesi", "beklemede", aciklama="Ara").status_code, 200)
+        self.assertEqual(self.apply("susleme_durum", "basladi", self.other).status_code, 200)
+        self.assertEqual(self.apply("pelerin_montesi", "basladi", aciklama=RESTART).status_code, 409)
+
+    def test_main_finish_alone_closes_help_and_consumes_material(self):
+        item, _ = UrunKod.objects.get_or_create(kod="TESTMODEL")
+        card, _ = ProductCard.objects.get_or_create(urun=item)
+        material = Material.objects.create(kod="THREAD", ad="İp", kullanim_asamasi="SUSLEME")
+        warehouse = Warehouse.objects.create(kod="MAIN", ad="Test deposu")
+        stock = MaterialWarehouseStock.objects.create(material=material, warehouse=warehouse, miktar=10)
+        ProductMaterial.objects.create(product_card=card, material=material, miktar=2, kullanim_asamasi="SUSLEME")
+        self.assertEqual(self.apply("susleme_durum", "basladi").status_code, 200)
+        self.client.force_login(self.helper)
+        self.assertEqual(self.apply("susleme_yardim", "bitti").status_code, 409)
+        self.assertEqual(self.apply("susleme_yardim", "basladi").status_code, 200)
+        self.client.force_login(self.worker)
+        self.assertEqual(self.apply("nakis_yapimi", "basladi").status_code, 200)
+        self.assertEqual(self.apply("nakis_yapimi", "bitti").status_code, 200)
+        self.assertFalse(self.order.events.filter(stage="susleme_yardim", value="bitti").exists())
+        stock.refresh_from_db()
+        self.assertEqual(stock.miktar, Decimal("10"))
+        self.assertEqual(self.apply("susleme_durum", "bitti").status_code, 200)
+        self.assertTrue(self.order.events.filter(stage="susleme_yardim", value="bitti").exists())
+        stock.refresh_from_db()
+        self.assertEqual(stock.miktar, Decimal("8"))
+
+    def test_material_allowlist_enforced_on_lace_selection_and_stock_change(self):
+        material = Material.objects.create(kod="LACE", ad="Dantel", kategori="DANTEL")
+        warehouse = Warehouse.objects.create(kod="MAIN", ad="Test deposu")
+        stock = MaterialWarehouseStock.objects.create(material=material, warehouse=warehouse, miktar=5)
+        url = reverse("order_lace_stock_options", args=[self.order.pk])
+        payload = {"lace_stock_id": stock.pk, "lace_quantity": "2"}
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.apply("malzeme_durum", "dantel_ayrildi", **payload).status_code, 403)
+        self.assertEqual(self.apply("malzeme_durum", "kesildi").status_code, 403)
+        stock.refresh_from_db()
+        self.assertEqual(stock.miktar, Decimal("5"))
+        self.client.force_login(self.material_user)
+        self.assertEqual(self.client.get(url).json()["stocks"][0]["id"], stock.pk)
+        self.assertEqual(self.apply("malzeme_durum", "kesildi").status_code, 200)
+        self.assertEqual(self.apply("malzeme_durum", "dantel_ayrildi", **payload).status_code, 200)
+        stock.refresh_from_db()
+        self.assertEqual(stock.miktar, Decimal("3"))
+        self.assertTrue(MaterialStockMovement.objects.filter(order=self.order, movement_type="DANTEL_AYIR").exists())
+
+    def test_shipped_order_cannot_start_a_substage(self):
+        OrderEvent.objects.bulk_create([
+            OrderEvent(order=self.order, user=self.manager.username, stage="sevkiyat_durum", value="gonderildi")
+        ])
+        self.assertEqual(self.apply("pile_yapimi", "basladi").status_code, 400)
+        self.assertFalse(OrderEvent.objects.filter(order=self.order, stage="pile_yapimi").exists())
+
+    def test_handoff_applies_to_matching_substage_only(self):
+        self.assertEqual(self.apply("pile_yapimi", "basladi").status_code, 200)
+        self.client.force_login(self.manager)
+        self.assertEqual(self.apply("pelerin_montesi", "bitti").status_code, 200)
+        self.client.force_login(self.worker)
+        self.assertEqual(self.apply("nakis_yapimi", "basladi", self.other).status_code, 409)
+        self.client.force_login(self.manager)
+        self.assertEqual(self.apply("pile_yapimi", "bitti").status_code, 200)
+        self.client.force_login(self.worker)
+        self.assertEqual(self.apply("nakis_yapimi", "basladi", self.other).status_code, 200)

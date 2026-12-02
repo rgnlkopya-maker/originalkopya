@@ -96,3 +96,16 @@ def can_view_workshop_live(user):
     if not getattr(user, "is_authenticated", False):
         return False
     return (user.username or "").strip().casefold() == "tahir" or has_full_access(user)
+
+
+# MoliApp employee account IDs explicitly authorized for production materials.
+PRODUCTION_MATERIAL_USER_IDS = frozenset({8, 10, 14, 15, 19})
+
+
+def can_use_production_material(user):
+    return (
+        getattr(user, "is_authenticated", False)
+        and user.is_active
+        and user.pk in PRODUCTION_MATERIAL_USER_IDS
+        and has_feature_access(user, "orders.update_production")
+    )

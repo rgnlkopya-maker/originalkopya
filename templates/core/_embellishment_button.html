@@ -1,0 +1,4 @@
+<button type="button" class="soft-btn btn-soft-{{ color }}"
+        hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}'
+        hx-vals='{"stage":"{{ stage }}","value":"{{ action }}"{% if restart %},"aciklama":"Tekrar Başladım"{% endif %}}'
+        hx-target="#uretim-paneli" hx-swap="innerHTML">{{ label }}</button>

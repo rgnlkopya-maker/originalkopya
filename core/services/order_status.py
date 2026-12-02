@@ -2,6 +2,7 @@ from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 
 from core.models import OrderEvent
+from core.services.embellishment import embellishment_label
 
 
 FINANCIAL_STAGES = {
@@ -87,6 +88,9 @@ def latest_status_event(order):
 def status_label(event):
     if event is None:
         return "-"
+    substage_label = embellishment_label(event.stage, event.value, event.aciklama)
+    if substage_label:
+        return substage_label
     if event.value == "basladi" and event.aciklama == "Tekrar Başladım":
         restart_labels = {
             "kesim_durum": "Kesime Tekrar Başladım",
