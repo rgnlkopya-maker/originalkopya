@@ -120,7 +120,10 @@ class SewingRulesTests(TestCase):
 
     def test_obsolete_ui_actions_removed_only_in_sewing(self):
         response = self.go(MAIN, "sıraya_alındı", hx=True)
-        self.assertContains(response, '>Kısmi Kesim</button>')
+        for label in ("Kesim Sırasına Alındı", "Kesime Başladım", "Kesim Bitti",
+                      "Kesimi Beklemeye Al", "Tekrar Kesmeye Başladım"):
+            self.assertContains(response, f">{label}</button>")
+        self.assertNotContains(response, ">Kısmi Kesim</button>")
         self.assertContains(response, '>Fasona Verildi</button>')
         self.assertNotContains(response, '>Kısmi Dikim</button>')
         self.assertContains(response, '"stage":"dikim_yardim","value":"basladi"')

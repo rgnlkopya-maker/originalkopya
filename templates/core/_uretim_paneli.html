@@ -425,15 +425,14 @@
         <details class="stage-card embellish-section" data-production-section="cut">
             <summary class="embellish-summary embellish-summary-main">Kesim</summary>
             <div class="embellish-body"{% if order.production_locked %} inert{% endif %}>
-                <div class="stage-actions embellish-row">
+                <div class="stage-actions embellish-row embellish-row-three">
                     <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kesim_durum","value":"siraya_alindi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Kesim Sırasına Alındı</button>
-                    <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kesim_durum","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Başla</button>
-                    <button class="soft-btn btn-soft-warning" onclick="return kismiIslem(this,'kesim_durum','kismi_bitti');">Kısmi Kesim</button>
+                    <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kesim_durum","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Kesime Başladım</button>
                     <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kesim_durum","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Kesim Bitti</button>
                 </div>
                 <div class="stage-actions embellish-row">
-                    <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('kesim_durum');">⏸ Beklemeye Al</button>
-                    <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kesim_durum","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">↻ Tekrar Başladım</button>
+                    <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('kesim_durum');">Kesimi Beklemeye Al</button>
+                    <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kesim_durum","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Tekrar Kesmeye Başladım</button>
                 </div>
             </div>
         </details>
