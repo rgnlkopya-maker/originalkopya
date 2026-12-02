@@ -159,6 +159,23 @@
             font-size: 26px;
         }
     }
+    /* Enlarge only the expandable production headings on phones. */
+    @media (pointer: coarse), (max-width: 767px) {
+        #uretim-paneli .embellish-section > .embellish-summary {
+            box-sizing: border-box;
+            min-height: 104px;
+            font-size: 32px;
+            overflow-wrap: anywhere;
+        }
+        #uretim-paneli .embellish-section > .embellish-summary-main {
+            font-size: 40px;
+        }
+    }
+    @media (max-width: 767px) {
+        #uretim-paneli .embellish-section > .embellish-summary {
+            min-height: 112px;
+        }
+    }
 </style>
 
 <hr>
