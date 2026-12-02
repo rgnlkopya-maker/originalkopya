@@ -1,4 +1,4 @@
-from app_settings.access import has_access, order_scope_allows
+from app_settings.access import data_scope_value, has_access, order_scope_allows
 # ========================
 # ✅ Python
 # ========================
@@ -3239,10 +3239,20 @@ def order_print(request):
     return render(request, "core/order_print.html", {"orders": orders})
 
 @login_required
-def order_label_print(request):
+def order_label_print(request, lace=False):
     ids = request.GET.getlist("ids")
     orders = Order.objects.filter(id__in=ids)
-    orders.update(cikti_alindi=True)
+    if lace:
+        if not (
+            request.user.is_superuser
+            or request.user.groups.filter(name__in=["patron", "mudur"]).exists()
+        ):
+            return HttpResponseForbidden("Bu işlem için yetkiniz yok.")
+        if data_scope_value(request.user, "orders") == "active_only":
+            orders = orders.filter(is_active=True)
+        orders.update(lace_label_printed=True)
+    else:
+        orders.update(cikti_alindi=True)
     return render(request, "orders/order_label_print.html", {"orders": orders})
 
 

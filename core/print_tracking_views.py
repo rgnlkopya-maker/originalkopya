@@ -40,6 +40,8 @@ def reset_order_print(request, pk):
         kind = request.POST.get("kind")
         if kind == "label":
             Order.objects.filter(pk=pk).update(cikti_alindi=False)
+        elif kind == "lace_label":
+            Order.objects.filter(pk=pk).update(lace_label_printed=False)
         elif kind == "detail":
             Order.objects.filter(pk=pk).update(detail_printed=False)
         elif kind == "images":

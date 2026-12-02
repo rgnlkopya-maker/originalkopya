@@ -1,7 +1,7 @@
 from unittest.mock import Mock, patch
 from io import BytesIO
 
-from django.test import TestCase, override_settings
+from django.test import RequestFactory, TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from openpyxl import load_workbook
@@ -121,6 +121,7 @@ class OrderListDescriptionTests(TestCase):
 class OrderLabelPrintStatusTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user("label-user", password="test")
+        self.user.groups.add(Group.objects.get_or_create(name="mudur")[0])
         self.client.force_login(self.user)
 
     @patch("core.signals_qr.ensure_order_qr")
@@ -140,6 +141,56 @@ class OrderLabelPrintStatusTests(TestCase):
         self.assertTrue(first.cikti_alindi)
         self.assertTrue(second.cikti_alindi)
         self.assertFalse(untouched.cikti_alindi)
+        self.assertFalse(Order.objects.filter(lace_label_printed=True).exists())
+
+    @patch("core.signals_qr.ensure_order_qr")
+    def test_lace_print_reuses_exact_label_without_marking_regular_print(self, _qr):
+        first = Order.objects.create(siparis_tipi="SERI", urun_kodu="7119")
+        second = Order.objects.create(siparis_tipi="SERI", cikti_alindi=True)
+        untouched = Order.objects.create(siparis_tipi="SERI")
+        params = {"ids": [first.pk, second.pk]}
+
+        lace = self.client.get("/orders/lace-label/print/", params)
+
+        self.assertEqual(lace.status_code, 200)
+        self.assertTemplateUsed(lace, "orders/order_label_print.html")
+        first.refresh_from_db()
+        second.refresh_from_db()
+        untouched.refresh_from_db()
+        self.assertTrue(first.lace_label_printed)
+        self.assertFalse(first.cikti_alindi)
+        self.assertTrue(second.lace_label_printed)
+        self.assertTrue(second.cikti_alindi)
+        self.assertFalse(untouched.lace_label_printed)
+        self.assertFalse(untouched.cikti_alindi)
+        listing = self.client.get("/")
+        self.assertContains(listing, '<span class="label-printed-note">Dantel Etiketi</span>', count=2)
+        self.assertContains(listing, '<span class="label-printed-note">Etiket</span>', count=1)
+        self.assertContains(listing, 'id="btnLaceLabelPrint"')
+        self.assertEqual(lace.content, self.client.get("/orders/label/print/", params).content)
+
+    @patch("core.signals_qr.ensure_order_qr")
+    def test_lace_reset_keeps_regular_print_status(self, _qr):
+        order = Order.objects.create(siparis_tipi="SERI", cikti_alindi=True, lace_label_printed=True)
+
+        response = self.client.post(f"/order/{order.pk}/reset-print/", {"kind": "lace_label"})
+
+        self.assertEqual(response.status_code, 200)
+        order.refresh_from_db()
+        self.assertTrue(order.cikti_alindi)
+        self.assertFalse(order.lace_label_printed)
+
+    @patch("core.signals_qr.ensure_order_qr")
+    def test_lace_print_requires_same_manager_role_as_selection_menu(self, _qr):
+        from .views import order_label_print
+
+        order = Order.objects.create(siparis_tipi="SERI")
+        request = RequestFactory().get("/orders/lace-label/print/", {"ids": [order.pk]})
+        request.user = get_user_model().objects.create_user("label-staff")
+
+        self.assertEqual(order_label_print(request, lace=True).status_code, 403)
+        order.refresh_from_db()
+        self.assertFalse(order.lace_label_printed)
 
     @patch("core.signals_qr.ensure_order_qr")
     def test_order_list_shows_printed_note_under_order_number(self, _qr):
@@ -147,8 +198,8 @@ class OrderLabelPrintStatusTests(TestCase):
 
         response = self.client.get("/")
 
-        self.assertContains(response, "Etiket yazdırıldı")
-        self.assertContains(response, 'class="label-printed-note"')
+        self.assertContains(response, '<span class="label-printed-note">Etiket</span>')
+        self.assertNotContains(response, '<span class="label-printed-note">Dantel Etiketi</span>')
 
 
 class DeleteOrderEventTests(TestCase):

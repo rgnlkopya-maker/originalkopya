@@ -155,7 +155,7 @@ _RULES = [
     (re.compile(r"^/images/\d+/delete/$"), "orders.delete_image"),
     (re.compile(r"^/images/\d+/$"), "orders.view_image"),
     (re.compile(r"^/orders/print/$"), "orders.print"),
-    (re.compile(r"^/orders/label/print/$"), "orders.label_print"),
+    (re.compile(r"^/orders/(?:label|lace-label)/print/$"), "orders.label_print"),
     (re.compile(r"^/order/\d+/cikti-alindi/$"), "orders.mark_printed"),
     (re.compile(r"^/orders/export/excel/$"), "critical.export_orders"),
     (re.compile(r"^/order/\d+/toggle-active/$"), "orders.toggle_active"),

@@ -221,6 +221,7 @@ class Order(models.Model):
     sevkiyat_yapan = models.CharField(max_length=100, blank=True, null=True)
     sevkiyat_tarihi = models.DateTimeField(blank=True, null=True)
     cikti_alindi = models.BooleanField(default=False)
+    lace_label_printed = models.BooleanField(default=False, db_default=False)
     detail_printed = models.BooleanField(default=False)
     main_image_printed = models.BooleanField(default=False)
 
