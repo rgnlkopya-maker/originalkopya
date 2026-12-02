@@ -1,4 +1,5 @@
 {% load access_tags %}
+{% production_panel_sections user as production_sections %}
 {# core/_uretim_paneli.html #}
 
 <style>
@@ -84,6 +85,26 @@
     .btn-soft-help:hover { background:#e9d5ff; }
     .stage-dropdown .dropdown-menu { font-size:13px; }
     .stage-dropdown .dropdown-item { padding:4px 10px; }
+
+    .stage-actions > .soft-btn, .stage-actions > .stage-dropdown > .soft-btn {
+        min-height: 40px; padding: 9px 13px; font-size: 13px;
+        line-height: 1.25; white-space: normal; text-align: center; justify-content: center;
+    }
+    .shared-production-card { border-color: #c7d2fe; }
+    .shared-production-card .stage-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .shared-production-card .stage-dropdown > .soft-btn { width: 100%; }
+    @media (max-width: 767px) {
+        .production-wrapper { gap: 14px; }
+        .stage-column { grid-row: 1; grid-column: 1; }
+        .timeline-card { grid-row: 2; grid-column: 1; }
+        .stage-card { padding: 13px 12px; }
+        .stage-card-header { flex-wrap: wrap; gap: 2px 8px; }
+        .stage-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .stage-actions > .soft-btn, .stage-actions > .stage-dropdown > .soft-btn {
+            width: 100%; min-height: 52px; font-size: 14px; padding: 8px;
+            border-radius: 12px; margin: 0 !important;
+        }
+    }
 </style>
 
 <hr>
@@ -304,7 +325,9 @@
       return false;
     }
     </script>
-    <div class="stage-column{% if order.production_locked %} shipped-lock{% endif %}">\n        {% if order.production_locked %}<div class="alert alert-secondary mb-0" role="status">🔒 Sipariş sevk edildi. Üretim işlemlerini açmak için İade Geldi veya Tadilata Geldi seçiniz.</div>{% endif %}
+    <div class="stage-column{% if order.production_locked %} shipped-lock{% endif %}">
+        {% if order.production_locked %}<div class="alert alert-secondary mb-0" role="status">🔒 Sipariş sevk edildi. {% if production_sections.ship %}Üretim işlemlerini açmak için İade Geldi veya Tadilata Geldi seçiniz.{% endif %}</div>{% endif %}
+        {% if production_sections.material %}
         <div class="stage-card">
             <div class="stage-card-header"><div class="stage-card-title"><span class="icon">🧶</span> <span>Malzeme</span></div><div class="stage-card-sub">Kesim öncesi malzeme işlemleri</div></div>
             <div class="stage-actions">
@@ -314,7 +337,9 @@
                 <button class="soft-btn btn-soft-warning" onclick="return malzemeEksik(this);">Malzemesi Eksik</button>
             </div>
         </div>
+        {% endif %}
 
+        {% if production_sections.cut %}
         <div class="stage-card">
             <div class="stage-card-header"><div class="stage-card-title"><span class="icon">✂️</span> <span>Kesim</span></div><div class="stage-card-sub">Kesim süreç adımları</div></div>
             <div class="stage-actions">
@@ -326,7 +351,9 @@
                 <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kesim_durum","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">↻ Tekrar Başladım</button>
             </div>
         </div>
+        {% endif %}
 
+        {% if production_sections.sew %}
         <div class="stage-card">
             <div class="stage-card-header"><div class="stage-card-title"><span class="icon">🧵</span> <span>Dikim</span></div><div class="stage-card-sub">Dikim süreç adımları</div></div>
             <div class="stage-actions">
@@ -358,23 +385,9 @@
                 <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"beden_kaplamasi","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Beden Kaplaması Bitti</button>
             </div>
         </div>
+        {% endif %}
 
-        <div class="stage-card">
-            <div class="stage-card-header"><div class="stage-card-title"><span class="icon">🏭</span> <span>Fason Dikim</span></div><div class="stage-card-sub">Dikim fason süreçleri</div></div>
-            <div class="stage-actions">
-                <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-warning dropdown-toggle" type="button" data-bs-toggle="dropdown">Fason Verildi</button><ul class="dropdown-menu">{% for f in fasoncular %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ f.id }}','dikim_fason_durumu','verildi');">{{ f.ad }}</a></li>{% endfor %}</ul></div>
-                <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-info dropdown-toggle" type="button" data-bs-toggle="dropdown">Fason Alındı</button><ul class="dropdown-menu">{% for f in fasoncular %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ f.id }}','dikim_fason_durumu','alindi');">{{ f.ad }}</a></li>{% endfor %}</ul></div>
-            </div>
-        </div>
-
-        <div class="stage-card">
-            <div class="stage-card-header"><div class="stage-card-title"><span class="icon">🪡</span> <span>Nakış</span></div><div class="stage-card-sub">Nakış fason süreçleri</div></div>
-            <div class="stage-actions">
-                <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-warning dropdown-toggle" type="button" data-bs-toggle="dropdown">Nakış Verildi</button><ul class="dropdown-menu">{% for n in nakisciler %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ n.id }}','nakis_durumu','verildi');">{{ n.ad }}</a></li>{% endfor %}</ul></div>
-                <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-info dropdown-toggle" type="button" data-bs-toggle="dropdown">Nakış Alındı</button><ul class="dropdown-menu">{% for n in nakisciler %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ n.id }}','nakis_durumu','alindi');">{{ n.ad }}</a></li>{% endfor %}</ul></div>
-            </div>
-        </div>
-
+        {% if production_sections.embellish %}
         <div class="stage-card">
             <div class="stage-card-header"><div class="stage-card-title"><span class="icon">✨</span> <span>Süsleme</span></div><div class="stage-card-sub">Süsleme süreç adımları</div></div>
             <div class="stage-actions">
@@ -387,13 +400,18 @@
                 <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">↻ Tekrar Başladım</button>
             </div>
         </div>
+        {% endif %}
 
+        {% if production_sections.ready or production_sections.ship %}
         <div class="stage-card shipping-return-card">
-            <div class="stage-card-header"><div class="stage-card-title"><span class="icon">📦</span> <span>Hazır & Sevkiyat</span></div><div class="stage-card-sub">Depoya giriş & sevkiyat</div></div>
+            <div class="stage-card-header"><div class="stage-card-title"><span class="icon">📦</span> <span>{% if production_sections.ready and production_sections.ship %}Hazır & Sevkiyat{% elif production_sections.ready %}Hazır{% else %}Sevkiyat{% endif %}</span></div><div class="stage-card-sub">{% if production_sections.ready and production_sections.ship %}Depoya giriş & sevkiyat{% elif production_sections.ready %}Kalite ve depoya giriş{% else %}Gönderim ve iadeler{% endif %}</div></div>
             <div class="stage-actions">
+                {% if production_sections.ready %}
                 <button class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"kalite_kontrol","value":"kontrol_ettim"}' hx-target="#uretim-paneli" hx-swap="innerHTML">✓ Kontrol Ettim</button>
                 <button type="button" class="soft-btn btn-soft-warning" onclick="return kaliteHataGordum();">⚠ Hata Gördüm</button>
                 <button type="button" class="soft-btn btn-soft-success" data-bs-toggle="modal" data-bs-target="#stokModal">Depoya Girdi</button>
+                {% endif %}
+                {% if production_sections.ship %}
                 {% if order.invoice_shipment_locked %}
                 <button type="button" class="soft-btn btn-soft-dark" disabled>🔒 {{ order.invoice_shipment_release_on|date:"d.m.Y" }} tarihine kadar sevk edilemez</button>
                 {% else %}
@@ -417,8 +435,22 @@
                     hx-target="#uretim-paneli" hx-swap="innerHTML"
                     hx-confirm="Bu ürün konsinyeden geri geldi olarak kaydedilsin mi?">↩️ Konsinyeden Geri Geldi</button>
                 {% endif %}
+                {% endif %}
             </div>
         </div>
+        {% endif %}
+
+        {% if production_sections.common %}
+        <div class="stage-card shared-production-card">
+            <div class="stage-card-header"><div class="stage-card-title"><span class="icon">🤝</span> <span>Ortak İşlemler</span></div><div class="stage-card-sub">Nakış ve fason dikim</div></div>
+            <div class="stage-actions">
+                <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-warning dropdown-toggle" type="button" data-bs-toggle="dropdown">Nakışa Verildi</button><ul class="dropdown-menu">{% for n in nakisciler %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ n.id }}','nakis_durumu','verildi');">{{ n.ad }}</a></li>{% endfor %}</ul></div>
+                <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-info dropdown-toggle" type="button" data-bs-toggle="dropdown">Nakıştan Alındı</button><ul class="dropdown-menu">{% for n in nakisciler %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ n.id }}','nakis_durumu','alindi');">{{ n.ad }}</a></li>{% endfor %}</ul></div>
+                <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-warning dropdown-toggle" type="button" data-bs-toggle="dropdown">Fasona Verildi</button><ul class="dropdown-menu">{% for f in fasoncular %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ f.id }}','dikim_fason_durumu','verildi');">{{ f.ad }}</a></li>{% endfor %}</ul></div>
+                <div class="dropdown stage-dropdown"><button class="soft-btn btn-soft-info dropdown-toggle" type="button" data-bs-toggle="dropdown">Fasondan Alındı</button><ul class="dropdown-menu">{% for f in fasoncular %}<li><a class="dropdown-item" href="#" onclick="return fasonIslem(event,'{{ f.id }}','dikim_fason_durumu','alindi');">{{ f.ad }}</a></li>{% endfor %}</ul></div>
+            </div>
+        </div>
+        {% endif %}
     </div>
 </div>
 

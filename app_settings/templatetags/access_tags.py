@@ -1,3 +1,5 @@
+import re
+
 from django import template
 
 from app_settings.access import has_access, has_feature_access, has_full_access, can_view_workshop_live
@@ -41,3 +43,33 @@ def staff_break_is_active():
 def can_archive_documents(user):
     from core.document_archive_views import can_access_archive
     return can_access_archive(user)
+
+@register.simple_tag
+def production_panel_sections(user):
+    """Choose visible cards; write permissions and order locks remain unchanged."""
+    all_sections = {key: True for key in ("material", "cut", "sew", "embellish", "ready", "ship", "common")}
+    off = dict.fromkeys(all_sections, False)
+    if not has_feature_access(user, "orders.update_production"):
+        return off
+    if has_full_access(user):
+        return all_sections
+
+    task = getattr(getattr(user, "userprofile", None), "gorev", "") or ""
+    roles = set(re.split(r"[,;/+|\s]+", task.strip().casefold()))
+    mapped = {
+        "kesim": {"cut", "material"},
+        "dikim": {"sew", "material"},
+        "susleme": {"embellish", "material"},
+        "süsleme": {"embellish", "material"},
+        "hazir": {"ready"},
+        "hazır": {"ready"},
+        "sevkiyat": {"ship"},
+        "nakis": set(),
+        "nakış": set(),
+    }
+    # Profiles outside the configured production roles keep today's UI so they
+    # don't lose working buttons without an explicit assignment.
+    if not roles or not roles.issubset(mapped):
+        return all_sections
+    visible = {"common"}.union(*(mapped[role] for role in roles))
+    return {name: name in visible for name in all_sections}
