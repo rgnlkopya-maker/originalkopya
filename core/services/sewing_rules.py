@@ -1,4 +1,4 @@
-"""Per-order Dikim, Üst Etek and Beden Kaplaması transitions."""
+"""Per-order sewing transitions and production panel labels."""
 from dataclasses import dataclass
 
 from django.db.models import Q
@@ -10,8 +10,30 @@ MAIN_TO_HELP = {
     "ust_etek_dikimi": "ust_etek_dikimi_yardim",
 }
 HELP_TO_MAIN = {v: k for k, v in MAIN_TO_HELP.items()}
-SEWING_STAGES = MAIN_TO_HELP.keys() | HELP_TO_MAIN.keys()
-LABELS = {"dikim_durum": "Dikim", "ust_etek_dikimi": "Üst Etek Dikimi"}
+SEWING_SUBSTAGES = {"beden_dikimi": "Beden Dikimi", "aparat_dikimi": "Aparat"}
+SEWING_PANELS = {
+    "dikim_durum": ("Komple Dikim", "Dikim", "Dikim", "sıraya_alındı"),
+    "beden_dikimi": ("Beden Dikimi", "Beden Dikimi", "Beden Dikimi", "siraya_alindi"),
+    "ust_etek_dikimi": ("Üst Etek Dikimi", "Üst Etek Dikim", "Üst Etek Dikimi", "siraya_alindi"),
+    "aparat_dikimi": ("Aparat", "Aparat", "Aparat", "siraya_alindi"),
+}
+SEWING_STAGES = MAIN_TO_HELP.keys() | HELP_TO_MAIN.keys() | SEWING_SUBSTAGES.keys()
+LABELS = {"dikim_durum": "Dikim", "ust_etek_dikimi": "Üst Etek Dikimi", **SEWING_SUBSTAGES}
+
+
+def sewing_panel_labels(stage):
+    heading, queue_name, name, queue_value = SEWING_PANELS[stage]
+    return (heading, f"{queue_name} Sırasına Alındı", f"{name} Başladı",
+            f"{name} Beklemeye Alındı", f"Tekrar {name} Başladı", f"{name} Bitti", queue_value)
+
+
+def sewing_substage_label(stage, value, description=None):
+    if stage not in SEWING_SUBSTAGES:
+        return None
+    index = {"siraya_alindi": 1, "sıraya_alındı": 1, "basladi": 2, "beklemede": 3, "bitti": 5}.get(value)
+    if value == "basladi" and (description or "").strip() == "Tekrar Başladım":
+        index = 4
+    return sewing_panel_labels(stage)[index] if index is not None else None
 ACTIVITY_VALUES = ("basladi", "beklemede", "bitti")
 
 

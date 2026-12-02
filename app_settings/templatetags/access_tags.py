@@ -5,6 +5,7 @@ from django import template
 from app_settings.access import has_access, has_feature_access, has_full_access, can_view_workshop_live
 from app_settings.access import can_use_production_material
 from core.services.embellishment import EMBELLISHMENT_SUBSTAGES, embellishment_label
+from core.services.sewing_rules import SEWING_PANELS, sewing_panel_labels, sewing_substage_label
 from app_settings.models import SystemSettings
 from app_settings.middleware import staff_break_active
 
@@ -83,6 +84,12 @@ def embellishment_substages():
     return EMBELLISHMENT_SUBSTAGES.items()
 
 
+@register.simple_tag
+def sewing_panels():
+    return [(stage, sewing_panel_labels(stage)) for stage in SEWING_PANELS]
+
+
 @register.filter
-def embellishment_event_label(event):
-    return embellishment_label(event.stage, event.value, event.aciklama)
+def production_substage_event_label(event):
+    return (sewing_substage_label(event.stage, event.value, event.aciklama)
+            or embellishment_label(event.stage, event.value, event.aciklama))

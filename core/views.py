@@ -1143,9 +1143,13 @@ def _update_stage(request, pk, stage, value):
             return HttpResponseBadRequest("Bu malzeme siparişin otomatik üretim tüketiminde zaten düşülmüş.")
         aciklama = f"{material.kod} · {material.ad} | {lace_stock.renk or 'Renksiz'} | {lace_qty.normalize():f} {material.get_birim_display()} | {lace_stock.warehouse.ad}"
 
-    from .services.sewing_rules import MAIN_TO_HELP, SEWING_STAGES, close_sewing_helpers, sewing_warning
+    from .services.sewing_rules import (
+        MAIN_TO_HELP, SEWING_STAGES, SEWING_SUBSTAGES, close_sewing_helpers, sewing_substage_label, sewing_warning,
+    )
 
-    work_stages = {"kesim_durum", "dikim_durum", "ust_etek_dikimi", "susleme_durum", "utu_durum"}
+    if stage in SEWING_SUBSTAGES and not has_feature_access(request.user, "orders.update_production"):
+        return HttpResponseForbidden("Üretim işlemi yapma yetkiniz yok.")
+    work_stages = {"kesim_durum", "dikim_durum", "ust_etek_dikimi", "susleme_durum", "utu_durum"} | SEWING_SUBSTAGES.keys()
     if value == "beklemede" and stage not in (work_stages | EMBELLISHMENT_STAGES):
         return HttpResponseBadRequest("Bu aşama beklemeye alınamaz.")
     if value == "beklemede" and not (aciklama or "").strip():
@@ -1163,6 +1167,10 @@ def _update_stage(request, pk, stage, value):
         get_user_model().objects.select_for_update().get(pk=request.user.pk)
         order = Order.objects.select_for_update().get(pk=order.pk)
         is_manager = request.user.is_superuser or request.user.groups.filter(name__in=["patron", "mudur"]).exists()
+        if order.production_locked:
+            return HttpResponseBadRequest(
+                "Sipariş sevk edildi. Önce İade Geldi veya Tadilata Geldi işlemi yapmalısınız."
+            )
         warning = sewing_warning(order, request.user, stage, value, aciklama, is_manager)
         if warning:
             if request.headers.get("HX-Request"):
@@ -1461,7 +1469,7 @@ def _update_stage(request, pk, stage, value):
         ("sevkiyat_durum", "iade_geldi"): "İade Geldi",
         ("sevkiyat_durum", "tadilata_geldi"): "Tadilata Geldi",
     }
-    stage_label = embellishment_label(stage, value, aciklama) or stage_labels.get((stage, value), f"{stage.replace('_', ' ').title()} → {value.replace('_', ' ').title()}")
+    stage_label = (sewing_substage_label(stage, value, aciklama) or embellishment_label(stage, value, aciklama)) or stage_labels.get((stage, value), f"{stage.replace('_', ' ').title()} → {value.replace('_', ' ').title()}")
     actor_name = request.user.get_full_name().strip() or request.user.username
     matched_flags = list(
         OrderFlag.objects.filter(order=order, is_active=True)

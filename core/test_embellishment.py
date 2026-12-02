@@ -71,10 +71,14 @@ class EmbellishmentPanelTests(TestCase):
         self.assertNotContains(self.client.get(url), "data-sewing-section=")
         self.client.force_login(self.sewing)
         page = self.client.get(url)
-        for stage in ("dikim_durum", "ust_etek_dikimi"):
+        for stage in ("dikim_durum", "beden_dikimi", "ust_etek_dikimi", "aparat_dikimi", "dikim_yardim"):
             with self.subTest(stage=stage):
                 self.assertContains(page, f'<details class="embellish-section" data-sewing-section="{stage}">')
-        self.assertContains(page, ">Kısmi Dikim</button>")
+        self.assertContains(page, ">Komple Dikim</summary>")
+        self.assertContains(page, ">Yardım Etme</summary>")
+        self.assertContains(page, ">Yardım Etmeye Başladım</button>")
+        self.assertContains(page, ">Yardım Etmek Bitti</button>")
+        self.assertNotContains(page, ">Kısmi Dikim</button>")
         self.assertNotContains(page, "data-embellish-section=")
         response = self.apply("dikim_durum", "basladi", hx=True)
         self.assertContains(response, 'data-sewing-section="dikim_durum"')

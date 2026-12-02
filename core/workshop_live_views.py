@@ -19,6 +19,7 @@ from app_settings.access import can_view_workshop_live
 from planning.models import PlanningEntry, ShipmentPlan
 from .models import Order, OrderEvent, ProductionStageControlExclusion
 from .services.embellishment import EMBELLISHMENT_SUBSTAGES
+from .services.sewing_rules import SEWING_SUBSTAGES
 from .services.order_status import status_label, latest_status_event
 
 LOCAL_STAGES = {
@@ -27,6 +28,7 @@ LOCAL_STAGES = {
     "ust_etek_dikimi": "Üst Etek Dikimi",
     "susleme_durum": "Süsleme",
     "utu_durum": "Ütü",
+    **SEWING_SUBSTAGES,
     **{stage: labels[0] for stage, labels in EMBELLISHMENT_SUBSTAGES.items()},
 }
 

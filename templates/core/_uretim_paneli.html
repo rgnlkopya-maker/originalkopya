@@ -228,7 +228,7 @@
                             <div class="d-flex justify-content-between align-items-start">
                                 <div>
                                     <div class="timeline-main">
-                                        {% with substage_label=e|embellishment_event_label %}
+                                        {% with substage_label=e|production_substage_event_label %}
                                         {% if substage_label %}{{ substage_label }}
                                         {% elif e.stage == 'malzeme_durum' and e.value == 'kesildi' %}Malzemesi Kesildi
                                         {% elif e.stage == 'malzeme_durum' and e.value == 'boyandi' %}Malzemesi Boyandı
@@ -431,40 +431,29 @@
 
         {% if production_sections.sew %}
         <section class="stage-card embellish-card" aria-label="Dikim işlemleri">
-            <details class="embellish-section" data-sewing-section="dikim_durum">
-                <summary class="embellish-summary embellish-summary-main"><span><span aria-hidden="true">🧵</span> Dikim</span></summary>
+            {% sewing_panels as panels %}
+            {% for stage, labels in panels %}
+            <details class="embellish-section" data-sewing-section="{{ stage }}">
+                <summary class="embellish-summary{% if forloop.first %} embellish-summary-main{% endif %}">{{ labels.0 }}</summary>
                 <div class="embellish-body"{% if order.production_locked %} inert{% endif %}>
-                    <div class="stage-actions embellish-row">
-                        <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"sıraya_alındı"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Sıraya Alındı</button>
-                        <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Dikim Başladı</button>
-                        <button type="button" class="soft-btn btn-soft-warning" onclick="return kismiIslem(this,'dikim_durum','kismi_bitti');">Kısmi Dikim</button>
-                        <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Dikim Bitti</button>
+                    <div class="stage-actions embellish-row embellish-row-three">
+                        {% include "core/_embellishment_button.html" with action=labels.6 color="secondary" label=labels.1 %}
+                        {% include "core/_embellishment_button.html" with action="basladi" color="primary" label=labels.2 %}
+                        {% include "core/_embellishment_button.html" with action="bitti" color="success" label=labels.5 %}
                     </div>
                     <div class="stage-actions embellish-row">
-                        <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('dikim_durum');">⏸ Beklemeye Al</button>
-                        <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"dikim_durum","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">↻ Tekrar Başladım</button>
-                    </div>
-                    <div class="stage-actions embellish-row">
-                        <button type="button" class="soft-btn btn-soft-help" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"dikim_yardim","value":"basladi"}'>🤝 Yardım Etmeye Başladım</button>
-                        <button type="button" class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"dikim_yardim","value":"bitti"}'>✓ Yardımı Bitirdim</button>
+                        <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('{{ stage|escapejs }}');">{{ labels.3 }}</button>
+                        {% include "core/_embellishment_button.html" with action="basladi" color="info" label=labels.4 restart=True %}
                     </div>
                 </div>
             </details>
-            <details class="embellish-section" data-sewing-section="ust_etek_dikimi">
-                <summary class="embellish-summary">Üst Etek Dikimi</summary>
+            {% endfor %}
+            <details class="embellish-section" data-sewing-section="dikim_yardim">
+                <summary class="embellish-summary">Yardım Etme</summary>
                 <div class="embellish-body"{% if order.production_locked %} inert{% endif %}>
-                    <div class="stage-actions embellish-row embellish-row-three">
-                        <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"siraya_alindi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Üst Etek Dikim Sırasına Alındı</button>
-                        <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Üst Etek Dikimi Başladı</button>
-                        <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Üst Etek Dikimi Bitti</button>
-                    </div>
                     <div class="stage-actions embellish-row">
-                        <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('ust_etek_dikimi');">⏸ Beklemeye Al</button>
-                        <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"ust_etek_dikimi","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">↻ Tekrar Başladım</button>
-                    </div>
-                    <div class="stage-actions embellish-row">
-                        <button type="button" class="soft-btn btn-soft-help" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"ust_etek_dikimi_yardim","value":"basladi"}'>🤝 Yardım Etmeye Başladım</button>
-                        <button type="button" class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-target="#uretim-paneli" hx-swap="innerHTML" hx-vals='{"stage":"ust_etek_dikimi_yardim","value":"bitti"}'>✓ Yardımı Bitirdim</button>
+                        {% include "core/_embellishment_button.html" with stage="dikim_yardim" action="basladi" color="help" label="Yardım Etmeye Başladım" %}
+                        {% include "core/_embellishment_button.html" with stage="dikim_yardim" action="bitti" color="success" label="Yardım Etmek Bitti" %}
                     </div>
                 </div>
             </details>
@@ -474,7 +463,7 @@
         {% if production_sections.embellish %}
         <section class="stage-card embellish-card" aria-label="Süsleme işlemleri">
             <details class="embellish-section" data-embellish-section="susleme_durum">
-                <summary class="embellish-summary embellish-summary-main"><span><span aria-hidden="true">✨</span> Süsleme</span></summary>
+                <summary class="embellish-summary embellish-summary-main">Komple Süsleme</summary>
                 <div class="embellish-body"{% if order.production_locked %} inert{% endif %}>
                     <div class="stage-actions embellish-row embellish-row-three">
                         <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"sıraya_alındı"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Süsleme Sırasına Alındı</button>

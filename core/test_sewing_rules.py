@@ -55,6 +55,28 @@ class SewingRulesTests(TestCase):
         self.assertEqual(self.go(EMBELLISH, "basladi", order=self.b).status_code, 409)
         self.assertFalse(self.b.events.exists())
 
+    def test_new_sewing_substages_are_independent_and_record_named_transitions(self):
+        from core.services.order_status import status_label
+
+        self.assertEqual(self.go(MAIN, "basladi").status_code, 200)
+        for stage, name in (("beden_dikimi", "Beden Dikimi"), ("aparat_dikimi", "Aparat")):
+            with self.subTest(stage=stage):
+                self.assertEqual(self.go(stage, "siraya_alindi").status_code, 200)
+                self.assertEqual(self.go(stage, "bitti").status_code, 409)
+                self.assertEqual(self.go(stage, "basladi", note="Tekrar Başladım").status_code, 409)
+                self.assertEqual(self.go(stage, "basladi").status_code, 200)
+                self.assertEqual(self.go(stage, "basladi", order=self.b).status_code, 200)
+                self.assertEqual(self.go(stage, "beklemede").status_code, 400)
+                self.assertEqual(self.go(stage, "beklemede", note="Malzeme").status_code, 200)
+                self.assertEqual(self.go(stage, "bitti").status_code, 409)
+                self.assertEqual(self.go(stage, "basladi", note="Tekrar Başladım").status_code, 200)
+                self.assertEqual(status_label(self.a.events.filter(stage=stage).latest("id")),
+                                 f"Tekrar {name} Başladı")
+                self.assertEqual(self.go(stage, "bitti").status_code, 200)
+                self.assertEqual(status_label(self.a.events.filter(stage=stage).latest("id")), f"{name} Bitti")
+        self.a.refresh_from_db()
+        self.assertEqual(self.a.dikim_durum, "basladi")
+
     def test_pause_requires_reason_and_resume(self):
         self.assertEqual(self.go(TOP, "beklemede", note="Malzeme").status_code, 409)
         self.assertEqual(self.go(TOP, "basladi", note="Tekrar Başladım").status_code, 409)
@@ -100,8 +122,8 @@ class SewingRulesTests(TestCase):
         response = self.go(MAIN, "sıraya_alındı", hx=True)
         self.assertContains(response, '>Kısmi Kesim</button>')
         self.assertContains(response, '>Fasona Verildi</button>')
-        self.assertContains(response, '>Kısmi Dikim</button>')
-        self.assertContains(response, '"stage":"ust_etek_dikimi_yardim","value":"basladi"')
+        self.assertNotContains(response, '>Kısmi Dikim</button>')
+        self.assertContains(response, '"stage":"dikim_yardim","value":"basladi"')
         self.assertEqual(self.go(MAIN, "kismi_bitti").status_code, 409)
         self.assertEqual(self.go(HELP, "yardim_etti").status_code, 409)
 
