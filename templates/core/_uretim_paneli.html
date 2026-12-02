@@ -67,13 +67,32 @@
     .stage-card-title span.icon { font-size:18px; }
     .stage-card-sub { font-size:11px; color:#6b7280; }
     .stage-actions { display:flex; flex-wrap:wrap; gap:8px; }
-    .embellish-heading { font-size:20px; margin:0; }
-    .embellish-subheading { font-size:16px; font-weight:700; margin:0 0 8px; }
-    .embellish-substage { border-top:1px solid #e5e7eb; margin-top:14px; padding-top:12px; }
+    .embellish-card { display:grid; gap:8px; }
+    .embellish-section { border:1px solid #dbe4ef; border-radius:12px; background:#f8faff; }
+    .embellish-summary {
+        display:flex; align-items:center; justify-content:space-between; gap:12px;
+        min-height:52px; padding:10px 14px; cursor:pointer; list-style:none;
+        font-size:16px; font-weight:700; color:#111827;
+    }
+    .embellish-summary::-webkit-details-marker { display:none; }
+    .embellish-summary::marker { content:""; }
+    .embellish-summary::after {
+        content:""; flex:0 0 9px; height:9px; border-right:2px solid currentColor;
+        border-bottom:2px solid currentColor; transform:rotate(45deg); margin:0 4px 4px 0;
+    }
+    .embellish-section[open] > .embellish-summary::after { transform:rotate(225deg); margin-bottom:0; }
+    .embellish-summary-main { font-size:20px; background:#eef2ff; border-radius:11px; }
+    .embellish-summary:focus-visible, .embellish-body .soft-btn:focus-visible {
+        outline:3px solid #4338ca; outline-offset:2px;
+    }
+    .embellish-body { padding:10px; border-top:1px solid #dbe4ef; }
     .embellish-row + .embellish-row { margin-top:8px; }
     .stage-actions.embellish-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
     .stage-actions.embellish-row-three { grid-template-columns:repeat(3,minmax(0,1fr)); }
-    .embellish-row > .soft-btn { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+    .embellish-body .stage-actions > .soft-btn {
+        min-width:0; min-height:64px; padding:10px 12px; font-size:15px;
+        font-weight:700; line-height:1.2; border-radius:12px; overflow-wrap:anywhere;
+    }
 
     .soft-btn { padding:7px 12px; border-radius:999px; border:none; font-size:12px; cursor:pointer; transition:all .18s ease-in-out; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
     .soft-btn:active { transform:scale(.96); }
@@ -111,6 +130,13 @@
         .stage-actions > .soft-btn, .stage-actions > .stage-dropdown > .soft-btn {
             width: 100%; min-height: 52px; font-size: 14px; padding: 8px;
             border-radius: 12px; margin: 0 !important;
+        }
+    }
+    @media (max-width: 767px) {
+        .embellish-summary { min-height:56px; }
+        .embellish-body .stage-actions { grid-template-columns:minmax(0,1fr); }
+        .embellish-body .stage-actions > .soft-btn {
+            width:100%; min-height:88px; padding:14px 12px; font-size:18px;
         }
     }
 </style>
@@ -393,37 +419,41 @@
         {% endif %}
 
         {% if production_sections.embellish %}
-        <section class="stage-card" aria-labelledby="embellishment-title">
-            <div class="stage-card-header">
-                <h3 id="embellishment-title" class="stage-card-title embellish-heading"><span class="icon">✨</span> Süsleme</h3>
-            </div>
-            <div class="stage-actions embellish-row embellish-row-three">
-                <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"sıraya_alındı"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Süsleme Sırasına Alındı</button>
-                <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Süslemeye Başladım</button>
-                <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Süslemeyi Bitirdim</button>
-            </div>
-            <div class="stage-actions embellish-row">
-                <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('susleme_durum');">Beklemeye Aldım</button>
-                <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Tekrar Başladım</button>
-            </div>
-            <div class="stage-actions embellish-row">
-                <button class="soft-btn btn-soft-help" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_yardim","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Yardıma Başladım</button>
-                <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_yardim","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Yardımı Bitirdim</button>
-            </div>
+        <section class="stage-card embellish-card" aria-label="Süsleme işlemleri">
+            <details class="embellish-section" data-embellish-section="susleme_durum">
+                <summary class="embellish-summary embellish-summary-main"><span><span aria-hidden="true">✨</span> Süsleme</span></summary>
+                <div class="embellish-body"{% if order.production_locked %} inert{% endif %}>
+                    <div class="stage-actions embellish-row embellish-row-three">
+                        <button class="soft-btn btn-soft-secondary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"sıraya_alındı"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Süsleme Sırasına Alındı</button>
+                        <button class="soft-btn btn-soft-primary" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Süslemeye Başladım</button>
+                        <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Süslemeyi Bitirdim</button>
+                    </div>
+                    <div class="stage-actions embellish-row">
+                        <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('susleme_durum');">Beklemeye Aldım</button>
+                        <button type="button" class="soft-btn btn-soft-info" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_durum","value":"basladi","aciklama":"Tekrar Başladım"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Tekrar Başladım</button>
+                    </div>
+                    <div class="stage-actions embellish-row">
+                        <button class="soft-btn btn-soft-help" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_yardim","value":"basladi"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Yardıma Başladım</button>
+                        <button class="soft-btn btn-soft-success" hx-post="{% url 'update_stage' order.id %}" hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}' hx-vals='{"stage":"susleme_yardim","value":"bitti"}' hx-target="#uretim-paneli" hx-swap="innerHTML">Yardımı Bitirdim</button>
+                    </div>
+                </div>
+            </details>
             {% embellishment_substages as substages %}
             {% for stage, labels in substages %}
-            <section class="embellish-substage" aria-labelledby="{{ stage }}-title">
-                <h4 id="{{ stage }}-title" class="embellish-subheading">{{ labels.0 }}</h4>
-                <div class="stage-actions embellish-row embellish-row-three">
-                    {% include "core/_embellishment_button.html" with action="siraya_alindi" color="secondary" label=labels.1 %}
-                    {% include "core/_embellishment_button.html" with action="basladi" color="primary" label=labels.2 %}
-                    {% include "core/_embellishment_button.html" with action="bitti" color="success" label=labels.5 %}
+            <details class="embellish-section" data-embellish-section="{{ stage }}">
+                <summary class="embellish-summary">{{ labels.0 }}</summary>
+                <div class="embellish-body"{% if order.production_locked %} inert{% endif %}>
+                    <div class="stage-actions embellish-row embellish-row-three">
+                        {% include "core/_embellishment_button.html" with action="siraya_alindi" color="secondary" label=labels.1 %}
+                        {% include "core/_embellishment_button.html" with action="basladi" color="primary" label=labels.2 %}
+                        {% include "core/_embellishment_button.html" with action="bitti" color="success" label=labels.5 %}
+                    </div>
+                    <div class="stage-actions embellish-row">
+                        <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('{{ stage|escapejs }}');">{{ labels.3 }}</button>
+                        {% include "core/_embellishment_button.html" with action="basladi" color="info" label=labels.4 restart=True %}
+                    </div>
                 </div>
-                <div class="stage-actions embellish-row">
-                    <button type="button" class="soft-btn btn-soft-warning" onclick="return beklemeyeAl('{{ stage|escapejs }}');">{{ labels.3 }}</button>
-                    {% include "core/_embellishment_button.html" with action="basladi" color="info" label=labels.4 restart=True %}
-                </div>
-            </section>
+            </details>
             {% endfor %}
         </section>
         {% endif %}
@@ -500,6 +530,27 @@ setTimeout(function(){var el=document.getElementById('order-stage-flag-alert');i
 {% endif %}
 
 <script>
+(function() {
+    const panel = document.getElementById('uretim-paneli');
+    if (!panel || panel.dataset.embellishAccordionBound) return;
+    panel.dataset.embellishAccordionBound = '1';
+    let opened = null;
+    panel.addEventListener('htmx:beforeSwap', function(event) {
+        if (event.detail.target !== panel || !event.detail.shouldSwap) return;
+        opened = new Set(Array.from(
+            panel.querySelectorAll('details[data-embellish-section][open]'),
+            details => details.dataset.embellishSection
+        ));
+    });
+    panel.addEventListener('htmx:afterSwap', function(event) {
+        if (event.detail.target !== panel || !opened) return;
+        panel.querySelectorAll('details[data-embellish-section]').forEach(function(details) {
+            details.open = opened.has(details.dataset.embellishSection);
+        });
+        opened = null;
+    });
+})();
+
 function beklemeyeAl(stage) {
     const text = prompt("İş neden beklemeye alınıyor? (Sebep zorunludur)");
     if (text === null) return false;

@@ -241,3 +241,39 @@ class EmbellishmentPanelTests(TestCase):
         ])
         self.assertEqual(self.client.post(report_url, {"aciklama": "Astar"}).status_code, 400)
         self.assertFalse(self.order.events.filter(value="eksik").exists())
+
+    def test_embellishment_sections_are_initially_collapsed_with_large_mobile_buttons(self):
+        from html.parser import HTMLParser
+
+        class AccordionParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.sections = {}
+                self.current = None
+
+            def handle_starttag(self, tag, attributes):
+                attrs = dict(attributes)
+                if tag == "details" and "data-embellish-section" in attrs:
+                    self.current = {"open": "open" in attrs, "summaries": 0, "buttons": 0}
+                    self.sections[attrs["data-embellish-section"]] = self.current
+                if self.current is not None and tag in ("summary", "button"):
+                    self.current[{"summary": "summaries", "button": "buttons"}[tag]] += 1
+
+            def handle_endtag(self, tag):
+                if tag == "details":
+                    self.current = None
+
+        response = self.client.get(reverse("order_detail", args=[self.order.pk]))
+        self.assertEqual(response.status_code, 200)
+        parsed = AccordionParser()
+        parsed.feed(response.content.decode())
+        self.assertEqual(set(parsed.sections), {"susleme_durum", *EMBELLISHMENT_SUBSTAGES})
+        for stage, section in parsed.sections.items():
+            self.assertEqual(section, {"open": False, "summaries": 1,
+                                      "buttons": 7 if stage == "susleme_durum" else 5})
+        self.assertContains(response, "min-height:88px")
+
+        response = self.apply("pile_yapimi", "basladi", hx=True)
+        self.assertContains(response, 'data-embellish-section="pile_yapimi"')
+        self.assertContains(response, "htmx:beforeSwap")
+        self.assertContains(response, "htmx:afterSwap")
