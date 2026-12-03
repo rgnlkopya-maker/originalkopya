@@ -80,7 +80,8 @@
 </style>
 {% if user.is_authenticated and show_yilbasi_susu %}
 <style>
-.moli-holiday-row{display:flex;align-items:center;justify-content:center;height:clamp(46px,13.5vw,200px);overflow:hidden;background:radial-gradient(ellipse at center,#fdf2d8 0%,#fffbf3 54%,#f8f5ed 100%);border-bottom:1px solid #ede4d1;pointer-events:none}
+/* Keep the seasonal slot and asset, but temporarily hide the decoration. */
+.moli-holiday-row{visibility:hidden;display:flex;align-items:center;justify-content:center;height:clamp(46px,13.5vw,200px);overflow:hidden;background:radial-gradient(ellipse at center,#fdf2d8 0%,#fffbf3 54%,#f8f5ed 100%);border-bottom:1px solid #ede4d1;pointer-events:none}
 .moli-holiday-row img{display:block;flex:none;width:102.25%;height:100%;max-width:none;object-fit:cover;object-position:center}
 @media print{.moli-holiday-row{display:none!important}}
 </style>
