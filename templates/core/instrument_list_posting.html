@@ -1,0 +1,13 @@
+<div class="instrument-posting" aria-label="BizimHesap işleme durumu">
+ {% if record.direction == "IN" %}
+  {% include "core/instrument_list_posting_action.html" with direction="IN" label="Alındı (giriş)" button_label="Giriş: İşledim" button_text="Girişi işledim" action=record.bh_in_action done_action="BH_IN_MARKED" %}
+ {% endif %}
+ {% if record.direction == "OUT" or record.direction == "IN" and record.given_date and record.given_to %}
+  {% include "core/instrument_list_posting_action.html" with direction="OUT" label="Verildi / Ciro" button_label="Ciro / Çıkış: İşledim" button_text="Çıkışı işledim" action=record.bh_out_action done_action="BH_OUT_MARKED" %}
+ {% elif record.direction == "IN" %}
+  <div class="instrument-posting-state instrument-posting-na">
+   <strong>Verildi / Ciro</strong>
+   <span>{% if record.given_date or record.given_to %}Tarih veya alıcı eksik{% else %}Çıkış kaydı yok{% endif %}</span>
+  </div>
+ {% endif %}
+</div>

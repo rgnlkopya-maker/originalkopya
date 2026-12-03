@@ -1,0 +1,16 @@
+{% if action == done_action %}
+ <div class="instrument-posting-state instrument-posting-done">
+  <strong>{{ label }}</strong><span>✓ İşlendi</span>
+ </div>
+{% else %}
+ <div class="instrument-posting-state instrument-posting-pending">
+  <strong>{{ label }}</strong><span>İşlenmedi</span>
+  <form method="post" action="{% url 'instrument_bookkeeping_mark' record.pk %}" class="m-0">
+   {% csrf_token %}
+   <input type="hidden" name="direction" value="{{ direction }}">
+   <input type="hidden" name="return_to" value="list">
+   <input type="hidden" name="filters" value="{{ request.GET.urlencode }}">
+   <button type="submit" name="intent" value="mark" class="instrument-posting-mark" aria-label="{{ button_label }}" title="BizimHesap’a elle işlediğiniz hareketi doğrulayın">{% firstof button_text "İşledim" %}</button>
+  </form>
+ </div>
+{% endif %}
