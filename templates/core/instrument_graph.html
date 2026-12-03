@@ -1,0 +1,29 @@
+{% load l10n %}
+<section class="instrument-graph" aria-labelledby="instrumentGraphTitle">
+ <style>
+ .instrument-graph{border:1px solid #e0e8f4;border-radius:16px;padding:20px;background:#fff;color:#192d50}
+ .instrument-graph h4{font-size:18px;font-weight:800;margin:0 0 5px}
+ .instrument-graph p{font-size:13px;color:#536785;margin:0}
+ .instrument-graph ol{display:grid;gap:12px;list-style:none;margin:18px 0 0;padding:0}
+ .instrument-graph a{display:block;padding:9px 11px;color:#20395d;text-decoration:none;background:#f7f9fe;border-radius:10px}
+ .instrument-graph a:hover,.instrument-graph a:focus-visible{background:#edf2ff}
+ .instrument-graph .instrument-graph-label{display:flex;justify-content:space-between;gap:9px;align-items:baseline;font-size:13px;font-weight:700}
+ .instrument-graph .instrument-graph-track{display:block;height:9px;background:#e5eaf6;border-radius:8px;overflow:hidden;margin-top:7px}
+ .instrument-graph .instrument-graph-bar{display:block;height:100%;background:#4a63ff;border-radius:inherit}
+ @media(max-width:700px){.instrument-graph{padding:13px}}
+ </style>
+ <h4 id="instrumentGraphTitle">Duruma Göre Çek ve Senetler</h4>
+ {% if graph_rows %}
+ <p>Toplam {{ graph_total }} kayıt. Listeyi görmek için bir duruma tıklayın.</p>
+ <ol>
+  {% for row in graph_rows %}
+  <li><a href="{% url 'instrument_list' %}?{{ row.query }}">
+   <span class="instrument-graph-label"><span>{{ row.label }}</span><span>{{ row.count }} adet · %{{ row.percent|floatformat:1 }}</span></span>
+   <span class="instrument-graph-track" aria-hidden="true"><span class="instrument-graph-bar" style="width:{{ row.percent|unlocalize }}%"></span></span>
+  </a></li>
+  {% endfor %}
+ </ol>
+ {% else %}
+ <p>Bu filtrelerle eşleşen çek veya senet yok.</p>
+ {% endif %}
+</section>

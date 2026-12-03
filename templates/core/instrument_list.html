@@ -45,17 +45,36 @@
 .instrument-page .instrument-filter-toolbar .btn{height:36px!important;min-height:36px!important;padding:0 12px!important;font-size:12px!important;font-weight:700;border-radius:9px!important;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:5px}
 .instrument-page #addInstrumentRow{box-shadow:0 4px 10px rgba(39,77,163,.12)}
 @media(max-width:700px){.instrument-page .instrument-hero{padding:13px!important}.instrument-page .instrument-filter-toolbar{justify-content:flex-start;flex-wrap:wrap}.instrument-page .instrument-filter-search{flex:1 1 100%;max-width:none}}
-</style>{% if messages %}<div class="mb-3" role="status" aria-live="polite">{% for message in messages %}{% if "instrument_notice" in message.tags %}<div class="alert {% if "error" in message.tags %}alert-danger{% elif "success" in message.tags %}alert-success{% elif "warning" in message.tags %}alert-warning{% else %}alert-info{% endif %} py-2 mb-2">{{ message }}</div>{% endif %}{% endfor %}</div>{% endif %}<div class="d-flex justify-content-between align-items-center mb-3 instrument-hero"><div class="instrument-heading"><span class="instrument-heading-icon"><i class="bi bi-wallet2"></i></span><div><h3>Çek ve Senetler</h3><p class="instrument-subtitle">Çek, senet ve vade takibi · Muhasebe kayıtları</p></div></div><div class="d-flex align-items-center gap-2 flex-wrap instrument-drive-tools">{% if drive_connected %}<span class="instrument-drive-state" title="Google Drive bağlantısı aktif"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path fill="#00875A" d="M8.1 2h5.2l8.4 14.5h-5.2z"/><path fill="#2684FC" d="m5.8 16.5-2.6 4.5h16.6l2.6-4.5z"/><path fill="#FFBA00" d="M8.1 2 0 16.5 2.6 21l8.1-14.5z"/></svg><span>Drive'a bağlı</span><i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i></span>{% else %}<a href="{% url 'instrument_drive_connect' %}" class="btn instrument-drive-connect"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path fill="#00875A" d="M8.1 2h5.2l8.4 14.5h-5.2z"/><path fill="#2684FC" d="m5.8 16.5-2.6 4.5h16.6l2.6-4.5z"/><path fill="#FFBA00" d="M8.1 2 0 16.5 2.6 21l8.1-14.5z"/></svg><span>Drive'a Bağlan</span></a>{% endif %}<form method="post" action="{% url 'instrument_backup' %}" class="m-0" onsubmit="const b=this.querySelector('button');b.disabled=true;b.innerText='Yedekleniyor...';">{% csrf_token %}<button type="submit" class="btn instrument-drive-backup" {% if not drive_connected %}disabled title="Önce Google Drive hesabını bağlayın"{% endif %}><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path fill="#00875A" d="M8.1 2h5.2l8.4 14.5h-5.2z"/><path fill="#2684FC" d="m5.8 16.5-2.6 4.5h16.6l2.6-4.5z"/><path fill="#FFBA00" d="M8.1 2 0 16.5 2.6 21l8.1-14.5z"/></svg><span>Google Drive'a Yedekle</span></button></form></div><div class="instrument-filter-toolbar">
+.instrument-view-switch{display:inline-flex;gap:3px;padding:4px;border:1px solid #e3e7f0;border-radius:24px;background:#f6f8fc;max-width:100%}
+.instrument-view-switch a{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 13px;border-radius:18px;color:#526078;font-size:12px;font-weight:800;text-decoration:none;white-space:nowrap}
+.instrument-view-switch a[aria-current]{background:#4a63ff;color:#fff;box-shadow:0 4px 10px rgba(74,99,255,.24)}
+.instrument-view-switch a:focus-visible{outline:2px solid #253fa3;outline-offset:2px}
+@media(max-width:700px){.instrument-view-switch a{min-height:44px;padding:0 10px}}
+</style>{% if messages %}<div class="mb-3" role="status" aria-live="polite">{% for message in messages %}{% if "instrument_notice" in message.tags %}<div class="alert {% if "error" in message.tags %}alert-danger{% elif "success" in message.tags %}alert-success{% elif "warning" in message.tags %}alert-warning{% else %}alert-info{% endif %} py-2 mb-2">{{ message }}</div>{% endif %}{% endfor %}</div>{% endif %}<div class="d-flex justify-content-between align-items-center mb-3 instrument-hero"><div class="instrument-heading"><span class="instrument-heading-icon"><i class="bi bi-wallet2"></i></span><div><h3>Çek ve Senetler</h3><p class="instrument-subtitle">Çek, senet ve vade takibi · Muhasebe kayıtları</p></div></div>
+ <nav class="instrument-view-switch" aria-label="Çek ve senet görünümü">
+  <a href="{% url 'instrument_list' %}{% if list_query %}?{{ list_query }}{% endif %}"{% if not graph_view %} aria-current="page"{% endif %}><span aria-hidden="true">☰</span> Liste Görünümü</a>
+  <a href="{% url 'instrument_list' %}?{{ graph_query }}"{% if graph_view %} aria-current="page"{% endif %}><span aria-hidden="true">▥</span> Grafik Görünümü</a>
+ </nav>
+ <div class="d-flex align-items-center gap-2 flex-wrap instrument-drive-tools">{% if drive_connected %}<span class="instrument-drive-state" title="Google Drive bağlantısı aktif"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path fill="#00875A" d="M8.1 2h5.2l8.4 14.5h-5.2z"/><path fill="#2684FC" d="m5.8 16.5-2.6 4.5h16.6l2.6-4.5z"/><path fill="#FFBA00" d="M8.1 2 0 16.5 2.6 21l8.1-14.5z"/></svg><span>Drive'a bağlı</span><i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i></span>{% else %}<a href="{% url 'instrument_drive_connect' %}" class="btn instrument-drive-connect"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path fill="#00875A" d="M8.1 2h5.2l8.4 14.5h-5.2z"/><path fill="#2684FC" d="m5.8 16.5-2.6 4.5h16.6l2.6-4.5z"/><path fill="#FFBA00" d="M8.1 2 0 16.5 2.6 21l8.1-14.5z"/></svg><span>Drive'a Bağlan</span></a>{% endif %}<form method="post" action="{% url 'instrument_backup' %}" class="m-0" onsubmit="const b=this.querySelector('button');b.disabled=true;b.innerText='Yedekleniyor...';">{% csrf_token %}<button type="submit" class="btn instrument-drive-backup" {% if not drive_connected %}disabled title="Önce Google Drive hesabını bağlayın"{% endif %}><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path fill="#00875A" d="M8.1 2h5.2l8.4 14.5h-5.2z"/><path fill="#2684FC" d="m5.8 16.5-2.6 4.5h16.6l2.6-4.5z"/><path fill="#FFBA00" d="M8.1 2 0 16.5 2.6 21l8.1-14.5z"/></svg><span>Google Drive'a Yedekle</span></button></form></div><div class="instrument-filter-toolbar">
+ {% if graph_view %}
+ <form method="get" class="instrument-filter-search" role="search">
+  {% for name,value in graph_form_values %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <input type="search" name="q" aria-label="Çek ve senet ara" placeholder="Kişi, banka, evrak no ara" value="{{ request.GET.q }}">
+  <button type="submit" class="btn" aria-label="Ara"><i class="bi bi-search"></i></button>
+ </form>
+ {% else %}
  <div class="instrument-filter-search"><i class="bi bi-search"></i><input id="instrumentQuickSearch" type="search" placeholder="Kişi, banka, evrak no ara" value="{{ request.GET.q }}"></div>
+ {% endif %}
  <button type="button" class="btn instrument-open-filters" id="instrumentOpenFilters"><i class="bi bi-funnel"></i> Gelişmiş Filtreler {% if filter_count %}<span class="instrument-filter-count">{{ filter_count }}</span>{% endif %}</button>
- {% if request.GET %}<a class="btn btn-outline-secondary" href="{% url 'instrument_list' %}" title="Filtreleri temizle"><i class="bi bi-x-circle"></i> Temizle</a>{% endif %}
+ {% if has_filters %}<a class="btn btn-outline-secondary" href="{% url 'instrument_list' %}{% if graph_view %}?graph_view=1{% endif %}" title="Filtreleri temizle"><i class="bi bi-x-circle"></i> Temizle</a>{% endif %}
  <a class="btn {% if bh_pending %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'instrument_list' %}{% if bh_toggle_query %}?{{ bh_toggle_query }}{% endif %}" title="BizimHesap’ta en az bir hareketi işaretlenmemiş kayıtlar">{% if bh_pending %}Tümünü Göster{% else %}İşlenmeyenler{% endif %}</a>
- <button type="button" id="addInstrumentRow" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i>Yeni Satır Ekle</button>
+ {% if not graph_view %}<button type="button" id="addInstrumentRow" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i>Yeni Satır Ekle</button>{% endif %}
 </div></div><div id="instrumentFilterOverlay" class="instrument-filter-overlay" hidden>
  <div class="instrument-filter-dialog" role="dialog" aria-modal="true" aria-labelledby="instrumentFilterTitle">
   <div class="instrument-filter-head"><div><h3 id="instrumentFilterTitle">Gelişmiş Filtreleme</h3><p>Birden çok seçenek seçerek kayıtları daraltabilirsiniz.</p></div><button type="button" id="instrumentFilterClose" class="instrument-filter-close" aria-label="Kapat">×</button></div>
   <form method="get" id="instrumentAdvancedForm">
     <div class="instrument-filter-grid">
+      {% if graph_view %}<input type="hidden" name="graph_view" value="1">{% endif %}
       {% if bh_pending %}<input type="hidden" name="bh_pending" value="1">{% endif %}
       <label>Arama<input name="q" class="form-control" placeholder="Müşteri, evrak no, firma" value="{{ request.GET.q }}"></label>
       <label>Evrak Türü<select name="kind" multiple class="form-select">{% for key,label in kinds %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select><small>Birden fazla seçilebilir</small></label>
@@ -68,7 +87,7 @@
       <label>Vade Tarihi<div class="instrument-date-pair"><input type="date" name="due_from" class="form-control"><input type="date" name="due_to" class="form-control"></div></label>
       <label>Verilen Tarih<div class="instrument-date-pair"><input type="date" name="given_from" class="form-control"><input type="date" name="given_to" class="form-control"></div></label>
     </div>
-    <div class="instrument-filter-actions"><a href="{% url 'instrument_list' %}" class="btn btn-outline-secondary">Tümünü Temizle</a><button type="submit" class="btn btn-primary">Filtreleri Uygula <i class="bi bi-arrow-right ms-1"></i></button></div>
+    <div class="instrument-filter-actions"><a href="{% url 'instrument_list' %}{% if graph_view %}?graph_view=1{% endif %}" class="btn btn-outline-secondary">Tümünü Temizle</a><button type="submit" class="btn btn-primary">Filtreleri Uygula <i class="bi bi-arrow-right ms-1"></i></button></div>
   </form>
  </div>
 </div>
@@ -126,6 +145,7 @@ document.addEventListener('DOMContentLoaded',function(){
  }
  form.addEventListener('submit',()=>{for(const el of form.querySelectorAll('input[type="date"]'))if(!el.value)el.disabled=true;});
  const quick=document.getElementById('instrumentQuickSearch');
+ if(!quick)return;
  const ledger=document.querySelector('.instrument-table');
  const tbody=ledger?.tBodies[0];
  const normalize=value=>(value||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').trim();
@@ -169,6 +189,9 @@ document.addEventListener('DOMContentLoaded',function(){
 .instrument-drive-backup:disabled{opacity:.55}
 @media(max-width:750px){.instrument-drive-tools{width:100%;justify-content:flex-start}.instrument-drive-backup,.instrument-drive-state{font-size:12px}}
 </style>
+{% if graph_view %}
+{% include "core/instrument_graph.html" %}
+{% else %}
 <style>
 .instrument-table{min-width:1700px;table-layout:auto}.instrument-table th{white-space:nowrap;font-size:12px;color:#57709c}
 .instrument-table td{min-width:85px;vertical-align:middle}.instrument-table .form-control,.instrument-table .form-select{font-size:12px;min-height:34px}
@@ -526,4 +549,5 @@ cancel.addEventListener('click',()=>{row.style.display='none';add.disabled=false
  }));
 })();
 </script>
+{% endif %}
 {% endblock %}

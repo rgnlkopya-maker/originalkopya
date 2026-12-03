@@ -172,7 +172,43 @@ def instrument_list(request):
     term = request.GET.get("q", "").strip()
     if term:
         records = records.filter(Q(issuer_name__icontains=term) | Q(given_to__icontains=term) | Q(document_number__icontains=term) | Q(customer__ad__icontains=term) | Q(bank__icontains=term))
-    return render(request, "core/instrument_list.html", {"records": records[:300], "bh_pending": pending, "bh_toggle_query": toggle_query.urlencode(), "kinds":NegotiableInstrument.KIND_OPTIONS, "statuses":NegotiableInstrument.STATUS, "customers":Musteri.objects.all().order_by("ad"), "currencies":NegotiableInstrument._meta.get_field("currency").choices, "drive_connected": drive_is_connected(), "banks": BANK_CHOICES, "filter_count": len(directions)+len(kinds)+len(statuses)+len(banks)+len(customers)+len(currencies)+sum(bool(request.GET.get(k)) for k in ("received_from","received_to","due_from","due_to","given_from","given_to"))})
+    graph = request.GET.get("graph_view") == "1"
+    list_query = request.GET.copy()
+    list_query.pop("graph_view", None)
+    graph_query = list_query.copy()
+    graph_query["graph_view"] = "1"
+    graph_rows, graph_total = [], 0
+    if graph:
+        from django.db.models import Count
+
+        grouped = list(records.order_by().values("status").annotate(count=Count("pk")))
+        counts = {row["status"]: row["count"] for row in grouped}
+        graph_total = sum(counts.values())
+        labels = dict(NegotiableInstrument.STATUS)
+        for status in [*labels, *(key for key in counts if key not in labels)]:
+            count = counts.get(status, 0)
+            if count:
+                status_query = list_query.copy()
+                status_query.setlist("status", [status])
+                graph_rows.append({
+                    "label": labels.get(status, status), "count": count,
+                    "percent": round(100 * count / graph_total, 1),
+                    "query": status_query.urlencode(),
+                })
+    return render(request, "core/instrument_list.html", {
+        "records": [] if graph else records[:300],
+        "graph_view": graph, "graph_rows": graph_rows, "graph_total": graph_total,
+        "list_query": list_query.urlencode(), "graph_query": graph_query.urlencode(),
+        "graph_form_values": [(key, value) for key, values in graph_query.lists()
+                              if key != "q" for value in values] if graph else [],
+        "has_filters": bool(list_query),
+        "bh_pending": pending, "bh_toggle_query": toggle_query.urlencode(),
+        "kinds": NegotiableInstrument.KIND_OPTIONS, "statuses": NegotiableInstrument.STATUS,
+        "customers": Musteri.objects.all().order_by("ad"),
+        "currencies": NegotiableInstrument._meta.get_field("currency").choices,
+        "drive_connected": drive_is_connected(), "banks": BANK_CHOICES,
+        "filter_count": len(directions)+len(kinds)+len(statuses)+len(banks)+len(customers)+len(currencies)+sum(bool(request.GET.get(k)) for k in ("received_from","received_to","due_from","due_to","given_from","given_to")),
+    })
 
 
 
