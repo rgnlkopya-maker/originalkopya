@@ -77,7 +77,10 @@
     @media(max-width:1020px){
       .app-navbar .topbar-grid{grid-template-columns:minmax(0,1fr) auto}
       .moli-brand-slot{grid-column:1/-1;justify-self:center}
-      .moli-brand-slot img{width:112px}
+      .moli-brand-slot img{width:190px}
+    }
+    @media (pointer:coarse) and (max-device-width:600px){
+      .moli-brand-slot img{width:min(49vw,500px)}
     }
   </style>
   <style>
