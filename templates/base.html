@@ -10,8 +10,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   {% endif %}
   {% endblock %}
-  <link rel="manifest" href="{% static 'manifest.json' %}?v=20260915">
-  <link rel="apple-touch-icon" sizes="192x192" href="{% static 'icons/apple-touch-icon.png' %}?v=20260915">
+  <link rel="manifest" href="{% static 'moliapp-brand-v1.webmanifest' %}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{% static 'icons/moli-textile-180-v1.png' %}">
   <link rel="icon" type="image/png" sizes="192x192" href="{% static 'icons/icon-192.png' %}?v=20260915">
   <meta name="theme-color" content="#5f84bd">
   <meta name="mobile-web-app-capable" content="yes">
@@ -70,6 +70,16 @@
     #mainContent .card:not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-primary){border-color:#e2eaf6}
     #mainContent a:not(.btn):not(.dropdown-item):not(.nav-link){color:#0950c4}
   </style>
+  <style>
+    .app-navbar .topbar-grid{display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+    .moli-brand-slot{display:inline-flex;align-items:center;justify-content:center;justify-self:start}
+    .moli-brand-slot img{display:block;width:138px;max-width:100%;height:auto}
+    @media(max-width:1020px){
+      .app-navbar .topbar-grid{grid-template-columns:minmax(0,1fr) auto}
+      .moli-brand-slot{grid-column:1/-1;justify-self:center}
+      .moli-brand-slot img{width:112px}
+    }
+  </style>
   {% block extra_css %}{% endblock %}<script src="{% static 'vendor/htmx-1.9.10.min.js' %}"></script>
 <style>
 .stock-submenu-toggle{width:100%;border:0;background:transparent;text-align:left;font:inherit;cursor:pointer}
@@ -88,7 +98,11 @@
 {% endif %}
 </head><body>
 {% if request.is_user_preview %}<div class="preview-bar"><span><i class="bi bi-eye"></i> {{ request.user.get_full_name|default:request.user.username }} olarak görüntülüyorsunuz</span><a href="{% url 'preview_user_exit' %}"><i class="bi bi-arrow-return-left"></i> Kendi hesabıma dön</a></div>{% endif %}
-<nav class="navbar app-navbar px-3 mb-0"><div class="container-fluid topbar-grid"><div class="topbar-center">
+<nav class="navbar app-navbar px-3 mb-0"><div class="container-fluid topbar-grid">
+{% if user|can:'can_view_orders' %}<a href="{% url 'order_list' %}" class="moli-brand-slot" aria-label="MoliApp ana sayfa">{% else %}<span class="moli-brand-slot">{% endif %}
+<img src="{% static 'img/moli-textile-brand-v1.png' %}" width="660" height="150" alt="MOLİ TEXTILE">
+{% if user|can:'can_view_orders' %}</a>{% else %}</span>{% endif %}
+<div class="topbar-center">
 
 <div class="dropdown main-menu-dropdown">
   <button class="main-menu-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-gear-wide-connected"></i><span>Operasyon</span></button>
