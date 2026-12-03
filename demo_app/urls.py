@@ -10,7 +10,7 @@ from core.gallery_google_photos import photos_picker_start, photos_picker_callba
 from core.product_gallery_views import gallery_new_product, product_gallery, create_album, create_group as gallery_create_group_view, upload_media, media_view, cover_media, reorder_media, delete_media
 from core.notification_center_views import notification_center
 from core.notification_inbox import notification_list as manager_notification_list, notification_unread_status, notification_delete, notification_delete_all
-from core.instrument_views import instrument_list, instrument_edit, instrument_detail, instrument_endorser_add, instrument_mapping_save, instrument_inline_add, instrument_inline_status_update
+from core.instrument_views import instrument_list, instrument_edit, instrument_detail, instrument_endorser_add, instrument_mapping_save, instrument_inline_add, instrument_inline_status_update, instrument_bookkeeping_mark
 from core.instrument_attachment_views import attachment_upload, attachment_view, attachment_delete
 from core.instrument_backup_views import instrument_backup
 from core.instrument_views import instrument_list as instrument_password_gate_view
@@ -96,6 +96,7 @@ urlpatterns = [
     path("muhasebe/cek-senet/google/baglan/", instrument_drive_connect, name="instrument_drive_connect"),
     path("muhasebe/cek-senet/google/callback/", instrument_drive_callback, name="instrument_drive_callback"),
     path("muhasebe/cek-senet/google/baglantiyi-kes/", instrument_drive_disconnect, name="instrument_drive_disconnect"),
+    path("muhasebe/cek-senet/<int:pk>/bizimhesap-isaret/", instrument_bookkeeping_mark, name="instrument_bookkeeping_mark"),
     path("muhasebe/cek-senet/<int:pk>/hareket-kaydet/", instrument_inline_status_update, name="instrument_inline_status_update"),
     path("muhasebe/cek-senet/satir-kaydet/", instrument_inline_add, name="instrument_inline_add"),
     path("muhasebe/cek-senet/yeni/", instrument_edit, name="instrument_new"),

@@ -49,12 +49,14 @@
  <div class="instrument-filter-search"><i class="bi bi-search"></i><input id="instrumentQuickSearch" type="search" placeholder="Kişi, banka, evrak no ara" value="{{ request.GET.q }}"></div>
  <button type="button" class="btn instrument-open-filters" id="instrumentOpenFilters"><i class="bi bi-funnel"></i> Gelişmiş Filtreler {% if filter_count %}<span class="instrument-filter-count">{{ filter_count }}</span>{% endif %}</button>
  {% if request.GET %}<a class="btn btn-outline-secondary" href="{% url 'instrument_list' %}" title="Filtreleri temizle"><i class="bi bi-x-circle"></i> Temizle</a>{% endif %}
+ <a class="btn {% if bh_pending %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'instrument_list' %}{% if bh_toggle_query %}?{{ bh_toggle_query }}{% endif %}" title="BizimHesap’ta en az bir hareketi işaretlenmemiş kayıtlar">{% if bh_pending %}Tümünü Göster{% else %}İşlenmeyenler{% endif %}</a>
  <button type="button" id="addInstrumentRow" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i>Yeni Satır Ekle</button>
 </div></div><div id="instrumentFilterOverlay" class="instrument-filter-overlay" hidden>
  <div class="instrument-filter-dialog" role="dialog" aria-modal="true" aria-labelledby="instrumentFilterTitle">
   <div class="instrument-filter-head"><div><h3 id="instrumentFilterTitle">Gelişmiş Filtreleme</h3><p>Birden çok seçenek seçerek kayıtları daraltabilirsiniz.</p></div><button type="button" id="instrumentFilterClose" class="instrument-filter-close" aria-label="Kapat">×</button></div>
   <form method="get" id="instrumentAdvancedForm">
     <div class="instrument-filter-grid">
+      {% if bh_pending %}<input type="hidden" name="bh_pending" value="1">{% endif %}
       <label>Arama<input name="q" class="form-control" placeholder="Müşteri, evrak no, firma" value="{{ request.GET.q }}"></label>
       <label>Evrak Türü<select name="kind" multiple class="form-select">{% for key,label in kinds %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select><small>Birden fazla seçilebilir</small></label>
       <label>Alınan / Verilen<select name="direction" multiple class="form-select"><option value="IN">Alınan</option><option value="OUT">Verilen</option></select></label>
@@ -263,9 +265,9 @@ document.addEventListener('DOMContentLoaded',function(){
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.get_status_display }}</summary><div class="instrument-cell-popover"><select name="status" form="movement{{ record.pk }}" class="form-select form-select-sm">{% for key,label in statuses %}<option value="{{ key }}" {% if record.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div></details></td>
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.given_date|date:'d.m.Y'|default:'—' }}</summary><div class="instrument-cell-popover"><input name="given_date" form="movement{{ record.pk }}" type="date" value="{{ record.given_date|date:'Y-m-d' }}" class="form-control form-control-sm"></div></details></td>
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.given_to|default:'—' }}</summary><div class="instrument-cell-popover"><input name="given_to" form="movement{{ record.pk }}" value="{{ record.given_to }}" maxlength="250" class="form-control form-control-sm" placeholder="Firma / banka"></div></details></td>
-<td class="text-nowrap"><form id="movement{{ record.pk }}" method="post" action="{% url 'instrument_inline_status_update' record.pk %}">{% csrf_token %}</form><button type="submit" form="movement{{ record.pk }}" class="btn btn-sm btn-primary">Kaydet</button> <a href="{% url 'instrument_detail' record.pk %}" class="btn btn-sm btn-outline-primary">Detay</a></td>
+<td class="text-nowrap"><form id="movement{{ record.pk }}" method="post" action="{% url 'instrument_inline_status_update' record.pk %}">{% csrf_token %}</form><button type="submit" form="movement{{ record.pk }}" class="btn btn-sm btn-primary">Kaydet</button> <a href="{% url 'instrument_detail' record.pk %}" class="btn btn-sm btn-outline-primary">Detay</a><div class="mt-2"><div class="small text-muted mb-1">BizimHesap</div>{% include "core/instrument_bookkeeping.html" with bookkeeping_on_list=True %}</div></td>
 </tr>
-{% empty %}<tr><td colspan="12" class="text-center text-muted py-4">Henüz çek/senet kaydı yok.</td></tr>{% endfor %}
+{% empty %}<tr><td colspan="12" class="text-center text-muted py-4">{% if bh_pending %}İşaret bekleyen çek/senet yok.{% else %}Henüz çek/senet kaydı yok.{% endif %}</td></tr>{% endfor %}
 </tbody></table></div><form id="inlineInstrumentForm" method="post" action="{% url 'instrument_inline_add' %}">{% csrf_token %}<input type="hidden" name="direction" value="IN"></form>
 
 

@@ -1,0 +1,16 @@
+<form method="post" action="{% url 'instrument_bookkeeping_mark' record.pk %}" class="m-0">
+  {% csrf_token %}
+  <input type="hidden" name="direction" value="{{ direction }}">
+  {% if bookkeeping_on_list %}
+    <input type="hidden" name="return_to" value="list">
+    <input type="hidden" name="filters" value="{{ request.GET.urlencode }}">
+  {% endif %}
+  {% if action == done_action %}
+    <span class="text-success fw-semibold small">✓ {{ label }} işlendi</span>
+    {% if not bookkeeping_on_list %}
+      <button type="submit" name="intent" value="undo" class="btn btn-sm btn-link" aria-label="{{ label }} işaretini geri al">Geri al</button>
+    {% endif %}
+  {% else %}
+    <button type="submit" name="intent" value="mark" class="btn btn-outline-secondary btn-sm" title="BizimHesap’a elle işlediğiniz hareketi doğrulayın">{{ label }}: İşledim</button>
+  {% endif %}
+</form>

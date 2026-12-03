@@ -2,12 +2,17 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
-from django.http import HttpResponseForbidden
+from django.http import HttpResponseBadRequest, HttpResponseForbidden, HttpResponseRedirect, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from core.models import Musteri
 from .instrument_models import NegotiableInstrument, InstrumentEndorser, InstrumentMovement
+from .instrument_accounting import (
+    LABELS as BOOKKEEPING_LABELS, annotate_bookkeeping, applicable, latest_action, log_mark,
+    mark_action, pending_bookkeeping, recheck_edited_movements, snapshot,
+)
 from .instrument_drive_oauth import connected as drive_is_connected
 from product_cards.invoice_models import BizimHesapCustomerMapping
 
@@ -155,10 +160,19 @@ def instrument_list(request):
                 except ValueError:
                     continue
                 records = records.filter(**{field + "__" + lookup: value})
+    records = annotate_bookkeeping(records)
+    pending = request.GET.get("bh_pending") == "1"
+    if pending:
+        records = records.filter(pending_bookkeeping())
+    toggle_query = request.GET.copy()
+    if pending:
+        toggle_query.pop("bh_pending", None)
+    else:
+        toggle_query["bh_pending"] = "1"
     term = request.GET.get("q", "").strip()
     if term:
         records = records.filter(Q(issuer_name__icontains=term) | Q(given_to__icontains=term) | Q(document_number__icontains=term) | Q(customer__ad__icontains=term) | Q(bank__icontains=term))
-    return render(request, "core/instrument_list.html", {"records": records[:300], "kinds":NegotiableInstrument.KIND_OPTIONS, "statuses":NegotiableInstrument.STATUS, "customers":Musteri.objects.all().order_by("ad"), "currencies":NegotiableInstrument._meta.get_field("currency").choices, "drive_connected": drive_is_connected(), "banks": BANK_CHOICES, "filter_count": len(directions)+len(kinds)+len(statuses)+len(banks)+len(customers)+len(currencies)+sum(bool(request.GET.get(k)) for k in ("received_from","received_to","due_from","due_to","given_from","given_to"))})
+    return render(request, "core/instrument_list.html", {"records": records[:300], "bh_pending": pending, "bh_toggle_query": toggle_query.urlencode(), "kinds":NegotiableInstrument.KIND_OPTIONS, "statuses":NegotiableInstrument.STATUS, "customers":Musteri.objects.all().order_by("ad"), "currencies":NegotiableInstrument._meta.get_field("currency").choices, "drive_connected": drive_is_connected(), "banks": BANK_CHOICES, "filter_count": len(directions)+len(kinds)+len(statuses)+len(banks)+len(customers)+len(currencies)+sum(bool(request.GET.get(k)) for k in ("received_from","received_to","due_from","due_to","given_from","given_to"))})
 
 
 
@@ -217,6 +231,7 @@ def instrument_inline_status_update(request, pk):
     data = request.POST.copy()
     with transaction.atomic():
         record = get_object_or_404(NegotiableInstrument.objects.select_for_update(), pk=pk)
+        before = snapshot(record)
         own = data.get("kind") in ("CK_OWN", "NT_OWN")
         customer_id = data.get("customer")
         customer = Musteri.objects.filter(pk=customer_id).first() if customer_id and customer_id.isdigit() else None
@@ -252,6 +267,7 @@ def instrument_inline_status_update(request, pk):
         updated.received_from = "" if own else customer.ad
         if changed or record.received_from != updated.received_from:
             updated.save()
+            recheck_edited_movements(updated, before, request.user)
             InstrumentMovement.objects.create(
                 instrument=updated, actor=request.user, action="UPDATED",
                 description="Liste üzerinden güncellendi: " + ", ".join(changed or ["müşteri"])
@@ -264,36 +280,63 @@ def instrument_inline_status_update(request, pk):
 def instrument_edit(request, pk=None):
     if not _manager(request.user):
         return HttpResponseForbidden("Muhasebe yetkiniz yok.")
-    instrument = get_object_or_404(NegotiableInstrument, pk=pk) if pk else None
     if request.method == "POST":
-        form = InstrumentForm(request.POST, instance=instrument)
-        if form.is_valid():
-            with transaction.atomic():
+        with transaction.atomic():
+            instrument = get_object_or_404(NegotiableInstrument.objects.select_for_update(), pk=pk) if pk else None
+            before = snapshot(instrument)
+            form = InstrumentForm(request.POST, instance=instrument)
+            if form.is_valid():
                 record = form.save(commit=False)
-                if not record.pk: record.created_by = request.user
+                if not record.pk:
+                    record.created_by = request.user
                 was_new = not bool(record.pk)
-                if record.direction == "IN":
-                    if not record.customer_id:
-                        form.add_error("customer", "Alınan çek/senet için müşteri seçilmelidir.")
-                if form.errors:
-                    return render(request, "core/instrument_form.html", {"form": form, "instrument": instrument})
-                record.received_from = record.customer.ad if record.customer_id else ""
-                record.save()
-                InstrumentMovement.objects.create(instrument=record, actor=request.user, action="CREATED" if was_new else "UPDATED", description="Çek/senet kaydı oluşturuldu." if was_new else "Çek/senet bilgileri güncellendi.")
-            messages.success(request, "Çek/senet kaydedildi.", extra_tags="instrument_notice")
-            return redirect("instrument_detail", pk=record.pk)
+                if record.direction == "IN" and not record.customer_id:
+                    form.add_error("customer", "Alınan çek/senet için müşteri seçilmelidir.")
+                else:
+                    record.received_from = record.customer.ad if record.customer_id else ""
+                    record.save()
+                    if not was_new:
+                        recheck_edited_movements(record, before, request.user)
+                    InstrumentMovement.objects.create(instrument=record, actor=request.user, action="CREATED" if was_new else "UPDATED", description="Çek/senet kaydı oluşturuldu." if was_new else "Çek/senet bilgileri güncellendi.")
+                    messages.success(request, "Çek/senet kaydedildi.", extra_tags="instrument_notice")
+                    return redirect("instrument_detail", pk=record.pk)
     else:
+        instrument = get_object_or_404(NegotiableInstrument, pk=pk) if pk else None
         form = InstrumentForm(instance=instrument)
-    return render(request, "core/instrument_form.html", {"form":form, "instrument":instrument})
+    return render(request, "core/instrument_form.html", {"form": form, "instrument": instrument})
 
 
 @login_required
 def instrument_detail(request, pk):
     if not _manager(request.user):
         return HttpResponseForbidden("Muhasebe yetkiniz yok.")
-    record = get_object_or_404(NegotiableInstrument.objects.select_related("customer"), pk=pk)
+    record = get_object_or_404(annotate_bookkeeping(NegotiableInstrument.objects.select_related("customer")), pk=pk)
     mapping = BizimHesapCustomerMapping.objects.filter(customer=record.customer).first() if record.customer_id else None
     return render(request, "core/instrument_detail.html", {"record":record,"mapping":mapping})
+
+
+@login_required
+@require_POST
+def instrument_bookkeeping_mark(request, pk):
+    if not _manager(request.user):
+        return HttpResponseForbidden("Muhasebe yetkiniz yok.")
+    direction = request.POST.get("direction")
+    intent = request.POST.get("intent")
+    if direction not in BOOKKEEPING_LABELS or intent not in {"mark", "undo"}:
+        return HttpResponseBadRequest("Geçersiz işaretleme.")
+    with transaction.atomic():
+        record = get_object_or_404(NegotiableInstrument.objects.select_for_update(), pk=pk)
+        if not applicable(record, direction):
+            return HttpResponseBadRequest("Bu çek/senet için bu hareket henüz yok.")
+        was_marked = latest_action(record, direction) == mark_action(direction)
+        marked = intent == "mark"
+        if marked != was_marked:
+            log_mark(record, direction, request.user, marked=marked)
+            messages.success(request, "BizimHesap işareti kaydedildi." if marked else "BizimHesap işareti geri alındı.", extra_tags="instrument_notice")
+    if request.POST.get("return_to") == "list":
+        query = QueryDict(request.POST.get("filters", "")[:2000]).urlencode()
+        return HttpResponseRedirect(reverse("instrument_list") + ("?" + query if query else ""))
+    return redirect("instrument_detail", pk=pk)
 
 
 @login_required

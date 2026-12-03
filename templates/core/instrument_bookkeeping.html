@@ -1,0 +1,8 @@
+<div class="d-flex flex-column gap-1">
+  {% if record.direction == "IN" %}
+    {% include "core/instrument_bookkeeping_action.html" with direction="IN" label="Giriş" action=record.bh_in_action done_action="BH_IN_MARKED" %}
+  {% endif %}
+  {% if record.direction == "OUT" or record.direction == "IN" and record.given_date and record.given_to %}
+    {% include "core/instrument_bookkeeping_action.html" with direction="OUT" label="Ciro / Çıkış" action=record.bh_out_action done_action="BH_OUT_MARKED" %}
+  {% endif %}
+</div>
