@@ -1,4 +1,6 @@
 """Regression tests for BizimHesap product labels; no external API requests."""
+import os
+from unittest.mock import patch
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
@@ -8,6 +10,7 @@ from .bizimhesap_payload import build_invoice_payload
 
 class BizimHesapLineLabelTests(SimpleTestCase):
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, {"BIZIMHESAP_ABIYE_CARD_ENABLED": "false"}))
         detail = SimpleNamespace(
             fatura_adresi="Test address", adres="", resmi_unvan="", vergi_dairesi="", vergi_numarasi=""
         )
@@ -119,3 +122,38 @@ class BizimHesapLineLabelTests(SimpleTestCase):
         self.assertEqual(problems, [])
         self.assertNotEqual(payload["details"][0]["productId"], payload["details"][1]["productId"])
         self.assertEqual(payload["details"][1]["productName"], "7176 Pudra 42 ÖZEL MDZ129478")
+
+    @patch.dict(os.environ)
+    def test_abiye_card_default_keeps_three_distinct_invoice_line_notes(self):
+        os.environ.pop("BIZIMHESAP_ABIYE_CARD_ENABLED", None)
+        variants = [
+            ("Pudra", "44", "OZEL", "REF-TEST"),
+            ("TAŞ", "38", "SERI", ""),
+            ("TAŞ", "42", "SERI", ""),
+        ]
+        lines = [
+            SimpleNamespace(
+                order=SimpleNamespace(urun_kodu="7168", renk=color, beden=size,
+                    siparis_tipi=kind, musteri_referans=reference, para_birimi="TRY"),
+                price=Decimal("13000"), vat_rate=Decimal("10"), quantity=1
+            )
+            for color, size, kind, reference in variants
+        ]
+        payload, problems = build_invoice_payload(self.invoice, lines, self.mapping, "TEST-FIRM")
+        self.assertEqual(problems, [])
+        self.assertEqual(payload["customer"]["customerId"], "TEST-CUSTOMER")
+        self.assertEqual(payload["amounts"]["net"], "39000.00")
+        self.assertEqual(payload["amounts"]["tax"], "3900.00")
+        self.assertEqual(payload["amounts"]["total"], "42900.00")
+        self.assertEqual(
+            [(item["productId"], item["productName"], item["note"]) for item in payload["details"]],
+            [
+                ("Abiye", "Abiye", "7168 Pudra 44 ÖZEL REF-TEST"),
+                ("Abiye", "Abiye", "7168 TAŞ 38"),
+                ("Abiye", "Abiye", "7168 TAŞ 42"),
+            ],
+        )
+
+    @patch.dict(os.environ, {"BIZIMHESAP_ABIYE_CARD_ENABLED": "true"})
+    def test_abiye_flag_does_not_change_manual_line(self):
+        self.test_manual_line_is_unchanged()

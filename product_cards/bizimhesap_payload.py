@@ -1,6 +1,7 @@
 """Build BizimHesap AddInvoice JSON locally. This module performs no HTTP writes."""
 from decimal import Decimal, ROUND_HALF_UP
 from hashlib import sha256
+import os
 from .external_invoice_line_label import external_invoice_item_label
 
 CURRENCIES = {"TRY": "TL", "TL": "TL", "USD": "USD", "EUR": "EUR", "GBP": "GBP", "CHF": "CHF"}
@@ -38,6 +39,7 @@ def build_invoice_payload(invoice, lines, mapping, firm_id):
         blockers.append("Fatura satırı yok.")
     if getattr(invoice, "status", "DRAFT") not in ("DRAFT", "FINAL"):
         blockers.append("Fatura durumu aktarım için uygun değil.")
+    use_abiye_card = os.environ.get("BIZIMHESAP_ABIYE_CARD_ENABLED", "true") == "true"
     details = []
     for line in lines:
         price = money(line.price if getattr(line, "order", None) else line.unit_price)
@@ -53,6 +55,7 @@ def build_invoice_payload(invoice, lines, mapping, firm_id):
             blockers.append("Ürün kodu eksik.")
             continue
         full_label = external_invoice_item_label(line)
+        line_note = ""
         if order:
             color = str(getattr(order, "renk", "") or "").strip()
             size = str(getattr(order, "beden", "") or "").strip()
@@ -66,8 +69,13 @@ def build_invoice_payload(invoice, lines, mapping, firm_id):
             # catalogue key can surface the same text twice in BizimHesap.
             # A stable key per complete label still prevents one color, size,
             # or customer reference from picking another's catalogue entry.
-            product_id = "MOLI-" + sha256(full_label.encode("utf-8")).hexdigest()[:24]
-            product_description = full_label
+            if use_abiye_card:
+                # Only for a non-inventory integration verified to preserve per-line notes.
+                product_id = product_description = "Abiye"
+                line_note = full_label
+            else:
+                product_id = "MOLI-" + sha256(full_label.encode("utf-8")).hexdigest()[:24]
+                product_description = full_label
         else:
             # Keep manual-line mapping unchanged; unrelated to this fix.
             product_id = product_name
@@ -76,7 +84,7 @@ def build_invoice_payload(invoice, lines, mapping, firm_id):
         details.append({
             "productId": product_id,
             "productName": product_description,
-            "note": "",
+            "note": line_note,
             "taxRate": str(rate),
             "quantity": str(line.quantity) if order is None else 1,
             "unitPrice": str(price),
