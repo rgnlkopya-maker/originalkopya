@@ -1456,6 +1456,15 @@ def invoice_free_delivery_decision(request, order_id):
     return redirect("uninvoiced_shipped_orders")
 
 
+def _linked_invoice_finance_status(line, url_name):
+    shared = getattr(line.invoice, "shared_number", None)
+    return JsonResponse({
+        "type": "invoice",
+        "label": f"FT-{shared.number}" if shared is not None else "FT numarası yok",
+        "url": reverse(url_name, args=[line.invoice_id]),
+    })
+
+
 @login_required
 def order_invoice_finance_status(request, order_id):
     from core.views import order_scope_allows
@@ -1463,12 +1472,14 @@ def order_invoice_finance_status(request, order_id):
     order = get_object_or_404(Order, pk=order_id)
     if not order_scope_allows(request.user, order):
         return HttpResponseForbidden("Yetkiniz yok.")
-    line = InvoiceLine.objects.filter(order_id=order_id).select_related("invoice").first()
+    line = InvoiceLine.objects.filter(order_id=order_id).select_related("invoice__shared_number").first()
     if line:
-        return JsonResponse({"type":"invoice","label":"FT-" + str(line.invoice.shared_number.number), "url": reverse("invoice_detail", args=[line.invoice_id])})
-    manual = StandaloneInvoiceLine.objects.filter(order_id=order_id, invoice__is_proforma=False).select_related("invoice").first()
+        return _linked_invoice_finance_status(line, "invoice_detail")
+    manual = StandaloneInvoiceLine.objects.filter(
+        order_id=order_id, invoice__is_proforma=False,
+    ).select_related("invoice__shared_number").first()
     if manual:
-        return JsonResponse({"type":"invoice","label":"FT-" + str(manual.invoice.shared_number.number), "url": reverse("standalone_invoice_edit", args=[manual.invoice_id])})
+        return _linked_invoice_finance_status(manual, "standalone_invoice_edit")
     from .invoice_models import LegacyInvoiceAcknowledgement
     legacy = LegacyInvoiceAcknowledgement.objects.filter(order_id=order_id).first()
     if legacy:
