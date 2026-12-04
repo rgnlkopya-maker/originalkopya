@@ -196,7 +196,7 @@ def instrument_list(request):
                     "query": status_query.urlencode(),
                 })
     return render(request, "core/instrument_list.html", {
-        "records": [] if graph else records[:300],
+        "records": [] if graph else records.order_by("pk")[:300],
         "graph_view": graph, "graph_rows": graph_rows, "graph_total": graph_total,
         "list_query": list_query.urlencode(), "graph_query": graph_query.urlencode(),
         "graph_form_values": [(key, value) for key, values in graph_query.lists()
