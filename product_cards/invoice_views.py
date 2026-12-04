@@ -77,10 +77,16 @@ def invoice_list(request):
         raise
 
 
+def _invoice_list_sort_key(invoice):
+    # Imported or incomplete drafts may not yet have an internal FT number.
+    shared = getattr(invoice, "shared_number", None)
+    return (invoice.invoice_date, shared.number if shared is not None else 0, invoice.pk)
+
+
 def _invoice_list_impl(request):
     if not _allowed(request.user):
         return HttpResponseForbidden("Yetkiniz yok.")
-    invoices = list(InvoiceDraft.objects.select_related("customer").prefetch_related("lines", "manual_lines", "bizimhesap_transfer", "parasut_transfer").order_by("-invoice_date", "-id"))
+    invoices = list(InvoiceDraft.objects.select_related("customer", "shared_number").prefetch_related("lines", "manual_lines", "bizimhesap_transfer", "parasut_transfer").order_by("-invoice_date", "-id"))
     pending = _pending_shipments_by_invoice()
     for invoice in invoices:
         invoice.has_pending_shipment = pending.get(invoice.id, False)
@@ -94,7 +100,7 @@ def _invoice_list_impl(request):
         invoice.list_total = sum((line.price * (Decimal("1") + line.vat_rate / Decimal("100")) for line in invoice.lines.all()), Decimal("0")) + sum((line.quantity * line.unit_price * (Decimal("1") + line.vat_rate / Decimal("100")) for line in invoice.manual_lines.all()), Decimal("0"))
         invoice.visible_official_number = invoice.official_number
     from .invoice_models import StandaloneInvoice
-    standalone_invoices = list(StandaloneInvoice.objects.filter(is_proforma=False).select_related("customer").prefetch_related("lines").order_by("-invoice_date", "-id")[:200])
+    standalone_invoices = list(StandaloneInvoice.objects.filter(is_proforma=False).select_related("customer", "shared_number").prefetch_related("lines").order_by("-invoice_date", "-id")[:200])
     proforma_invoices = list(StandaloneInvoice.objects.filter(is_proforma=True).select_related("customer").prefetch_related("lines").order_by("-invoice_date", "-id")[:200])
     for draft in standalone_invoices:
         draft.has_locked_transfer = any(t.status != "NOT_SENT" or bool(t.external_invoice_id) for t in draft.transfers.all())
@@ -106,7 +112,7 @@ def _invoice_list_impl(request):
         draft.list_total = sum((item.quantity * item.unit_price * (Decimal("1") + item.vat_rate / Decimal("100")) for item in draft.lines.all()), Decimal("0"))
     for draft in standalone_invoices:
         draft.is_manual = True
-    combined_invoices = sorted(invoices + standalone_invoices, key=lambda inv: (inv.invoice_date, inv.shared_number.number), reverse=True)
+    combined_invoices = sorted(invoices + standalone_invoices, key=_invoice_list_sort_key, reverse=True)
     # Django flash messages may remain queued after unrelated pages that do not render them.
     # Consume them here, but show them only when arriving from an invoice workflow.
     ref = urlsplit(request.META.get("HTTP_REFERER", ""))
