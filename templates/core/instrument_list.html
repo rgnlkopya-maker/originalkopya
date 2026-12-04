@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% block content %}<div class="container-fluid py-4 instrument-page"><style>
 /* Cheque / note ledger visual refresh: presentation only. */
 .instrument-page{max-width:100%;padding-top:8px!important}
+.instrument-page .instrument-table tr[id^="instrument-row-"]{scroll-margin-top:7rem}
 .instrument-page .instrument-hero{background:linear-gradient(110deg,#fff 0%,#f4f8ff 100%);border:1px solid #dce6f5;border-radius:18px;padding:21px 24px;margin:8px 0 18px;box-shadow:0 7px 22px rgba(26,52,93,.045);gap:16px}
 .instrument-page .instrument-heading{display:flex;align-items:center;gap:13px}
 .instrument-page .instrument-heading-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:14px;background:#e9f0ff;color:#24499c;font-size:23px}
@@ -303,7 +304,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <td class="text-nowrap"><button class="btn btn-sm btn-primary" type="submit" form="inlineInstrumentForm">Kaydet</button> <button class="btn btn-sm btn-light" type="button" id="cancelInstrumentRow">İptal</button></td>
 </tr>
 {% for record in records %}
-<tr>
+<tr id="instrument-row-{{ record.pk }}">
 <td class="text-center fw-semibold"><button type="button" class="btn btn-link btn-sm p-0 text-decoration-none check-gallery-open" data-id="{{ record.pk }}" title="Çek görsellerini aç">{{ record.pk }}</button></td>
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.get_kind_display }}</summary><div class="instrument-cell-popover"><select name="kind" form="movement{{ record.pk }}" class="form-select form-select-sm">{% if record.kind == "CHECK" %}<option value="CHECK" selected>Çek (eski kayıt)</option>{% elif record.kind == "NOTE" %}<option value="NOTE" selected>Senet (eski kayıt)</option>{% endif %}{% for key,label in kinds %}<option value="{{ key }}" {% if record.kind == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div></details></td>
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.bank|default:'—' }}</summary><div class="instrument-cell-popover"><input name="bank" form="movement{{ record.pk }}" list="instrumentBankChoices" autocomplete="off" value="{{ record.bank }}" maxlength="200" class="form-control form-control-sm" placeholder="Banka ara / seç"></div></details></td>
@@ -317,7 +318,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.given_date|date:'d.m.Y'|default:'—' }}</summary><div class="instrument-cell-popover"><input name="given_date" form="movement{{ record.pk }}" type="date" value="{{ record.given_date|date:'Y-m-d' }}" class="form-control form-control-sm"></div></details></td>
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.given_to|default:'—' }}</summary><div class="instrument-cell-popover"><input name="given_to" form="movement{{ record.pk }}" value="{{ record.given_to }}" maxlength="250" class="form-control form-control-sm" placeholder="Firma / banka"></div></details></td>
 <td class="text-nowrap">
- <form id="movement{{ record.pk }}" method="post" action="{% url 'instrument_inline_status_update' record.pk %}">{% csrf_token %}</form>
+ <form id="movement{{ record.pk }}" method="post" action="{% url 'instrument_inline_status_update' record.pk %}">{% csrf_token %}<input type="hidden" name="filters" value="{{ request.GET.urlencode }}"></form>
  {% include "core/instrument_list_posting.html" %}
  <details class="instrument-row-menu" name="instrument-row-actions">
   <summary>İşlemler</summary>
@@ -330,7 +331,7 @@ document.addEventListener('DOMContentLoaded',function(){
 </td>
 </tr>
 {% empty %}<tr><td colspan="12" class="text-center text-muted py-4">{% if bh_pending %}İşaret bekleyen çek/senet yok.{% else %}Henüz çek/senet kaydı yok.{% endif %}</td></tr>{% endfor %}
-</tbody></table></div><form id="inlineInstrumentForm" method="post" action="{% url 'instrument_inline_add' %}">{% csrf_token %}<input type="hidden" name="direction" value="IN"></form>
+</tbody></table></div><form id="inlineInstrumentForm" method="post" action="{% url 'instrument_inline_add' %}">{% csrf_token %}<input type="hidden" name="direction" value="IN"><input type="hidden" name="filters" value="{{ request.GET.urlencode }}"></form>
 
 
 <div hidden id="checkGallerySource">

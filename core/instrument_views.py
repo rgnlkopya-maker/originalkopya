@@ -1,8 +1,10 @@
+from urllib.parse import parse_qsl, urlencode
+
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
-from django.http import HttpResponseBadRequest, HttpResponseForbidden, HttpResponseRedirect, QueryDict
+from django.http import HttpResponseBadRequest, HttpResponseForbidden, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -212,6 +214,21 @@ def instrument_list(request):
 
 
 
+def _return_to_instrument_list(request, pk=None):
+    """Keep list filters and let the browser return to the saved row."""
+    allowed = {
+        "q", "direction", "kind", "status", "bank", "customer", "currency",
+        "received_from", "received_to", "due_from", "due_to", "given_from", "given_to", "bh_pending",
+    }
+    try:
+        filters = parse_qsl(request.POST.get("filters", "")[:2000], max_num_fields=100)
+    except ValueError:
+        filters = []
+    query = urlencode([(key, value) for key, value in filters if key in allowed])
+    fragment = f"#instrument-row-{int(pk)}" if pk is not None else ""
+    return HttpResponseRedirect(reverse("instrument_list") + ("?" + query if query else "") + fragment)
+
+
 @login_required
 @require_POST
 def instrument_inline_add(request):
@@ -243,7 +260,7 @@ def instrument_inline_add(request):
             f"{field}: {', '.join(str(e) for e in errors)}"
             for field, errors in form.errors.items()
         ), extra_tags="instrument_notice")
-        return redirect("instrument_list")
+        return _return_to_instrument_list(request)
     with transaction.atomic():
         record = form.save(commit=False)
         record.created_by = request.user
@@ -256,7 +273,7 @@ def instrument_inline_add(request):
             description="Çek/senet liste üzerinden kaydedildi."
         )
     messages.success(request, "Yeni çek/senet satırı kaydedildi.", extra_tags="instrument_notice")
-    return redirect("instrument_list")
+    return _return_to_instrument_list(request, record.pk)
 
 
 @login_required
@@ -273,10 +290,10 @@ def instrument_inline_status_update(request, pk):
         customer = Musteri.objects.filter(pk=customer_id).first() if customer_id and customer_id.isdigit() else None
         if not own and not customer:
             messages.error(request, "Müşteri listeden seçilmelidir; kayıtlı olmayan müşteri kaydedilemez.", extra_tags="instrument_notice")
-            return redirect("instrument_list")
+            return _return_to_instrument_list(request, pk)
         if not own and not customer.aktif and record.customer_id != customer.pk:
             messages.error(request, "Pasif müşteri yeni kayıt olarak seçilemez.", extra_tags="instrument_notice")
-            return redirect("instrument_list")
+            return _return_to_instrument_list(request, pk)
         if own:
             data["customer"] = ""
             data["issuer_name"] = record.issuer_name if record.kind in ("CK_OWN", "NT_OWN") else ("Kendi Çekimiz" if data.get("kind") == "CK_OWN" else "Kendi Senedimiz")
@@ -297,7 +314,7 @@ def instrument_inline_status_update(request, pk):
                 f"{field}: {', '.join(str(e) for e in errors)}"
                 for field, errors in form.errors.items()
             ), extra_tags="instrument_notice")
-            return redirect("instrument_list")
+            return _return_to_instrument_list(request, pk)
         updated = form.save(commit=False)
         changed = list(form.changed_data)
         updated.received_from = "" if own else customer.ad
@@ -309,7 +326,7 @@ def instrument_inline_status_update(request, pk):
                 description="Liste üzerinden güncellendi: " + ", ".join(changed or ["müşteri"])
             )
     messages.success(request, "Çek/senet satırı kaydedildi.", extra_tags="instrument_notice")
-    return redirect("instrument_list")
+    return _return_to_instrument_list(request, pk)
 
 
 @login_required
@@ -370,8 +387,7 @@ def instrument_bookkeeping_mark(request, pk):
             log_mark(record, direction, request.user, marked=marked)
             messages.success(request, "BizimHesap işareti kaydedildi." if marked else "BizimHesap işareti geri alındı.", extra_tags="instrument_notice")
     if request.POST.get("return_to") == "list":
-        query = QueryDict(request.POST.get("filters", "")[:2000]).urlencode()
-        return HttpResponseRedirect(reverse("instrument_list") + ("?" + query if query else ""))
+        return _return_to_instrument_list(request, pk)
     return redirect("instrument_detail", pk=pk)
 
 
