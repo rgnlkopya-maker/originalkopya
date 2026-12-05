@@ -19,6 +19,7 @@ from .models import CashEntry, CashOpeningBalance
 
 
 CASHBOOKS = dict(CashEntry.CASHBOOKS)
+VISIBLE_CASHBOOKS = ("RETAIL", "WHOLESALE")
 
 
 class CashEntryForm(forms.ModelForm):
@@ -176,7 +177,18 @@ def cash_page(request):
     today = timezone.localdate()
     currencies = dict(CashEntry.CURRENCIES)
     requested_book = request.GET.get("defter", "TOTAL")
-    cashbook = requested_book if requested_book in CASHBOOKS else "TOTAL"
+    if requested_book not in VISIBLE_CASHBOOKS:
+        if request.method == "POST":
+            messages.error(request, "Kasa seçilmedi. Perakende veya Toptan kasasını açıp tekrar deneyin.")
+            return redirect("cash_page")
+        overview_form = DayForm({"gun": request.GET["gun"], "kasa": "TRY"} if "gun" in request.GET else None)
+        overview_day = overview_form.cleaned_data["gun"] if overview_form.is_valid() else today
+        cards = [
+            {"code": code, "label": CASHBOOKS[code], "totals": cash_day(overview_day, cashbook=code)[1]}
+            for code in VISIBLE_CASHBOOKS
+        ]
+        return render(request, "core/cash.html", {"cash_cards": cards, "day": overview_day})
+    cashbook = requested_book
     requested_currency = request.GET.get("kasa", "TRY")
     selected = requested_currency if requested_currency in currencies else "TRY"
     day_form = DayForm(
@@ -227,16 +239,12 @@ def cash_page(request):
                 messages.success(request, "Kasa hareketi kaydedildi." if created else "Bu kayıt daha önce işlendi.")
                 return cash_redirect(entry.date, selected)
     entries, totals = cash_day(day, seeds, cashbook)
-    cards = []
-    for code, label in CashEntry.CASHBOOKS:
-        card_totals = totals if code == cashbook else cash_day(day, cashbook=code)[1]
-        cards.append({"code": code, "label": label, "totals": card_totals})
     selected_total = next(total for total in totals if total["code"] == selected)
     entries = [entry for entry in entries if entry["currency"] == selected]
     return render(request, "core/cash.html", {
         "day_form": day_form, "entry_form": entry_form, "day": day, "entries": entries, "totals": totals,
         "opening_form": opening_form, "opening_post": opening_post,
         "selected_total": selected_total, "is_today": day == today,
-        "cashbook": cashbook, "cashbook_label": CASHBOOKS[cashbook], "cash_cards": cards,
+        "cashbook": cashbook, "cashbook_label": CASHBOOKS[cashbook],
         "open_entry": request.method == "GET" and request.GET.get("hareket") == "1",
     }, status=400 if request.method == "POST" or day_form.errors else 200)
