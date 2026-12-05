@@ -24,7 +24,7 @@ def _date(value):
         return None
 
 
-def _summary(orders):
+def _summary(orders, requested_currency=None):
     last_dispatch = (
         OrderEvent.objects.filter(
             order_id=OuterRef("pk"), stage="sevkiyat_durum", value__in=SHIPPED + RETURNED
@@ -48,12 +48,18 @@ def _summary(orders):
     )
     sent = {"key": "sent", "label": "Sevk Edilen", "units": 0, "amounts": []}
     pending = {"key": "pending", "label": "Henüz Sevk Edilmemiş", "units": 0, "amounts": []}
+    total_amounts = {}
+    currency_units = {"sent": {}, "pending": {}}
     unpriced = 0
     for row in rows:
         group = sent if row["bucket"] == "sent" else pending
         group["units"] += row["units"]
+        currency = row["para_birimi"]
+        currency_units[group["key"]][currency] = row["units"]
         if row["revenue"] is not None:
-            group["amounts"].append((row["para_birimi"], row["revenue"]))
+            revenue = row["revenue"]
+            group["amounts"].append((currency, revenue))
+            total_amounts[currency] = total_amounts.get(currency, Decimal(0)) + revenue
         unpriced += row["unpriced"] or 0
     total = sent["units"] + pending["units"]
     for group in (sent, pending):
@@ -61,14 +67,46 @@ def _summary(orders):
         group["share"] = share
         group["show_inside"] = share >= 33
         group["is_full"] = share == 100
+    available = sorted(
+        (currency for currency in set(currency_units["sent"]) | set(currency_units["pending"]) if currency),
+        key=lambda currency: (currency != "TRY", currency),
+    )
+    chart_currency = requested_currency if requested_currency in available else (available[0] if available else None)
+    chart_groups = []
+    chart_values = []
+    for group in (sent, pending):
+        amounts = dict(group["amounts"])
+        value = amounts.get(chart_currency, Decimal(0))
+        chart_values.append(value)
+        chart_groups.append({
+            "key": group["key"],
+            "label": group["label"],
+            "units": currency_units[group["key"]].get(chart_currency, 0),
+            "amounts": [(chart_currency, value)] if chart_currency in amounts else [],
+        })
+    chart_total = sum(chart_values, Decimal(0))
+    chart_has_negative = any(value < 0 for value in chart_values)
+    chart_has_data = bool(chart_currency and chart_total > 0 and not chart_has_negative)
+    for group, value in zip(chart_groups, chart_values):
+        share = value * 100 / chart_total if chart_has_data else Decimal(0)
+        group["share"] = share
+        group["is_full"] = share == 100
+        group["is_empty_slice"] = value == 0
+    chart_sent, chart_pending = chart_groups
     return {
-        "sent": sent,
-        "pending": pending,
+        "chart_sent": chart_sent,
+        "chart_pending": chart_pending,
+        "chart_groups": chart_groups,
+        "chart_currency": chart_currency,
+        "chart_currencies": available,
+        "chart_has_data": chart_has_data,
+        "chart_has_negative": chart_has_negative,
         "groups": (sent, pending),
         "total": total,
+        "total_amounts": sorted(total_amounts.items(), key=lambda item: (item[0] != "TRY", item[0] or "")),
         "unpriced": unpriced,
-        "sent_extent": format(sent["share"], ".8f"),
-        "start_angle": format(90 - sent["share"] * Decimal("1.8"), ".8f"),
+        "sent_extent": format(chart_sent["share"], ".8f"),
+        "start_angle": format(90 - chart_sent["share"] * Decimal("1.8"), ".8f"),
     }
 
 
@@ -96,5 +134,5 @@ def shipment_overview(request):
         if end:
             orders = orders.filter(siparis_tarihi__lte=end)
     return render(request, "reports/shipment_overview.html", {
-        **_summary(orders), "start": start, "end": end, "error": error,
+        **_summary(orders, request.GET.get("currency")), "start": start, "end": end, "error": error,
     })

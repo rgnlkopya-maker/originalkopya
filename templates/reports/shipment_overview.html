@@ -15,6 +15,13 @@
 .shipment-overview .overview-nav{display:inline-flex;align-items:center;gap:6px;color:#4354c7;font-size:12px;font-weight:750;text-decoration:none;margin-bottom:14px}
 .shipment-overview .overview-nav:hover{text-decoration:underline}
 .shipment-overview .overview-panel{margin:0 0 14px;padding:16px;text-align:center;background:#fff;border:1px solid #e5e9f2;border-radius:18px;box-shadow:0 5px 22px rgba(30,42,78,.045);color:#26344e}
+.shipment-overview .overview-totals{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 18px;font-size:clamp(12px,3.2vw,15px);line-height:1.4}
+.shipment-overview .overview-total-revenue{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:1px 8px;min-width:0}
+.shipment-overview .overview-total-revenue span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.shipment-overview .overview-currencies{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;margin:10px 0 0}
+.shipment-overview .overview-currencies button{border:1px solid #dce3ef;border-radius:8px;background:#fff;color:#43546c;padding:5px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.shipment-overview .overview-currencies button[aria-pressed="true"]{background:#e1f3ff;border-color:#85bfe5;color:#214d6c}
+.shipment-overview .overview-chart-basis{margin:4px 0 0;font-size:11px;color:var(--muted)}
 .shipment-overview .overview-error{color:#841c29}
 .shipment-overview .chart{position:relative;aspect-ratio:1;width:min(100%,420px);margin:10px auto 14px;border-radius:50%;background:conic-gradient(from var(--start),var(--sent-chart) 0 var(--extent),var(--pending-chart) var(--extent) 100%);box-shadow:inset 0 0 0 1px rgba(38,52,78,.14)}
 .shipment-overview .chart-stage{display:grid;grid-template-columns:minmax(0,420px);justify-content:center;align-items:center;margin:14px auto 4px}
@@ -70,6 +77,7 @@
         <div><h1>Sevkiyat Durumu</h1><p>Sevk edilen ve henüz sevk edilmemiş siparişlerin adet ve satış tutarı.</p></div>
       </div>
       <form class="ship-date-filter" method="get" aria-label="Sipariş tarihine göre filtrele">
+        {% if chart_currency %}<input type="hidden" name="currency" value="{{ chart_currency }}">{% endif %}
         <div class="ship-date-field">
           <label for="overview-start">Sipariş tarihi başlangıç</label>
           <input id="overview-start" type="date" name="start" value="{{ start|date:'Y-m-d' }}">
@@ -86,23 +94,48 @@
   {% if error %}<p class="overview-panel overview-error" role="alert">{{ error }}</p>
   {% elif not total %}<p class="overview-panel">Bu aralıkta sipariş bulunamadı.</p>
   {% else %}
-  <section class="overview-panel" aria-label="Ürün adedine göre dağılım">
-    <div><strong>{{ total|floatformat:"0g" }} adet</strong> · Dilim büyüklüğü ürün adedine göre</div>
-    <div class="chart-stage{% if pending.share <= 33 %} outside-pending{% endif %}{% if sent.share <= 33 %} outside-sent{% endif %}">
-      {% if pending.share <= 33 %}{% include "reports/shipment_chart_callout.html" with group=pending only %}{% endif %}
+  <section class="overview-panel" aria-label="Ciroya göre dağılım">
+    <div class="overview-totals">
+      <div class="overview-total-revenue">
+        <strong>Toplam ciro:</strong>
+        {% for currency, value in total_amounts %}
+          <span>{{ value|floatformat:"2g" }} {% if currency == "TRY" %}TL{% else %}{{ currency }}{% endif %}</span>
+        {% empty %}<span>Fiyat girilmemiş</span>{% endfor %}
+      </div>
+      <div class="overview-total-quantity"><strong>Toplam adet:</strong> {{ total|floatformat:"0g" }}</div>
+    </div>
+    <p class="overview-chart-basis">Toplam ciro, sevk edilen ve bekleyen siparişleri kapsar.</p>
+    {% if chart_currencies %}
+    <form class="overview-currencies" method="get" aria-label="Grafik para birimi">
+      {% if start %}<input type="hidden" name="start" value="{{ start|date:'Y-m-d' }}">{% endif %}
+      {% if end %}<input type="hidden" name="end" value="{{ end|date:'Y-m-d' }}">{% endif %}
+      {% for currency in chart_currencies %}
+        <button type="submit" name="currency" value="{{ currency }}" aria-pressed="{% if currency == chart_currency %}true{% else %}false{% endif %}">{% if currency == "TRY" %}TL{% else %}{{ currency }}{% endif %}</button>
+      {% endfor %}
+    </form>
+    <p class="overview-chart-basis">Dilimler, seçili para birimindeki ciro payını gösterir.</p>
+    {% endif %}
+    {% if chart_has_data %}
+    <div class="chart-stage{% if chart_pending.share <= 33 %} outside-pending{% endif %}{% if chart_sent.share <= 33 %} outside-sent{% endif %}">
+      {% if chart_pending.share <= 33 %}{% include "reports/shipment_chart_callout.html" with group=chart_pending only %}{% endif %}
       <div class="chart" style="--start:{{ start_angle }}deg;--extent:{{ sent_extent }}%">
-        {% for group in groups %}
+        {% for group in chart_groups %}
           {% if group.share > 33 %}{% include "reports/shipment_chart_callout.html" with group=group inside=True only %}{% endif %}
         {% endfor %}
       </div>
-      {% if sent.share <= 33 %}{% include "reports/shipment_chart_callout.html" with group=sent only %}{% endif %}
+      {% if chart_sent.share <= 33 %}{% include "reports/shipment_chart_callout.html" with group=chart_sent only %}{% endif %}
     </div>
+    {% elif chart_has_negative %}
+      <p class="overview-chart-basis">Seçili para biriminde negatif toplam bulunduğu için daire grafik gösterilemiyor.</p>
+    {% else %}
+      <p class="overview-chart-basis">Grafik oluşturmak için kayıtlı satış tutarı yok.</p>
+    {% endif %}
   </section>
   <section class="overview-metrics" aria-label="Satış tutarları">
     {% for group in groups %}
     <div class="overview-metric {{ group.key }}">
       <h2>{% if group.key == "sent" %}Sevk Edilen Ciro{% else %}Henüz Sevk Edilmemiş Sipariş Tutarı{% endif %}</h2>
-      <p class="overview-units">{{ group.units|floatformat:"0g" }} adet · %{{ group.share|floatformat:"1" }}</p>
+      <p class="overview-units">{{ group.units|floatformat:"0g" }} adet</p>
       {% if group.amounts %}
       <ul class="overview-amounts">
         {% for currency, value in group.amounts %}<li>{{ value|floatformat:"2g" }} {% if currency == "TRY" %}TL{% else %}{{ currency }}{% endif %}</li>{% endfor %}
