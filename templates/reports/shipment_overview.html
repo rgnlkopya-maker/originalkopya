@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block page_title %}<title>Sevkiyat Durumu | MoliApp</title>{% endblock %}
+{% block page_title %}<title>Ciro Özeti | MoliApp</title>{% endblock %}
 {% block extra_css %}
 <style>
 .shipment-overview .ship-dashboard{margin:20px 0 18px;padding:20px;background:#fff;border:1px solid #e5e9f2;border-radius:18px;box-shadow:0 5px 22px rgba(30,42,78,.045)}
@@ -74,7 +74,7 @@
     <div class="ship-dashboard-top">
       <div class="ship-dashboard-title">
         <span class="ship-dashboard-icon"><i class="bi bi-pie-chart" aria-hidden="true"></i></span>
-        <div><h1>Sevkiyat Durumu</h1><p>Sevk edilen ve henüz sevk edilmemiş siparişlerin adet ve satış tutarı.</p></div>
+        <div><h1>Ciro Özeti</h1><p>Sevk edilen ve henüz sevk edilmemiş siparişlerin adet ve satış tutarı.</p></div>
       </div>
       <form class="ship-date-filter" method="get" aria-label="Sipariş tarihine göre filtrele">
         {% if chart_currency %}<input type="hidden" name="currency" value="{{ chart_currency }}">{% endif %}
