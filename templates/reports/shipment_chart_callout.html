@@ -1,0 +1,11 @@
+<div class="chart-callout {{ group.key }}">
+  <div>
+    <strong>{{ group.units|floatformat:"0g" }} adet</strong>
+    <div>%{{ group.share|floatformat:"1" }}</div>
+    {% for currency, value in group.amounts %}
+      <div>{{ value|floatformat:"-2g" }} {% if currency == "TRY" %}TL{% else %}{{ currency }}{% endif %}</div>
+    {% empty %}
+      <div>Fiyat girilmemiş</div>
+    {% endfor %}
+  </div>
+</div>
