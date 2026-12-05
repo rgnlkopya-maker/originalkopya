@@ -964,7 +964,9 @@ from .document_archive_models import ArchiveDocument, ArchiveFolder  # noqa: E40
 class CashEntry(models.Model):
     CURRENCIES = [("TRY", "TL"), ("USD", "USD"), ("EUR", "EUR"), ("GBP", "GBP")]
     DIRECTIONS = [("IN", "Giriş"), ("OUT", "Çıkış")]
+    CASHBOOKS = [("TOTAL", "Toplam Kasa"), ("RETAIL", "Perakende Kasası"), ("WHOLESALE", "Toptan Kasası")]
 
+    cashbook = models.CharField(max_length=9, choices=CASHBOOKS, default="TOTAL", db_index=True)
     date = models.DateField(db_index=True)
     direction = models.CharField(max_length=3, choices=DIRECTIONS)
     currency = models.CharField(max_length=3, choices=CURRENCIES, default="TRY")
@@ -981,7 +983,8 @@ class CashEntry(models.Model):
 
 
 class CashOpeningBalance(models.Model):
-    currency = models.CharField(max_length=3, choices=CashEntry.CURRENCIES, unique=True)
+    cashbook = models.CharField(max_length=9, choices=CashEntry.CASHBOOKS, default="TOTAL")
+    currency = models.CharField(max_length=3, choices=CashEntry.CURRENCIES)
     date = models.DateField()
     amount = models.DecimalField(max_digits=16, decimal_places=2)
     recorded_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="cash_opening_balances")
@@ -990,6 +993,7 @@ class CashOpeningBalance(models.Model):
     class Meta:
         constraints = [
             models.CheckConstraint(condition=models.Q(amount__gte=0), name="cash_opening_nonnegative_amount"),
+            models.UniqueConstraint(fields=["cashbook", "currency"], name="cash_opening_cashbook_currency"),
         ]
 
 # Register the self-contained retail models with Django.

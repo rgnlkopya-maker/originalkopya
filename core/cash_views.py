@@ -18,6 +18,9 @@ from product_cards.payment_models import ShowroomPayment
 from .models import CashEntry, CashOpeningBalance
 
 
+CASHBOOKS = dict(CashEntry.CASHBOOKS)
+
+
 class CashEntryForm(forms.ModelForm):
     submission_key = forms.UUIDField(widget=forms.HiddenInput)
 
@@ -53,6 +56,7 @@ class CashEntryForm(forms.ModelForm):
 
 
 class DayForm(forms.Form):
+    defter = forms.ChoiceField(choices=CashEntry.CASHBOOKS, widget=forms.HiddenInput, required=False)
     kasa = forms.ChoiceField(choices=CashEntry.CURRENCIES, widget=forms.HiddenInput)
     gun = forms.DateField(label="Tarih", input_formats=["%Y-%m-%d"], widget=forms.DateInput(
         format="%Y-%m-%d", attrs={"type": "date", "class": "form-control"}))
@@ -88,43 +92,50 @@ def _salary_cash():
     return SalaryTransaction.objects.filter(method="cash", voided_at__isnull=True, amount__gt=0)
 
 
-def _opening_on(seed, day):
+def _opening_on(seed, day, cashbook):
     if day < seed.date:
         return None
     if day == seed.date:
         return seed.amount
-    collections = _collections().filter(
-        draft__currency=seed.currency, payment_date__gte=seed.date, payment_date__lt=day,
-    ).aggregate(total=Sum("amount"))["total"] or Decimal(0)
+    collections = Decimal(0)
+    if cashbook == "TOTAL":
+        collections = _collections().filter(
+            draft__currency=seed.currency, payment_date__gte=seed.date, payment_date__lt=day,
+        ).aggregate(total=Sum("amount"))["total"] or Decimal(0)
     payroll = Decimal(0)
-    if seed.currency == "TRY":
+    if cashbook == "TOTAL" and seed.currency == "TRY":
         payroll = _salary_cash().filter(paid_on__gte=seed.date, paid_on__lt=day).aggregate(total=Sum("amount"))["total"] or Decimal(0)
-    manual = CashEntry.objects.filter(currency=seed.currency, date__gte=seed.date, date__lt=day).aggregate(
+    manual = _manual(cashbook).filter(currency=seed.currency, date__gte=seed.date, date__lt=day).aggregate(
         cash_in=Sum("amount", filter=Q(direction="IN")), cash_out=Sum("amount", filter=Q(direction="OUT")),
     )
     return seed.amount + collections - payroll + (manual["cash_in"] or 0) - (manual["cash_out"] or 0)
 
 
-def cash_day(date, seeds=None):
-    seeds = seeds if seeds is not None else list(CashOpeningBalance.objects.all())
+def _manual(cashbook):
+    entries = CashEntry.objects.all()
+    return entries if cashbook == "TOTAL" else entries.filter(cashbook=cashbook)
+
+
+def cash_day(date, seeds=None, cashbook="TOTAL"):
+    seeds = seeds if seeds is not None else list(CashOpeningBalance.objects.filter(cashbook=cashbook))
     entries = []
-    for payment in _collections().filter(payment_date=date).select_related("draft__customer"):
+    for payment in (_collections().filter(payment_date=date).select_related("draft__customer") if cashbook == "TOTAL" else ()):
         entries.append({
             "time": payment.created_at, "sort_id": (0, payment.pk), "direction": "IN", "currency": payment.draft.currency,
             "amount": payment.amount, "title": "Nakit tahsilat",
             "source": f"Föy #{payment.draft_id}", "description": str(payment.draft.customer or ""),
         })
-    for payment in _salary_cash().filter(paid_on=date):
+    for payment in (_salary_cash().filter(paid_on=date) if cashbook == "TOTAL" else ()):
         entries.append({
             "time": payment.created_at, "sort_id": (1, payment.pk), "direction": "OUT", "currency": "TRY",
             "amount": payment.amount, "title": payment.get_kind_display(),
             "source": "Maaşlar", "description": "",
         })
-    for entry in CashEntry.objects.filter(date=date):
+    for entry in _manual(cashbook).filter(date=date):
         entries.append({
             "time": entry.created_at, "sort_id": (2, entry.pk), "direction": entry.direction, "currency": entry.currency,
             "amount": entry.amount, "title": entry.get_direction_display(),
-            "source": "Kasa", "description": entry.description,
+            "source": ("Kasa" if entry.cashbook == "TOTAL" else CASHBOOKS[entry.cashbook]), "description": entry.description,
         })
     entries.sort(key=lambda entry: (entry["time"], entry["sort_id"]))
     totals = {"TRY": {"in": Decimal(0), "out": Decimal(0), "net": Decimal(0)}}
@@ -141,7 +152,7 @@ def cash_day(date, seeds=None):
     for code, label in CashEntry.CURRENCIES:
         total = totals[code]
         seed = by_currency.get(code)
-        opening = _opening_on(seed, date) if seed else None
+        opening = _opening_on(seed, date, cashbook) if seed else None
         result.append({
             "code": code, "label": label, **total,
             "seed_date": seed.date if seed else None, "opening": opening,
@@ -164,26 +175,31 @@ def cash_page(request):
         raise PermissionDenied
     today = timezone.localdate()
     currencies = dict(CashEntry.CURRENCIES)
+    requested_book = request.GET.get("defter", "TOTAL")
+    cashbook = requested_book if requested_book in CASHBOOKS else "TOTAL"
     requested_currency = request.GET.get("kasa", "TRY")
     selected = requested_currency if requested_currency in currencies else "TRY"
     day_form = DayForm(
-        {"gun": request.GET["gun"], "kasa": selected} if "gun" in request.GET else None,
-        initial={"gun": today, "kasa": selected},
+        {"gun": request.GET["gun"], "kasa": selected, "defter": cashbook} if "gun" in request.GET else None,
+        initial={"gun": today, "kasa": selected, "defter": cashbook},
     )
     day = day_form.cleaned_data["gun"] if day_form.is_valid() else today
 
     def cash_redirect(date, currency):
-        return redirect(f"{request.path}?{urlencode({'gun': date.isoformat(), 'kasa': currency})}")
-    seeds = list(CashOpeningBalance.objects.all())
+        return redirect(f"{request.path}?{urlencode({'gun': date.isoformat(), 'kasa': currency, 'defter': cashbook})}")
+    seeds = list(CashOpeningBalance.objects.filter(cashbook=cashbook))
     opening_post = request.method == "POST" and request.POST.get("action") == "opening"
     opening_form = CashOpeningForm(request.POST if opening_post else None,
                                   auto_id="id_cash_opening_%s",
                                   configured={seed.currency for seed in seeds},
                                   initial={"date": min(day, today), "currency": selected})
+    valid_book_post = requested_book in CASHBOOKS and request.POST.get("cashbook", "TOTAL") == cashbook
+    if opening_post and opening_form.is_valid() and not valid_book_post:
+        opening_form.add_error(None, "Kasa değişti. Sayfayı yenileyip tekrar deneyin.")
     if opening_post and opening_form.is_valid():
         data = opening_form.cleaned_data
         _, created = CashOpeningBalance.objects.get_or_create(
-            currency=data["currency"], defaults={"date": data["date"], "amount": data["amount"], "recorded_by": request.user},
+            cashbook=cashbook, currency=data["currency"], defaults={"date": data["date"], "amount": data["amount"], "recorded_by": request.user},
         )
         if not created:
             opening_form.add_error("currency", "Bu para biriminin açılış kaydı zaten var.")
@@ -195,7 +211,7 @@ def cash_page(request):
         initial={"date": min(day, today), "direction": "OUT", "submission_key": uuid4()},
     )
     if request.method == "POST" and not opening_post and entry_form.is_valid():
-        if requested_currency not in currencies:
+        if not valid_book_post or requested_currency not in currencies:
             entry_form.add_error(None, "Geçerli bir kasa seçin.")
         elif request.POST.get("currency", selected) != selected:
             entry_form.add_error(None, "Seçili kasa değişti. Sayfayı yenileyip tekrar deneyin.")
@@ -203,18 +219,24 @@ def cash_page(request):
             entry, created = CashEntry.objects.get_or_create(
                 submission_key=entry_form.cleaned_data["submission_key"],
                 defaults={**{field: entry_form.cleaned_data[field] for field in entry_form.Meta.fields},
-                          "currency": selected, "recorded_by": request.user},
+                          "currency": selected, "cashbook": cashbook, "recorded_by": request.user},
             )
-            if entry.currency != selected:
+            if entry.currency != selected or entry.cashbook != cashbook:
                 entry_form.add_error(None, "Bu form başka bir kasa için daha önce kullanıldı. Sayfayı yenileyip tekrar deneyin.")
             else:
                 messages.success(request, "Kasa hareketi kaydedildi." if created else "Bu kayıt daha önce işlendi.")
                 return cash_redirect(entry.date, selected)
-    entries, totals = cash_day(day, seeds)
+    entries, totals = cash_day(day, seeds, cashbook)
+    cards = []
+    for code, label in CashEntry.CASHBOOKS:
+        card_totals = totals if code == cashbook else cash_day(day, cashbook=code)[1]
+        cards.append({"code": code, "label": label, "totals": card_totals})
     selected_total = next(total for total in totals if total["code"] == selected)
     entries = [entry for entry in entries if entry["currency"] == selected]
     return render(request, "core/cash.html", {
         "day_form": day_form, "entry_form": entry_form, "day": day, "entries": entries, "totals": totals,
         "opening_form": opening_form, "opening_post": opening_post,
         "selected_total": selected_total, "is_today": day == today,
+        "cashbook": cashbook, "cashbook_label": CASHBOOKS[cashbook], "cash_cards": cards,
+        "open_entry": request.method == "GET" and request.GET.get("hareket") == "1",
     }, status=400 if request.method == "POST" or day_form.errors else 200)

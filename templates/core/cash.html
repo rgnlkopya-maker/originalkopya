@@ -25,15 +25,40 @@
 .cash-money{font-variant-numeric:tabular-nums;font-weight:750;white-space:nowrap}
 #kasa-hareketleri{scroll-margin-top:80px}
 @media(max-width:700px){#mainContent .cash-title{font-size:21px}.cash-accounts,.cash-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.cash-account{padding:13px 15px}}
+.cash-book-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.cash-book{padding:14px;border:1px solid #e2e8f0;border-radius:14px;background:#fff;min-width:0}
+.cash-book[aria-current="true"]{border-color:#82aedb;background:#f7fbff}
+.cash-book h2{font-size:16px;margin:0 0 8px}
+.cash-book-balances{display:grid;grid-template-columns:1fr;gap:5px 8px;margin:0 0 10px;font-size:12px}
+.cash-book-balances div{min-width:0;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.cash-book-balances dd{flex:1}
+.cash-book-add{display:inline-grid;place-items:center;width:30px;min-width:30px;height:30px;border:1px solid #c9d9ea;border-radius:8px;text-decoration:none;font-size:16px}
+.cash-book-add:hover,.cash-book-add:focus{background:#eaf3fb}
+.cash-book-balances dt,.cash-book-balances dd{display:inline;margin:0}
+.cash-book-balances dt{color:#516278;margin-inline-end:3px}
+@media(max-width:760px){.cash-book-grid{grid-template-columns:1fr}}
 </style>
 {% endblock %}
 {% block content %}
 <div class="cash-page">
   <h1 class="cash-title">Kasa</h1>
   {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
+  <div class="cash-book-grid" aria-label="Kasa bakiyeleri">
+    {% for card in cash_cards %}
+    <section class="cash-book" aria-current="{% if card.code == cashbook %}true{% else %}false{% endif %}">
+      <h2>{{ card.label }}</h2>
+      <dl class="cash-book-balances">
+        {% for amount in card.totals %}
+        <div><dt>{{ amount.label }}</dt><dd>{% if amount.closing is not None %}{{ amount.closing|floatformat:"2g" }}{% else %}—{% endif %}{% if card.code != "TOTAL" %}<a class="cash-book-add float-end" aria-label="{{ card.label }} · {{ amount.label }} · Nakit hareketi ekle" title="Nakit hareketi ekle" href="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ amount.code }}&amp;defter={{ card.code }}&amp;hareket=1#kasa-hareketleri"><i class="bi bi-plus-lg" aria-hidden="true"></i></a>{% endif %}</dd></div>
+        {% endfor %}
+      </dl>
+      <a class="btn btn-sm btn-outline-secondary" href="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ selected_total.code }}&amp;defter={{ card.code }}#kasa-hareketleri">Hareketleri gör</a>
+    </section>
+    {% endfor %}
+  </div>
   <nav class="cash-accounts" aria-label="Kasalar">
     {% for total in totals %}
-    <a class="cash-account" href="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ total.code }}#kasa-hareketleri"{% if total.code == selected_total.code %} aria-current="page"{% endif %}>
+    <a class="cash-account" href="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ total.code }}&amp;defter={{ cashbook }}#kasa-hareketleri"{% if total.code == selected_total.code %} aria-current="page"{% endif %}>
       <small>{% if total.code == 'TRY' %}TL nakit kasa{% else %}{{ total.label }} kasa{% endif %}</small>
       <strong>{% if total.closing is not None %}{{ total.closing|floatformat:2 }} {{ total.label }}{% else %}—{% endif %}</strong>
     </a>
@@ -41,9 +66,9 @@
   </nav>
   <section class="cash-panel p-3" id="kasa-hareketleri">
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
-      <h2 class="cash-panel-title">{% if selected_total.code == 'TRY' %}TL nakit kasa{% else %}{{ selected_total.label }} kasa{% endif %}</h2>
+      <h2 class="cash-panel-title">{{ cashbook_label }} · {% if selected_total.code == 'TRY' %}TL nakit kasa{% else %}{{ selected_total.label }} kasa{% endif %}</h2>
       <form method="get" class="cash-filter" action="#kasa-hareketleri">
-        {{ day_form.kasa }}
+        {{ day_form.kasa }}{{ day_form.defter }}
         <div>{{ day_form.gun.label_tag }}{{ day_form.gun }}{{ day_form.gun.errors }}</div>
         <button class="btn btn-primary" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Göster</button>
       </form>
@@ -86,12 +111,12 @@
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content rounded-4">
         <div class="modal-header">
-          <h2 class="cash-panel-title" id="cash-opening-title">İlk açılış tutarı ekle</h2>
+          <h2 class="cash-panel-title" id="cash-opening-title">{{ cashbook_label }} · İlk açılış tutarı ekle</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
         </div>
         <div class="modal-body">
           <form method="post" class="row g-3">
-            {% csrf_token %}<input type="hidden" name="action" value="opening">
+            {% csrf_token %}<input type="hidden" name="cashbook" value="{{ cashbook }}"><input type="hidden" name="action" value="opening">
             {{ opening_form.non_field_errors }}
             {% for field in opening_form %}<div class="col-12">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
             <div class="col-12"><button class="btn btn-primary" type="submit">Açılışı kaydet</button></div>
@@ -105,12 +130,12 @@
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content rounded-4">
         <div class="modal-header">
-          <h2 class="cash-panel-title" id="cash-entry-title">{{ selected_total.label }} kasası · Nakit hareketi ekle</h2>
+          <h2 class="cash-panel-title" id="cash-entry-title">{{ cashbook_label }} · {{ selected_total.label }} · Nakit hareketi ekle</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
         </div>
         <div class="modal-body">
-          <form method="post" action="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ selected_total.code }}" class="row g-3">
-            {% csrf_token %}{{ entry_form.submission_key }}{{ entry_form.submission_key.errors }}{{ entry_form.non_field_errors }}
+          <form method="post" action="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ selected_total.code }}&amp;defter={{ cashbook }}" class="row g-3">
+            {% csrf_token %}<input type="hidden" name="cashbook" value="{{ cashbook }}">{{ entry_form.submission_key }}{{ entry_form.submission_key.errors }}{{ entry_form.non_field_errors }}
             {% for field in entry_form.visible_fields %}
             <div class="{% if field.name == 'description' %}col-12{% else %}col-12 col-sm-6{% endif %}">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
             {% endfor %}
@@ -124,7 +149,7 @@
 {% endblock %}
 {% block extra_js %}
 {{ block.super }}
-{% if opening_post or entry_form.errors %}
+{% if opening_post or entry_form.errors or open_entry %}
 <script>
   const cashInvalidForm = document.getElementById("{% if opening_post %}cash-opening-modal{% else %}cash-entry-modal{% endif %}");
   if (cashInvalidForm) bootstrap.Modal.getOrCreateInstance(cashInvalidForm).show();
