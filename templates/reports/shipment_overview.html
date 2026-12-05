@@ -10,7 +10,7 @@
 .shipment-overview .ship-date-filter{display:flex;align-items:end;gap:9px;flex-wrap:wrap;padding:9px;background:#f7f8fc;border:1px solid #e9edf5;border-radius:14px}
 .shipment-overview .ship-date-field{display:flex;flex-direction:column;gap:4px}.shipment-overview .ship-date-field label{font-size:10px;font-weight:800;color:#78859b;padding-left:5px;letter-spacing:.3px}.shipment-overview .ship-date-field input{height:37px;min-width:145px;padding:0 10px;border:1px solid #e0e6f0;border-radius:9px;background:#fff;color:#34425b;font-size:12px;outline:none}.shipment-overview .ship-date-field input:focus{border-color:#7786e6;box-shadow:0 0 0 3px #e9ecff}
 .shipment-overview .ship-date-separator{align-self:center;color:#a4afc1;font-size:13px;margin-top:12px}.shipment-overview .ship-filter-apply{height:37px;border:0;border-radius:9px;background:#4054c8;color:#fff;padding:0 15px;font-size:12px;font-weight:750;display:inline-flex;align-items:center;gap:7px;cursor:pointer}.shipment-overview .ship-filter-apply:hover{background:#3344ad}.shipment-overview .ship-filter-reset{height:37px;width:37px;display:grid;place-items:center;border:1px solid #dce3ef;background:#fff;color:#6c7890;border-radius:9px;text-decoration:none}.shipment-overview .ship-filter-reset:hover{background:#eef1ff;color:#4054c8}
-.shipment-overview{--sent:#125b46;--pending:#8b4017;--muted:#596880}
+.shipment-overview{--sent:#0d7667;--pending:#5054b8;--muted:#596880;--sent-tint:#eef9f5;--pending-tint:#f2f1ff;--sent-line:#cce8de;--pending-line:#dcdcf7}
 .shipment-overview .ship-dashboard-top{margin-bottom:0}
 .shipment-overview .overview-nav{display:inline-flex;align-items:center;gap:6px;color:#4354c7;font-size:12px;font-weight:750;text-decoration:none;margin-bottom:14px}
 .shipment-overview .overview-nav:hover{text-decoration:underline}
@@ -28,10 +28,10 @@
 .shipment-overview .overview-legend li{font-size:12px;min-width:0;overflow-wrap:anywhere}
 .shipment-overview .overview-legend strong::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--marker);margin-right:6px}
 .shipment-overview .overview-legend span{display:block;color:var(--muted);margin-top:3px}
-.shipment-overview .sent{--marker:var(--sent)}
-.shipment-overview .pending{--marker:var(--pending)}
+.shipment-overview .sent{--marker:var(--sent);--tint:var(--sent-tint);--tint-line:var(--sent-line)}
+.shipment-overview .pending{--marker:var(--pending);--tint:var(--pending-tint);--tint-line:var(--pending-line)}
 .shipment-overview .overview-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
-.shipment-overview .overview-metric{min-width:0;padding:16px 15px;background:#fbfcff;border:1px solid #e8ecf5;border-top:3px solid var(--marker);border-radius:14px}
+.shipment-overview .overview-metric{min-width:0;padding:16px 15px;background:var(--tint);border:1px solid var(--tint-line);border-top:3px solid var(--marker);border-radius:14px}
 .shipment-overview .overview-metric h2{font-size:12px;line-height:1.4;font-weight:800;margin:0;color:#34425b}
 .shipment-overview .overview-units{font-size:11px;color:var(--muted);margin:4px 0 8px}
 .shipment-overview .overview-amounts{margin:0;padding:0;list-style:none;font-size:clamp(16px,1.65vw,23px);font-weight:850;color:#26344e;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
