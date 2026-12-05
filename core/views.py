@@ -2262,7 +2262,9 @@ def reports_home(request):
         return HttpResponseForbidden("Bu sayfaya erişim yetkiniz yok.")
     
     # reports/reports_home.html şablonunu render et
-    return render(request, "reports/reports_home.html")
+    return render(request, "reports/reports_home.html", {
+        "can_view_shipment_overview": has_access(request.user, "can_view_shipping_finance"),
+    })
 
 # 💬 Asistan sayfası (HTML)
 @login_required
