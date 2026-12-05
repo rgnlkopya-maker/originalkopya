@@ -17,25 +17,16 @@
 .shipment-overview .overview-panel{margin:0 0 14px;padding:16px;text-align:center;background:#fff;border:1px solid #e5e9f2;border-radius:18px;box-shadow:0 5px 22px rgba(30,42,78,.045);color:#26344e}
 .shipment-overview .overview-error{color:#841c29}
 .shipment-overview .chart{position:relative;aspect-ratio:1;width:min(100%,420px);margin:10px auto 14px;border-radius:50%;background:conic-gradient(from var(--start),var(--sent-chart) 0 var(--extent),var(--pending-chart) var(--extent) 100%);box-shadow:inset 0 0 0 1px rgba(38,52,78,.14)}
-.shipment-overview .chart-stage{display:grid;grid-template-columns:minmax(0,420px);justify-content:center;align-items:center;margin:10px auto 14px}
-.shipment-overview .chart-stage.has-sent-label{grid-template-columns:minmax(0,420px) minmax(86px,126px)}
-.shipment-overview .chart-stage.has-pending-label{grid-template-columns:minmax(86px,126px) minmax(0,420px)}
+.shipment-overview .chart-stage{display:grid;grid-template-columns:minmax(80px,158px) minmax(0,420px) minmax(80px,158px);justify-content:center;align-items:center;margin:14px auto 4px}
 .shipment-overview .chart-stage .chart{margin:0}
-.shipment-overview .chart-callout{display:flex;align-items:center;gap:5px;min-width:0;color:#26344e;font-size:clamp(11px,2.9vw,14px);line-height:1.35;text-align:left;overflow-wrap:anywhere}
+.shipment-overview .chart-callout{display:flex;align-items:center;gap:5px;min-width:0;color:#26344e;font-size:clamp(11px,2.9vw,14px);line-height:1.35;text-align:left;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .shipment-overview .chart-callout.pending{flex-direction:row-reverse;text-align:right}
-.shipment-overview .chart-callout::before{content:"";flex:0 0 clamp(9px,2.5vw,23px);border-top:2px solid var(--marker)}
+.shipment-overview .chart-callout::before{content:"";flex:0 0 clamp(7px,2.5vw,23px);border-top:2px solid var(--marker)}
+.shipment-overview .chart-callout.is-empty::before{border-color:transparent}
+.shipment-overview .chart-callout h2{margin:0 0 5px;font-size:clamp(11px,3vw,16px);line-height:1.15;font-weight:850}
+.shipment-overview .chart-callout h2::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--chart-swatch);border:1px solid var(--marker);margin-inline-end:4px}
 .shipment-overview .chart-callout strong{display:block}
-.shipment-overview .inside{position:absolute;color:#26344e;top:50%;left:var(--x);transform:translate(-50%,-50%);width:38%;line-height:1.3}
-.shipment-overview .inside strong{display:block;font-size:clamp(17px,4.6vw,27px)}
-.shipment-overview .inside .share{font-size:clamp(12px,3.3vw,16px)}
-.shipment-overview .inside .amount{font-size:clamp(10px,2.7vw,14px);overflow-wrap:anywhere}
-.shipment-overview .inside.sent{--x:73%}
-.shipment-overview .inside.pending{--x:27%}
-.shipment-overview .inside.full{--x:50%;width:62%}
-.shipment-overview .overview-legend{display:flex;justify-content:center;align-items:flex-start;gap:8px 16px;flex-wrap:wrap;margin:0;padding:0;list-style:none}
-.shipment-overview .overview-legend li{font-size:12px;min-width:0;overflow-wrap:anywhere}
-.shipment-overview .overview-legend strong::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--chart-swatch);border:1px solid var(--marker);margin-right:6px}
-.shipment-overview .overview-legend span{display:block;color:var(--muted);margin-top:3px}
+.shipment-overview .chart-amount+.chart-amount{margin-top:2px}
 .shipment-overview .sent{--chart-swatch:var(--sent-chart);--marker:var(--sent);--tint:var(--sent-tint);--tint-line:var(--sent-line)}
 .shipment-overview .pending{--chart-swatch:var(--pending-chart);--marker:var(--pending);--tint:var(--pending-tint);--tint-line:var(--pending-line)}
 .shipment-overview .overview-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
@@ -54,10 +45,8 @@
   .shipment-overview .ship-date-field input{width:100%;min-width:0}
   .shipment-overview .ship-filter-apply{flex:1;justify-content:center}
   .shipment-overview .overview-panel,.shipment-overview .overview-metric{padding:12px}
-  .shipment-overview .chart-stage.has-sent-label{grid-template-columns:minmax(0,420px) minmax(78px,24%)}
-  .shipment-overview .chart-stage.has-pending-label{grid-template-columns:minmax(78px,24%) minmax(0,420px)}
-  .shipment-overview .chart-stage.has-sent-label .inside,.shipment-overview .chart-stage.has-pending-label .inside{width:43%}
-  .shipment-overview .chart-stage .inside strong{font-size:clamp(15px,4vw,24px)}
+  .shipment-overview .chart-stage{grid-template-columns:minmax(75px,25%) minmax(0,420px) minmax(75px,25%)}
+  .shipment-overview .chart-callout{gap:3px}
 }
 </style>
 {% endblock %}
@@ -90,38 +79,11 @@
   {% else %}
   <section class="overview-panel" aria-label="Ürün adedine göre dağılım">
     <div><strong>{{ total|floatformat:"0g" }} adet</strong> · Dilim büyüklüğü ürün adedine göre</div>
-    <div class="chart-stage{% if pending.units and not pending.show_inside %} has-pending-label{% endif %}{% if sent.units and not sent.show_inside %} has-sent-label{% endif %}" aria-hidden="true">
-      {% if pending.units and not pending.show_inside %}
-        {% include "reports/shipment_chart_callout.html" with group=pending only %}
-      {% endif %}
-      <div class="chart" style="--start:{{ start_angle }}deg;--extent:{{ sent_extent }}%">
-        {% for group in groups %}
-          {% if group.show_inside %}
-          <div class="inside {{ group.key }}{% if group.is_full %} full{% endif %}">
-            <strong>{{ group.units|floatformat:"0g" }} adet</strong>
-            <div class="share">%{{ group.share|floatformat:"1" }}</div>
-            {% for currency, value in group.amounts %}<div class="amount">{{ value|floatformat:"-2g" }} {% if currency == "TRY" %}TL{% else %}{{ currency }}{% endif %}</div>{% endfor %}
-          </div>
-          {% endif %}
-        {% endfor %}
-      </div>
-      {% if sent.units and not sent.show_inside %}
-        {% include "reports/shipment_chart_callout.html" with group=sent only %}
-      {% endif %}
+    <div class="chart-stage">
+      {% include "reports/shipment_chart_callout.html" with group=pending only %}
+      <div class="chart" aria-hidden="true" style="--start:{{ start_angle }}deg;--extent:{{ sent_extent }}%"></div>
+      {% include "reports/shipment_chart_callout.html" with group=sent only %}
     </div>
-    <ul class="overview-legend">
-      {% for group in groups %}
-      <li class="{{ group.key }}">
-        <strong>{{ group.label }}</strong>
-        <span>{{ group.units|floatformat:"0g" }} adet · %{{ group.share|floatformat:"1" }}</span>
-        {% for currency, value in group.amounts %}
-          <span>{{ value|floatformat:"2g" }} {% if currency == "TRY" %}TL{% else %}{{ currency }}{% endif %}</span>
-        {% empty %}
-          <span>{% if group.units %}Fiyat girilmemiş{% else %}0{% endif %}</span>
-        {% endfor %}
-      </li>
-      {% endfor %}
-    </ul>
   </section>
   <section class="overview-metrics" aria-label="Satış tutarları">
     {% for group in groups %}
