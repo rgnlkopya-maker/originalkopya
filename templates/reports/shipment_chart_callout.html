@@ -1,4 +1,4 @@
-<div class="chart-callout {{ group.key }}{% if not group.units %} is-empty{% endif %}">
+<div class="{% if inside %}chart-label-inside{% else %}chart-callout{% endif %} {{ group.key }}{% if group.is_full %} is-full{% endif %}{% if not group.units %} is-empty{% endif %}">
   <div>
     <h2>{{ group.label }}</h2>
     <strong>{{ group.units|floatformat:"0g" }} adet</strong>

@@ -17,8 +17,16 @@
 .shipment-overview .overview-panel{margin:0 0 14px;padding:16px;text-align:center;background:#fff;border:1px solid #e5e9f2;border-radius:18px;box-shadow:0 5px 22px rgba(30,42,78,.045);color:#26344e}
 .shipment-overview .overview-error{color:#841c29}
 .shipment-overview .chart{position:relative;aspect-ratio:1;width:min(100%,420px);margin:10px auto 14px;border-radius:50%;background:conic-gradient(from var(--start),var(--sent-chart) 0 var(--extent),var(--pending-chart) var(--extent) 100%);box-shadow:inset 0 0 0 1px rgba(38,52,78,.14)}
-.shipment-overview .chart-stage{display:grid;grid-template-columns:minmax(80px,158px) minmax(0,420px) minmax(80px,158px);justify-content:center;align-items:center;margin:14px auto 4px}
+.shipment-overview .chart-stage{display:grid;grid-template-columns:minmax(0,420px);justify-content:center;align-items:center;margin:14px auto 4px}
+.shipment-overview .chart-stage.outside-pending{grid-template-columns:minmax(80px,145px) minmax(0,420px)}
+.shipment-overview .chart-stage.outside-sent{grid-template-columns:minmax(0,420px) minmax(80px,145px)}
 .shipment-overview .chart-stage .chart{margin:0}
+.shipment-overview .chart-label-inside{position:absolute;top:50%;left:var(--label-x);transform:translate(-50%,-50%);width:39%;text-align:center;color:#26344e;font-size:clamp(11px,2.9vw,16px);line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.shipment-overview .chart-label-inside.pending{--label-x:27%}
+.shipment-overview .chart-label-inside.sent{--label-x:73%}
+.shipment-overview .chart-label-inside.is-full{--label-x:50%;width:64%}
+.shipment-overview .chart-label-inside h2{margin:0 0 5px;font-size:clamp(11px,3.2vw,18px);line-height:1.15;font-weight:850}
+.shipment-overview .chart-label-inside strong{display:block}
 .shipment-overview .chart-callout{display:flex;align-items:center;gap:5px;min-width:0;color:#26344e;font-size:clamp(11px,2.9vw,14px);line-height:1.35;text-align:left;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .shipment-overview .chart-callout.pending{flex-direction:row-reverse;text-align:right}
 .shipment-overview .chart-callout::before{content:"";flex:0 0 clamp(7px,2.5vw,23px);border-top:2px solid var(--marker)}
@@ -45,7 +53,8 @@
   .shipment-overview .ship-date-field input{width:100%;min-width:0}
   .shipment-overview .ship-filter-apply{flex:1;justify-content:center}
   .shipment-overview .overview-panel,.shipment-overview .overview-metric{padding:12px}
-  .shipment-overview .chart-stage{grid-template-columns:minmax(75px,25%) minmax(0,420px) minmax(75px,25%)}
+  .shipment-overview .chart-stage.outside-pending{grid-template-columns:minmax(76px,25%) minmax(0,420px)}
+  .shipment-overview .chart-stage.outside-sent{grid-template-columns:minmax(0,420px) minmax(76px,25%)}
   .shipment-overview .chart-callout{gap:3px}
 }
 </style>
@@ -79,10 +88,14 @@
   {% else %}
   <section class="overview-panel" aria-label="Ürün adedine göre dağılım">
     <div><strong>{{ total|floatformat:"0g" }} adet</strong> · Dilim büyüklüğü ürün adedine göre</div>
-    <div class="chart-stage">
-      {% include "reports/shipment_chart_callout.html" with group=pending only %}
-      <div class="chart" aria-hidden="true" style="--start:{{ start_angle }}deg;--extent:{{ sent_extent }}%"></div>
-      {% include "reports/shipment_chart_callout.html" with group=sent only %}
+    <div class="chart-stage{% if pending.share <= 33 %} outside-pending{% endif %}{% if sent.share <= 33 %} outside-sent{% endif %}">
+      {% if pending.share <= 33 %}{% include "reports/shipment_chart_callout.html" with group=pending only %}{% endif %}
+      <div class="chart" style="--start:{{ start_angle }}deg;--extent:{{ sent_extent }}%">
+        {% for group in groups %}
+          {% if group.share > 33 %}{% include "reports/shipment_chart_callout.html" with group=group inside=True only %}{% endif %}
+        {% endfor %}
+      </div>
+      {% if sent.share <= 33 %}{% include "reports/shipment_chart_callout.html" with group=sent only %}{% endif %}
     </div>
   </section>
   <section class="overview-metrics" aria-label="Satış tutarları">
