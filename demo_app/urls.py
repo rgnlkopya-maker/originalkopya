@@ -40,6 +40,7 @@ from core.fair_model_labels_views import fair_model_labels
 from core.assistant_views import assistant_page, assistant_api, assistant_clear, assistant_thread_action
 from core.team_views import employee_detail, user_management_view, preview_user, preview_user_exit
 from core.audit_views import employee_audit_logs
+from core.business_history_views import business_history
 from core.fason_views import fasoncu_raporu, fasoncu_detay
 from core.nakis_views import nakisci_raporu, nakisci_detay
 from core.depo_views import depo_ozet as managed_depo_ozet
@@ -62,6 +63,7 @@ from core.cad_lab_views import cad_lab
 from core.showroom_views import showroom, showroom_v2
 
 urlpatterns = [
+    path("yonetim/degisiklik-gecmisi/", business_history, name="business_history"),
     path("urun-albumu/", gallery_links, name="product_gallery"),
     path("urun-albumu/<int:album_id>/kapak/", gallery_cover_image, name="gallery_cover_image"),
     path("urun-albumu/grup/<int:group_id>/kapak/", gallery_group_cover_image, name="gallery_group_cover_image"),

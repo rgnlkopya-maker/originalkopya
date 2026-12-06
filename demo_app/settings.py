@@ -66,6 +66,7 @@ MIDDLEWARE = [
     "core.notification_read_middleware.NotificationDestinationReadMiddleware",
     "core.performance_middleware.PerformanceMonitorMiddleware",
     "app_settings.middleware.MoliAccessMiddleware",
+    "core.business_history.BusinessHistoryMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]

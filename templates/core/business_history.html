@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block page_title %}<title>Değişiklik Geçmişi | MoliApp</title>{% endblock %}
+{% block content %}
+<style>
+.history-page{max-width:1060px;margin:18px auto 42px;padding:0 12px}.history-page h1{font-size:1.4rem;font-weight:800}.history-note{color:#42516a;font-size:.9rem}.history-filters,.history-row{background:var(--bs-body-bg,#fff);border:1px solid #dce4ef;border-radius:14px;padding:14px;margin-bottom:10px}.history-filters{display:flex;align-items:end;flex-wrap:wrap;gap:9px}.history-filters label{font-size:.82rem;font-weight:700;display:grid;gap:4px}.history-filters .lookup{flex:1 1 220px}.history-row summary{cursor:pointer;line-height:1.55;overflow-wrap:anywhere}.history-row time,.history-row small{display:block;font-size:.8rem;color:#46566e;margin:4px 0}.history-row ul{margin:.65rem 0 0;padding-left:1.2rem;overflow-wrap:anywhere}.history-page nav{display:flex;justify-content:center;gap:14px;margin-top:18px}.history-row p{margin:.45rem 0 0}@media(max-width:540px){.history-filters label{flex:1 1 130px}}
+</style>
+<section class="history-page">
+<h1>Değişiklik Geçmişi</h1>
+<p class="history-note">Yalnızca patron ve müdür hesapları görür. Bu ekran, kayıt başladığından beri izlenen sipariş, üretim, müşteri, föy tahsilatı, kasa ve çek/senet işlemlerini gösterir. Önceden tutulmamış bilgiler geriye dönük görünmez.</p>
+<form class="history-filters" method="get">
+<label class="lookup">Sipariş, kayıt veya hesap<input class="form-control" name="q" value="{{ query }}" type="search"></label>
+<label>İşlem<select class="form-select" name="action">
+<option value="">Tümü</option><option value="added" {% if selected_action == 'added' %}selected{% endif %}>Eklenenler</option><option value="edited" {% if selected_action == 'edited' %}selected{% endif %}>Değiştirilenler</option><option value="deleted" {% if selected_action == 'deleted' %}selected{% endif %}>Silinenler</option>
+</select></label>
+<label>Başlangıç<input class="form-control" name="start" type="date" value="{{ start|date:'Y-m-d' }}"></label>
+<label>Bitiş<input class="form-control" name="end" type="date" value="{{ end|date:'Y-m-d' }}"></label>
+<button class="btn btn-primary" type="submit">Filtrele</button>
+</form>
+{% for entry in entries %}
+<details class="history-row">
+<summary><time datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:"d.m.Y H:i:s" }}</time><strong>{{ entry.actor }}</strong> hesabıyla <strong>{{ entry.record_label }}</strong> {% if entry.action == 'deleted' %}silindi{% elif entry.action == 'added' %}eklendi{% elif entry.fields|length == 1 %}{% with field=entry.fields.0 %}düzenlendi: {{ field.label }} {% if field.private %}değiştirildi{% else %}“{{ field.before }}” yerine “{{ field.after }}” olarak kaydedildi{% endif %}{% endwith %}{% else %}düzenlendi ({{ entry.fields|length }} alan){% endif %}.</summary>
+{% if entry.preview_actor %}<p>İşlem, {{ entry.preview_actor }} için açılan personel görünümünde yapıldı. İşlemi yapan oturum: <strong>{{ entry.actor }}</strong>.</p>{% endif %}
+{% if entry.fields %}<ul>
+{% for field in entry.fields %}
+<li>{% if field.private %}{{ field.label }} değiştirildi; içeriği kayda alınmadı.{% elif entry.action == 'edited' %}{{ field.label }} “{{ field.before }}” yerine “{{ field.after }}” olarak kaydedildi.{% else %}{{ field.label }}: {{ field.after }}{% endif %}</li>
+{% endfor %}
+</ul>{% else %}<p>Bu işlem için ek alan bilgisi yok.</p>{% endif %}
+</details>
+{% empty %}
+<p class="history-row">Bu filtrelere uyan bir işlem kaydı bulunamadı.</p>
+{% endfor %}
+{% if entries.has_other_pages %}
+<nav aria-label="Geçmiş sayfaları">
+{% if entries.has_previous %}<a href="?{{ page_params }}{% if page_params %}&amp;{% endif %}page={{ entries.previous_page_number }}">Önceki</a>{% endif %}
+<span>{{ entries.number }} / {{ entries.paginator.num_pages }}</span>
+{% if entries.has_next %}<a href="?{{ page_params }}{% if page_params %}&amp;{% endif %}page={{ entries.next_page_number }}">Sonraki</a>{% endif %}
+</nav>
+{% endif %}
+</section>
+{% endblock %}

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-{% load access_tags static holiday_tags %}
+{% load access_tags static holiday_tags business_history_tags %}
 {% moli_yilbasi_susu as show_yilbasi_susu %}
 <html lang="tr">
 <head>
@@ -177,6 +177,7 @@
     {% if user.is_superuser or user.moli_access.can_view_attendance %}<li><a href="{% url 'attendance_dashboard' %}" class="dropdown-item {% if request.resolver_match.url_name == 'attendance_dashboard' %}active{% endif %}"><i class="bi bi-clock-history"></i>Puantaj &amp; Mesai</a></li>{% endif %}
     <li><a href="{% url 'moli_3d_showroom' %}" class="dropdown-item {% if request.resolver_match.url_name == 'moli_3d_showroom' %}active{% endif %}"><i class="bi bi-badge-3d"></i>3D Showroom</a></li>
     {% if user|can_archive_documents %}<li><a href="{% url 'document_archive' %}" class="dropdown-item {% if request.resolver_match.url_name == 'document_archive' or request.resolver_match.url_name == 'document_archive_folder' %}active{% endif %}"><i class="bi bi-folder2-open"></i>Evrak Arşivi</a></li>{% endif %}
+    {% can_view_business_history request as show_business_history %}{% if show_business_history %}<li><a href="{% url 'business_history' %}" class="dropdown-item {% if request.resolver_match.url_name == 'business_history' %}active{% endif %}"><i class="bi bi-clock-history"></i>Değişiklik Geçmişi</a></li>{% endif %}
     <li><a href="{% url 'backup_center' %}" class="dropdown-item {% if request.resolver_match.url_name == 'backup_center' %}active{% endif %}"><i class="bi bi-cloud-arrow-up"></i>Yedekleme Merkezi</a></li>
     <li><a href="{% url 'notification_center' %}" class="dropdown-item {% if request.resolver_match.url_name == 'notification_center' %}active{% endif %}"><i class="bi bi-bell"></i>Bildirim Merkezi</a></li>
     <li><a href="{% url 'attendance_device_management' %}" class="dropdown-item {% if request.resolver_match.url_name == 'attendance_device_management' %}active{% endif %}"><i class="bi bi-phone"></i>Cihaz Yönetimi</a></li>

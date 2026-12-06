@@ -11,3 +11,5 @@ class CoreConfig(AppConfig):
         import core.gallery_signals  # Automatically create albums for new products
         import core.signals_qr    # ✅ QR üretimi (post_save)
         import core.manager_notification_signals  # Yönetici operasyon bildirimleri
+        from core.business_history import connect_history_signals
+        connect_history_signals()
