@@ -8,23 +8,22 @@
 .cash-account{display:block;min-width:0;border:1px solid #e4eaf2;background:#fff;border-radius:18px;padding:19px;box-shadow:0 6px 25px #152b4809;color:#24344b;text-decoration:none}
 .cash-account:hover,.cash-account:focus-visible{border-color:#91b5ee;color:#194b83}
 .cash-account[aria-current]{border-color:#93b5ee;background:#f5f9ff}
-.cash-account small,.cash-metrics small{display:block;color:#748299;font-weight:700}
+.cash-account small{display:block;color:#748299;font-weight:700}
 .cash-account strong{display:block;font-size:clamp(18px,1.9vw,25px);margin-top:8px;color:#182c47;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .cash-panel{background:#fff;border:1px solid #e4eaf2;border-radius:18px;box-shadow:0 6px 25px #152b4809;margin-bottom:14px}
 .cash-panel-title{font-size:16px;font-weight:800;color:#203451;margin:0}
-.cash-filter{display:flex;flex-wrap:wrap;align-items:end;gap:9px}
+.cash-filter{display:flex;align-items:end;justify-content:center;gap:9px;margin:0 auto 14px;width:fit-content;max-width:100%}
+.cash-filter>div{min-width:0}
+.cash-filter input[type="date"]{min-width:0;max-width:100%}
+.cash-filter button{flex-shrink:0;white-space:nowrap}
 .cash-page label{display:block;font-size:12px;font-weight:750;color:#57677f;margin-bottom:4px}
-.cash-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid #eef1f6}
-.cash-metrics strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.cash-opening-btn{display:inline-grid;place-items:center;border:1px solid #dae4f4;border-radius:7px;background:#f6f9ff;color:#3266b1;min-width:24px;min-height:24px;line-height:1;padding:0}
-.cash-opening-btn:hover,.cash-opening-btn:focus-visible{background:#e9f1ff;color:#0750ca}
 .cash-entry-btn{font-size:11px;padding:2px 6px;white-space:nowrap}
 .cash-table{border-collapse:collapse;width:100%;min-width:535px}
 .cash-table th{background:#f8fafd;color:#6f7e96;font-size:10px;padding:12px 9px;text-align:left}
 .cash-table td{padding:12px 9px;border-top:1px solid #eef1f6;font-size:12px;overflow-wrap:anywhere}
 .cash-money{font-variant-numeric:tabular-nums;font-weight:750;white-space:nowrap}
 #kasa-hareketleri{scroll-margin-top:80px}
-@media(max-width:700px){#mainContent .cash-title{font-size:21px}.cash-accounts,.cash-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.cash-account{padding:13px 15px}}
+@media(max-width:700px){#mainContent .cash-title{font-size:21px}.cash-accounts{grid-template-columns:repeat(2,minmax(0,1fr))}.cash-account{padding:13px 15px}}
 .cash-book-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:18px}
 .cash-book{display:block;background:#fff;border:1px solid #e4e9f1;border-radius:18px;padding:18px;text-decoration:none!important;color:inherit;box-shadow:0 2px 7px rgba(15,23,42,.04);min-width:0}
 .cash-book:hover,.cash-book:focus-visible{border-color:#cfd7ff;box-shadow:0 8px 24px rgba(15,23,42,.08)}
@@ -73,33 +72,11 @@
     </div>
     {% endfor %}
   </nav>
-  <section class="cash-panel p-3" id="kasa-hareketleri">
-    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
-      <h2 class="cash-panel-title">{% if selected_total.code == 'TRY' %}TL nakit kasa{% else %}{{ selected_total.label }} kasa{% endif %}</h2>
-      <form method="get" class="cash-filter" action="#kasa-hareketleri">
-        {{ day_form.kasa }}{{ day_form.defter }}
-        <div>{{ day_form.gun.label_tag }}{{ day_form.gun }}{{ day_form.gun.errors }}</div>
-        <button class="btn btn-primary" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Göster</button>
-      </form>
-    </div>
-    <div class="cash-metrics">
-      <div>
-        <div class="d-flex align-items-center gap-1">
-          <small>Açılış devri</small>
-          {% if not selected_total.seed_date %}
-          <button type="button" class="cash-opening-btn" data-bs-toggle="modal" data-bs-target="#cash-opening-modal"
-            aria-label="İlk açılış tutarı ekle" title="İlk açılış tutarı ekle"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
-          {% endif %}
-        </div>
-        <strong>{% if selected_total.opening is not None %}{{ selected_total.opening|floatformat:2 }} {{ selected_total.label }}{% else %}—{% endif %}</strong></div>
-      <div><small>Nakit giriş</small>
-        <strong class="text-success">{{ selected_total.in|floatformat:2 }} {{ selected_total.label }}</strong></div>
-      <div><small>Nakit çıkış</small>
-        <strong class="text-danger">{{ selected_total.out|floatformat:2 }} {{ selected_total.label }}</strong></div>
-      <div><small>{% if is_today %}Güncel bakiye{% else %}Gün sonu bakiyesi{% endif %}</small>
-        <strong>{% if selected_total.closing is not None %}{{ selected_total.closing|floatformat:2 }} {{ selected_total.label }}{% else %}—{% endif %}</strong></div>
-    </div>
-  </section>
+  <form method="get" class="cash-filter" action="#kasa-hareketleri" id="kasa-hareketleri">
+    {{ day_form.kasa }}{{ day_form.defter }}
+    <div>{{ day_form.gun.label_tag }}{{ day_form.gun }}{{ day_form.gun.errors }}</div>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Göster</button>
+  </form>
   <section class="cash-panel overflow-hidden">
     <div class="p-3"><h2 class="cash-panel-title">{{ day|date:"d.m.Y" }} · {{ selected_total.label }} kasa hareketleri</h2></div>
     <div class="table-responsive"><table class="cash-table">
@@ -115,26 +92,6 @@
       <button type="button" class="btn btn-outline-primary cash-entry-btn" data-bs-toggle="modal" data-bs-target="#cash-entry-modal"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nakit hareketi ekle</button>
     </footer>
   </section>
-  {% if not selected_total.seed_date or opening_post %}
-  <div class="modal fade" id="cash-opening-modal" tabindex="-1" aria-labelledby="cash-opening-title" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-      <div class="modal-content rounded-4">
-        <div class="modal-header">
-          <h2 class="cash-panel-title" id="cash-opening-title">{{ cashbook_label }} · İlk açılış tutarı ekle</h2>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
-        </div>
-        <div class="modal-body">
-          <form method="post" class="row g-3">
-            {% csrf_token %}<input type="hidden" name="cashbook" value="{{ cashbook }}"><input type="hidden" name="action" value="opening">
-            {{ opening_form.non_field_errors }}
-            {% for field in opening_form %}<div class="col-12">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
-            <div class="col-12"><button class="btn btn-primary" type="submit">Açılışı kaydet</button></div>
-          </form>
-        </div>
-      </div>
-    </div>
-  </div>
-  {% endif %}
   <div class="modal fade" id="cash-entry-modal" tabindex="-1" aria-labelledby="cash-entry-title" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content rounded-4">
@@ -159,9 +116,9 @@
 {% endblock %}
 {% block extra_js %}
 {{ block.super }}
-{% if opening_post or entry_form.errors or open_entry %}
+{% if entry_form.errors or open_entry %}
 <script>
-  const cashInvalidForm = document.getElementById("{% if opening_post %}cash-opening-modal{% else %}cash-entry-modal{% endif %}");
+  const cashInvalidForm = document.getElementById("cash-entry-modal");
   if (cashInvalidForm) bootstrap.Modal.getOrCreateInstance(cashInvalidForm).show();
 </script>
 {% endif %}
