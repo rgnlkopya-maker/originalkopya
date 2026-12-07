@@ -4,10 +4,11 @@ from decimal import Decimal
 
 from django.apps import apps
 from django.db import transaction
-from django.db.models.signals import post_save, pre_delete, pre_save
+from django.db.models.signals import m2m_changed, post_save, pre_delete, pre_save
 
 from .audit_middleware import _should_log
 from .business_history_models import BusinessChange
+from . import business_history_extra as extra
 
 _scope = ContextVar("business_history_scope", default=None)
 
@@ -49,7 +50,8 @@ SPECS = {
     "OrderImage": ("Sipariş görseli", {}),
     "OrderVideo": ("Sipariş videosu", {}),
 }
-_PRIVATE_FIELDS = {"aciklama", "description", "note", "resim"}
+SPECS.update({name: (category, fields) for name, (_, category, fields) in extra.SPECS.items()})
+_PRIVATE_FIELDS = {"aciklama", "description", "note", "resim", "password"}
 _STAGE = {
     "kesim_durum": "Kesim", "dikim_durum": "Dikim", "susleme_durum": "Süsleme",
     "hazir_durum": "Hazır", "sevkiyat_durum": "Sevkiyat", "malzeme_durum": "Malzeme",
@@ -90,13 +92,20 @@ class BusinessHistoryMiddleware:
             return self.get_response(request)
         real = getattr(request, "real_user", request.user)
         preview = _actor(request.user) if getattr(request, "is_user_preview", False) else ""
-        context = {"actor": _actor(real), "preview_actor": preview}
+        context = {"actor": _actor(real), "preview_actor": preview, "request": request, "extra_ids": []}
         token = _scope.set(context)
         try:
             with transaction.atomic():
                 response = self.get_response(request)
-                if response.status_code >= 400 and context.get("saved"):
-                    transaction.set_rollback(True)
+                if transaction.get_rollback():
+                    return response  # A failed database operation already discards its audit rows.
+                if response.status_code >= 400:
+                    if context.get("saved"):
+                        transaction.set_rollback(True)
+                    elif context["extra_ids"]:
+                        BusinessChange.objects.filter(pk__in=context["extra_ids"]).delete()
+                else:
+                    _finish_roles(context)
                 return response
         finally:
             _scope.reset(token)
@@ -110,11 +119,15 @@ def _locked(sender, instance, using):
 
 
 def _before_save(sender, instance, using, raw=False, **kwargs):
-    if _scope.get() is not None and using == "default" and not raw:
+    context = _scope.get()
+    if context is not None and using == "default" and not raw and extra.eligible(sender.__name__, context):
         instance._business_previous = _locked(sender, instance, using)
 
 
 def _display(instance, field, value, reveal=True):
+    formatted = extra.format_value(instance, field, value)
+    if formatted is not None:
+        return formatted
     if value is None or value == "" or value == []:
         return "Boş"
     if field in _PRIVATE_FIELDS:
@@ -150,6 +163,8 @@ def _iso_day(value):
 def _label(instance):
     kind = instance.__class__.__name__
     category = SPECS[kind][0]
+    if kind in extra.SPECS:
+        return extra.label_for(instance)
     if kind == "Order":
         ref = instance.siparis_numarasi or f"#{instance.pk}"
         return ref, f"{ref} numaralı sipariş"
@@ -167,15 +182,18 @@ def _label(instance):
     return f"#{instance.pk}", f"{category} #{instance.pk}"
 
 
-def _write(action, obj, fields, using):
+def _write(action, obj, fields, using, label_override=None):
     context = _scope.get()
-    ref, label = _label(obj)
-    BusinessChange.objects.using(using).create(
+    ref, label = label_override or _label(obj)
+    row = BusinessChange.objects.using(using).create(
         actor=context["actor"], preview_actor=context["preview_actor"],
         category=SPECS[obj.__class__.__name__][0], record_ref=str(ref)[:200],
         record_label=label[:220], action=action, fields=fields,
     )
-    context["saved"] = True
+    if type(obj).__name__ in extra.SPECS:
+        context["extra_ids"].append(row.pk)
+    else:
+        context["saved"] = True
 
 
 def _details(obj, existing=False):
@@ -186,11 +204,69 @@ def _details(obj, existing=False):
     ]
 
 
+def _finish_roles(context):
+    model = apps.get_model(extra.SPECS["User"][0])
+    for pk, before in context.get("roles", {}).items():
+        user = model._base_manager.filter(pk=pk).first()
+        if user is None:
+            continue
+        after = extra.role_names(user)
+        if before != after:
+            _write("edited", user, [{"label": "Rol", "before": before, "after": after}], "default")
+
+
+def _extra_after_save(kind, obj, old, using, created, context):
+    if kind in extra.TRANSFERS:
+        # Only a confirmed transition from an actual send endpoint; never an attempt,
+        # a manual accounting marker, or a reporting page that refreshed status.
+        if obj.status == "SENT" and (old is None or old.status != "SENT"):
+            platform = extra.TRANSFERS[kind] or obj.get_platform_display()
+            ref, label = extra.label_for(obj.invoice)
+            invoice_caption = label.removesuffix(" kaydı")
+            _write("added", obj, [{"label": "Sonuç", "after": "Aktarıldı"}], using,
+                   (ref, f"{invoice_caption} için {platform} aktarım kaydı"))
+        return True
+    if kind == "InstrumentMovement":
+        if created and obj.action in extra.BOOKKEEPING:
+            _write("added", obj, [{"label": "İşlem", "after": extra.BOOKKEEPING[obj.action]}], using)
+        return True
+    if kind in {"InvoiceLine", "StandaloneInvoiceLine"} and not obj.order_id:
+        return True
+    if kind == "AttendanceRecord" and created and not obj.check_in and not obj.check_out and obj.status == "worked":
+        # The edit endpoint creates a placeholder before saving the requested times.
+        return True
+    if created and kind in {"UserAccess", "UserProfile"}:
+        return True  # Default rows are provisioned while opening certain screens.
+    if kind == "UserAccess":
+        fields = extra.permission_changes(old, obj) if old is not None else []
+        if fields:
+            _write("edited", obj, fields, using)
+        return True
+    if kind == "MaterialStockMovement":
+        if created and extra.route(context) == "inventory_cancel_material_movement":
+            # This is the compensating movement, not a second manual stock entry.
+            match = context["request"].resolver_match
+            original = match.kwargs.get("movement_id")
+            ref = f"Stok hareketi #{original or obj.pk}"
+            _, label = extra.label_for(obj)
+            _write("added", obj, [{"label": "İşlem", "after": "Stok hareketi iptal edildi"}] +
+                   [field for field in _details(obj) if field["label"] != "İşlem"], using,
+                   (ref, f"{label} için iptal kaydı"))
+            return True
+        if not created:
+            return True  # Reversal is recorded once, from its compensating movement.
+    return False
+
+
 def _after_save(sender, instance, using, raw=False, created=False, **kwargs):
-    if _scope.get() is None or using != "default" or raw:
+    context = _scope.get()
+    kind = sender.__name__
+    if context is None or using != "default" or raw or not extra.eligible(kind, context):
         return
     old = getattr(instance, "_business_previous", None)
     obj = sender._base_manager.using(using).get(pk=instance.pk)
+    if kind in extra.SPECS and _extra_after_save(kind, obj, old, using, created, context):
+        return
     if created:
         # Order edits already produce separate technical OrderEvent rows. Skip
         # those duplicates, but keep real production events and retail milestones.
@@ -205,6 +281,8 @@ def _after_save(sender, instance, using, raw=False, created=False, **kwargs):
         before, after = getattr(old, field), getattr(obj, field)
         if before == after:
             continue
+        if field == "password" and extra.route(context) not in {"user_management", "employee_detail", "auth_user_change", "auth_user_password_change"}:
+            continue
         if field in _PRIVATE_FIELDS:
             fields.append({"label": label, "private": True})
         else:
@@ -215,7 +293,10 @@ def _after_save(sender, instance, using, raw=False, created=False, **kwargs):
 
 
 def _before_delete(sender, instance, using, origin=None, **kwargs):
-    if _scope.get() is None or using != "default":
+    context = _scope.get()
+    if context is None or using != "default" or not extra.eligible(sender.__name__, context):
+        return
+    if sender.__name__ in {"InvoiceLine", "StandaloneInvoiceLine"} and not instance.order_id:
         return
     # A parent delete already has its own entry. Don't make cascade removals look
     # like separately requested deletes or repeat an entry for each media file.
@@ -231,8 +312,17 @@ def connect_history_signals():
     from product_cards.payment_models import ShowroomPayment
 
     for name in SPECS:
-        sender = ShowroomPayment if name == "ShowroomPayment" else apps.get_model("core", name)
+        if name in extra.SPECS:
+            sender = apps.get_model(extra.SPECS[name][0])
+        elif name == "ShowroomPayment":
+            sender = ShowroomPayment
+        else:
+            sender = apps.get_model("core", name)
         for signal, receiver in ((pre_save, _before_save), (post_save, _after_save),
                                  (pre_delete, _before_delete)):
             signal.connect(receiver, sender=sender, weak=False,
                            dispatch_uid=f"moli_history.{name}.{receiver.__name__}")
+
+    user_model = apps.get_model(extra.SPECS["User"][0])
+    m2m_changed.connect(extra.role_change_pending, sender=user_model.groups.through, weak=False,
+                        dispatch_uid="business_history.user_roles")

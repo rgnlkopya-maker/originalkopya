@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
-from .business_history import can_view_history
+from .business_history import SPECS, can_view_history
 from .business_history_models import BusinessChange
 
 
@@ -31,7 +31,11 @@ def business_history(request):
     action = request.GET.get("action", "")
     start = _day(request.GET.get("start", ""))
     end = _day(request.GET.get("end", ""))
+    categories = sorted({category for category, _ in SPECS.values()})
+    category = request.GET.get("category", "")
     entries = BusinessChange.objects.all()
+    if category in categories:
+        entries = entries.filter(category=category)
     if query:
         entries = entries.filter(Q(actor__icontains=query) | Q(preview_actor__icontains=query) |
                                  Q(record_ref__icontains=query) | Q(record_label__icontains=query))
@@ -46,6 +50,6 @@ def business_history(request):
         params = request.GET.copy()
         params.pop("page", None)
         return render(request, "core/business_history.html", {
-            "entries": page, "query": query, "selected_action": action, "start": start, "end": end,
+            "entries": page, "categories": categories, "selected_category": category, "query": query, "selected_action": action, "start": start, "end": end,
             "page_params": params.urlencode(),
         })

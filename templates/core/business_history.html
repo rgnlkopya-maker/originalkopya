@@ -6,11 +6,14 @@
 </style>
 <section class="history-page">
 <h1>Değişiklik Geçmişi</h1>
-<p class="history-note">Yalnızca patron ve müdür hesapları görür. Bu ekran, kayıt başladığından beri izlenen sipariş, üretim, müşteri, föy tahsilatı, kasa ve çek/senet işlemlerini gösterir. Önceden tutulmamış bilgiler geriye dönük görünmez.</p>
+<p class="history-note">Yalnızca patron ve müdür hesapları görür. Sipariş, üretim, müşteri, kasa ve çek/senet kayıtlarının yanında izlenen personel, puantaj, fatura ve stok işlemlerini de filtreleyebilirsiniz. Her işlem türü, izlemeye alındığı tarihten itibaren görünür.</p>
 <form class="history-filters" method="get">
 <label class="lookup">Sipariş, kayıt veya hesap<input class="form-control" name="q" value="{{ query }}" type="search"></label>
 <label>İşlem<select class="form-select" name="action">
 <option value="">Tümü</option><option value="added" {% if selected_action == 'added' %}selected{% endif %}>Eklenenler</option><option value="edited" {% if selected_action == 'edited' %}selected{% endif %}>Değiştirilenler</option><option value="deleted" {% if selected_action == 'deleted' %}selected{% endif %}>Silinenler</option>
+</select></label>
+<label>Konu<select class="form-select" name="category">
+<option value="">Tümü</option>{% for category in categories %}<option value="{{ category }}" {% if selected_category == category %}selected{% endif %}>{{ category }}</option>{% endfor %}
 </select></label>
 <label>Başlangıç<input class="form-control" name="start" type="date" value="{{ start|date:'Y-m-d' }}"></label>
 <label>Bitiş<input class="form-control" name="end" type="date" value="{{ end|date:'Y-m-d' }}"></label>
