@@ -9,6 +9,8 @@ from django.utils import timezone
 from app_settings.permission_registry import FEATURE_GROUPS
 
 SPECS = {
+    "ShowroomDraft": ("product_cards.ShowroomDraft", "Sipariş föyü", {"status": "Föy durumu"}),
+    "ShipmentPlan": ("planning.ShipmentPlan", "Sevkiyat planı", {"planned_date": "Planlanan gün"}),
     "User": (settings.AUTH_USER_MODEL, "Personel hesabı", {
         "username": "Kullanıcı adı", "is_active": "Hesap durumu",
         "is_staff": "Yönetim paneli erişimi", "is_superuser": "Tam yönetim yetkisi",
@@ -70,6 +72,8 @@ def route(context):
 
 def eligible(kind, context):
     url = route(context)
+    if kind == "ShowroomDraft":
+        return url in {"showroom_draft_action", "showroom_toggle_approval"}
     if kind == "AttendanceRecord":
         return url == "attendance_edit_record"
     if kind == "AttendanceDevice":
@@ -121,6 +125,12 @@ def permission_changes(old, obj):
 
 def label_for(obj):
     kind = type(obj).__name__
+    if kind == "ShowroomDraft":
+        ref = f"Föy #{obj.pk}"
+        return ref, f"{ref} sipariş kaydı"
+    if kind == "ShipmentPlan":
+        ref = obj.order.siparis_numarasi or f"#{obj.order_id}"
+        return ref, f"{ref} numaralı siparişin sevkiyat planı"
     if kind == "User":
         return f"Personel #{obj.pk}", f"{obj.username} adlı personel hesabı"
     if kind in {"AttendanceRecord", "AttendanceDevice", "UserAccess", "UserProfile"}:

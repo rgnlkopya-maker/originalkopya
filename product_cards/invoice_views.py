@@ -1246,7 +1246,8 @@ def standalone_invoice_edit(request, invoice_id=None, proforma=False):
                     ])
                     for oid in new_orders - existing_orders:
                         ShipmentPlan.objects.create(order_id=oid, planned_date=invoice_date, created_by=request.user)
-                    ShipmentPlan.objects.filter(order_id__in=new_orders).update(planned_date=invoice_date)
+                    from core.business_history import update_shipment_plan_dates
+                    update_shipment_plan_dates(ShipmentPlan.objects.filter(order_id__in=new_orders), invoice_date)
             except (ValueError, IntegrityError) as exc:
                 messages.error(request, "Fatura kaydedilemedi: " + str(exc))
                 return redirect("standalone_invoice_edit", invoice_id=invoice.pk) if invoice else redirect("standalone_invoice_create")

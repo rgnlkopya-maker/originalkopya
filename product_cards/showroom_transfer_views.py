@@ -354,6 +354,8 @@ def _showroom_transfer_create_impl(request, draft_id):
         draft.orders_created = True
         draft.save(update_fields=["status", "orders_created", "updated_at"])
         remaining = remaining_before - created
+        from core.business_history import record_folio_order_batch
+        record_folio_order_batch(draft, created, remaining)
 
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return JsonResponse({"ok": True, "created": created, "remaining": remaining})

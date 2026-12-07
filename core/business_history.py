@@ -215,7 +215,50 @@ def _finish_roles(context):
             _write("edited", user, [{"label": "Rol", "before": before, "after": after}], "default")
 
 
+def record_deleted_folio(draft):
+    """Record a user-requested deletion, not automatic empty-editor cleanup."""
+    if _scope.get() is not None:
+        _write("deleted", draft, _details(draft, existing=True), "default")
+
+
+def record_folio_order_batch(draft, created, remaining):
+    """A transfer can span several requests; log each committed, nonempty batch."""
+    if _scope.get() is None or created <= 0:
+        return
+    ref, _ = extra.label_for(draft)
+    _write("added", draft, [
+        {"label": "Bu işlemde oluşturulan sipariş", "after": str(created)},
+        {"label": "Föyden toplam oluşturulan sipariş", "after": str(draft.order_links.count())},
+        {"label": "Föyde aktarılmayı bekleyen sipariş", "after": str(remaining)},
+    ], "default", (ref, f"{ref} için {created} siparişlik oluşturma kaydı"))
+
+
+def update_shipment_plan_dates(queryset, planned_date):
+    """Preserve the bulk invoice update and also record each date that really moved."""
+    if _scope.get() is None or queryset.db != "default":
+        return queryset.update(planned_date=planned_date)
+    with transaction.atomic():
+        changed = list(queryset.exclude(planned_date=planned_date).select_related("order")
+                       .select_for_update(of=("self",)).order_by("pk"))
+        count = queryset.update(planned_date=planned_date)
+        for plan in changed:
+            _write("edited", plan, [{
+                "label": "Planlanan gün",
+                "before": _display(plan, "planned_date", plan.planned_date),
+                "after": _display(plan, "planned_date", planned_date),
+            }], "default")
+        return count
+
+
 def _extra_after_save(kind, obj, old, using, created, context):
+    if kind == "ShowroomDraft":
+        if not created and old is not None and old.status != obj.status and (
+            obj.status == "APPROVED" or obj.status == "PENDING" and old.status in {"APPROVED", "TRANSFERRED"}
+        ):
+            _write("edited", obj, [{
+                "label": "Föy durumu", "before": old.get_status_display(), "after": obj.get_status_display(),
+            }], using)
+        return True
     if kind in extra.TRANSFERS:
         # Only a confirmed transition from an actual send endpoint; never an attempt,
         # a manual accounting marker, or a reporting page that refreshed status.
@@ -296,6 +339,8 @@ def _before_delete(sender, instance, using, origin=None, **kwargs):
     context = _scope.get()
     if context is None or using != "default" or not extra.eligible(sender.__name__, context):
         return
+    if sender.__name__ == "ShowroomDraft":
+        return  # Explicit deletes are handled by the folio action, not by editor cleanup.
     if sender.__name__ in {"InvoiceLine", "StandaloneInvoiceLine"} and not instance.order_id:
         return
     # A parent delete already has its own entry. Don't make cascade removals look

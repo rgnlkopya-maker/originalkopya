@@ -386,10 +386,13 @@ def _build_payment_rows(draft, raw_payments):
     return rows
 
 
-def _delete_draft_safely(draft):
+def _delete_draft_safely(draft, *, explicit=False):
     ShowroomPayment.objects.filter(draft=draft).delete()
     ShowroomDraftItem.objects.filter(draft=draft).delete()
-    ShowroomDraft.objects.filter(pk=draft.pk).delete()
+    _, deleted = ShowroomDraft.objects.filter(pk=draft.pk).delete()
+    if explicit and deleted.get(ShowroomDraft._meta.label, 0):
+        from core.business_history import record_deleted_folio
+        record_deleted_folio(draft)
 
 def _showroom_page_context(request):
     settings=PriceListSettings.get_solo()
@@ -546,7 +549,7 @@ def showroom_draft_action(request):
                 if not draft: return JsonResponse({"ok":False,"message":"Açık bir Föy bulunmuyor."},status=400)
                 if action!="delete" and not draft.items.exists() and not draft.import_pending_items: return JsonResponse({"ok":False,"message":"Boş Föy kaydedilemez."},status=400)
                 if action=="delete":
-                    _delete_draft_safely(draft)
+                    _delete_draft_safely(draft, explicit=True)
                     return JsonResponse({"ok":True,"message":"Taslak silindi."})
                 old_status=draft.status
                 draft.status="PENDING" if action=="save_draft" else "APPROVED"; draft.save(update_fields=["status","updated_at"])
@@ -564,7 +567,7 @@ def showroom_draft_action(request):
             if action=="delete_saved":
                 draft_id=payload.get("draft_id"); target=ShowroomDraft.objects.filter(id=draft_id,created_by=request.user,status__in=["PENDING","APPROVED","TRANSFERRED"]).first()
                 if not target: return JsonResponse({"ok":False,"message":"Föy bulunamadı."},status=404)
-                _delete_draft_safely(target)
+                _delete_draft_safely(target, explicit=True)
                 return JsonResponse({"ok":True,"message":"Föy silindi."})
         return JsonResponse({"ok":False,"message":"İşlem geçersiz."},status=400)
     except Exception as exc:
