@@ -526,6 +526,16 @@
                 </div>
                 {% endif %}
                 {% if production_sections.ship %}
+                {% if user|shipping_boxes_allowed %}
+                {% with item=order.shipping_box_item %}
+                <div class="stage-actions embellish-row">
+                    {% if item %}<a class="soft-btn btn-soft-success" href="{% url 'shipping_box_detail' item.box_id %}">📦 {{ item.box.display_name }}{% if item.box.closed_at %} · Kapalı{% endif %}</a>{% endif %}
+                    {% if order.is_active and not order.production_locked and not item.box.closed_at %}
+                    <a class="soft-btn btn-soft-info" href="{% url 'shipping_box_pick' order.pk %}">{% if item %}Koli Değiştir{% else %}📦 Kolide{% endif %}</a>
+                    {% endif %}
+                </div>
+                {% endwith %}
+                {% endif %}
                 <div class="stage-actions embellish-row"{% if order.production_locked %} inert{% endif %}>
                     {% if order.invoice_shipment_locked %}
                     <button type="button" class="soft-btn btn-soft-dark" disabled>🔒 {{ order.invoice_shipment_release_on|date:"d.m.Y" }} tarihine kadar sevk edilemez</button>

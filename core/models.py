@@ -998,3 +998,20 @@ class CashOpeningBalance(models.Model):
 
 # Register the self-contained retail models with Django.
 from .retail_models import RetailActivity, RetailDress, RetailRecord
+
+
+class ShippingBox(models.Model):
+    """Packing only; a closed box is not a shipment or an invoice."""
+    number = models.CharField(max_length=32, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def display_name(self):
+        return f"Koli {self.number}" if self.number else f"Koli #{self.pk}"
+
+
+class ShippingBoxItem(models.Model):
+    box = models.ForeignKey(ShippingBox, on_delete=models.PROTECT, related_name="items")
+    order = models.OneToOneField(Order, on_delete=models.CASCADE, related_name="shipping_box_item")
+    packed_at = models.DateTimeField(auto_now=True)

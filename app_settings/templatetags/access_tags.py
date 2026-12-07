@@ -98,3 +98,9 @@ def sewing_panels():
 def production_substage_event_label(event):
     return (sewing_substage_label(event.stage, event.value, event.aciklama)
             or embellishment_label(event.stage, event.value, event.aciklama))
+
+
+@register.filter
+def shipping_boxes_allowed(user):
+    from core.shipping_box_views import can_use_shipping_boxes
+    return can_use_shipping_boxes(user)
