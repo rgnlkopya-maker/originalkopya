@@ -795,6 +795,9 @@
 #moliSmartRetry:not([hidden]){display:block;margin-top:10px}
 @media(max-width:800px){.moli-folio-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#showroomSheet .moli-folio-head{padding:14px!important}.moli-folio-fields{grid-template-columns:minmax(0,1fr)}.moli-folio-top .moli-folio-primary,.moli-folio-dialog .moli-folio-primary{width:100%}}
+
+/* First tap opens the size list; the search field is tappable once open. */
+#showroomAddModal .select2.folio-size-manual-focus:not(.select2-container--open) .select2-search__field{pointer-events:none}
 </style>
 {% endblock %}
 
@@ -870,7 +873,23 @@ document.addEventListener('DOMContentLoaded',function(){
   renderPricingRows();renderPayments();renderSummary();renderTotals();const cb=sheet.querySelector('#sheetCollectedBottom'),rb=sheet.querySelector('#sheetRemainingBottom');if(cb)cb.textContent='- '+money(collectedTotal());if(rb)rb.textContent=money(Math.max(0,grandTotal()-collectedTotal()));
  }
  function syncPaymentFromDom(row){const i=parseInt(row.dataset.paymentIndex);if(Number.isNaN(i)||!showroomPayments[i])return;showroomPayments[i]={entry_type:row.querySelector('.payment-type').value,method:row.querySelector('.payment-method').value,amount:row.querySelector('.payment-amount').value,payment_date:row.querySelector('.payment-date').value,due_date:row.querySelector('.payment-due').value,note:row.querySelector('.payment-note-input').value};}
- function initSelects(scope){if(window.jQuery&&$.fn.select2){$(scope).find('.renk-select').each(function(){if($(this).hasClass('select2-hidden-accessible'))$(this).select2('destroy');$(this).select2({placeholder:'Renk seçiniz',allowClear:true,width:'100%',dropdownParent:$(modalEl)});});$(scope).find('.beden-select').each(function(){if($(this).hasClass('select2-hidden-accessible'))$(this).select2('destroy');$(this).select2({placeholder:'Beden seçiniz',allowClear:true,closeOnSelect:false,width:'100%',dropdownParent:$(modalEl)});$(this).off('select2:select.showroomClose').on('select2:select.showroomClose',function(e){let values=$(this).val()||[];if(e.params.data.id===CUSTOMER_BASE_PRICE_SIZE)values=[CUSTOMER_BASE_PRICE_SIZE];else values=values.filter(value=>value!==CUSTOMER_BASE_PRICE_SIZE);$(this).val(values).trigger('change.select2');$(this).select2('close');});});}}
+ function protectIPhoneSizeSearch(select){
+   if(!/iPhone|iPod/i.test(navigator.userAgent||''))return;
+   const instance=$(select).data('select2'),search=instance?.selection?.$search,container=instance?.$container;
+   if(!search?.length||!container?.length)return;
+   container.addClass('folio-size-manual-focus');
+   // Select2 4.1 focuses its inline textarea on open/close via jQuery.
+   // Skip only that instance's synthetic focus; a direct tap or keyboard focus still works.
+   const originalTrigger=search.trigger;
+   search.trigger=function(type,...args){
+     if(type==='focus')return this;
+     return originalTrigger.call(this,type,...args);
+   };
+   search.on('click.folioSizeManualFocus',function(event){
+     if(container.hasClass('select2-container--open'))event.stopPropagation();
+   });
+ }
+ function initSelects(scope){if(window.jQuery&&$.fn.select2){$(scope).find('.renk-select').each(function(){if($(this).hasClass('select2-hidden-accessible'))$(this).select2('destroy');$(this).select2({placeholder:'Renk seçiniz',allowClear:true,width:'100%',dropdownParent:$(modalEl)});});$(scope).find('.beden-select').each(function(){if($(this).hasClass('select2-hidden-accessible'))$(this).select2('destroy');$(this).select2({placeholder:'Beden seçiniz',allowClear:true,closeOnSelect:false,width:'100%',dropdownParent:$(modalEl)});protectIPhoneSizeSearch(this);$(this).off('select2:select.showroomClose').on('select2:select.showroomClose',function(e){let values=$(this).val()||[];if(e.params.data.id===CUSTOMER_BASE_PRICE_SIZE)values=[CUSTOMER_BASE_PRICE_SIZE];else values=values.filter(value=>value!==CUSTOMER_BASE_PRICE_SIZE);$(this).val(values).trigger('change.select2');$(this).select2('close');});});}}
  function addRow(data){const card=document.createElement('div');card.className='showroom-row-card';card.dataset.index=rowIndex++;card.innerHTML=`<div class="showroom-row-grid"><div><label>Renk</label><select class="form-select renk-select">${colorOptions}</select></div><div><label>Beden</label><select class="form-select beden-select" multiple>${sizeOptionsFor(data)}</select></div><div><label>Adet</label><input type="number" min="1" value="${data?escapeHtml(data.adet):1}" class="form-control showroom-qty"></div><div><label>Açıklama</label><input type="text" class="form-control showroom-description" placeholder="Opsiyonel" value="${data?escapeHtml(data.aciklama):''}"></div><button type="button" class="btn btn-danger showroom-row-delete">Sil</button></div>`;rows.appendChild(card);initSelects(card);if(data){const c=card.querySelector('.renk-select'),s=card.querySelector('.beden-select');
   const rememberedColor=String(data.renk||'');
   if(rememberedColor&&![...c.options].some(o=>o.value===rememberedColor)){const o=new Option('⚠ Eşleşmedi: '+rememberedColor,rememberedColor);c.add(o);c.dataset.unmatched='1';}
