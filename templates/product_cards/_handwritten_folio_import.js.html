@@ -2,29 +2,29 @@
 // Smart folio: read -> human review -> explicit apply to the EXISTING editor.
 // A model output never modifies orders, prices or the active draft by itself.
 if (!EDIT_MODE) {
- const host=sheet.querySelector('.showroom-sheet-head');
- const toolbar=document.createElement('div');
- toolbar.className='moli-smart-folio-action';
- toolbar.style.cssText='grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:11px 13px;margin:0 0 17px;background:#f8faff;border:1px solid #e4eaf5;border-radius:11px';
- toolbar.innerHTML='<div style="flex:1 1 260px"><div style="font-size:14px;font-weight:800;color:#24396d">Orijinal Föyden Aktar</div><div style="font-size:12px;color:#65738e;margin-top:4px">Birden fazla fotoğraf yükleyin. Okunan bilgileri kontrol edin.</div><span role="status" id="moliSmartStatus" aria-live="polite" style="display:block;margin-top:5px;color:#53627b;font-size:12px"></span></div><button type="button" id="moliSmartRead" style="display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:10px 15px;background:#293e86;color:#fff;border:1px solid #293e86;border-radius:11px;font-size:13px;font-weight:750;cursor:pointer"><i class="bi bi-camera" aria-hidden="true" style="font-size:17px"></i><span>Fotoğraf Yükle ve Oku</span></button><input type="file" id="moliSmartPhoto" accept="image/*,.heic,.heif,.tif,.tiff" multiple style="display:none">';
- const headingBlock=host.querySelector('.smart-folio-heading-block');
- const intro=host.querySelector('.showroom-sheet-intro');
- const heading=host.querySelector('.showroom-sheet-title');
- if(headingBlock)headingBlock.insertAdjacentElement('afterend',toolbar);
- else if(intro)intro.insertAdjacentElement('afterend',toolbar);
- else if(heading)heading.insertAdjacentElement('afterend',toolbar);
- else host.prepend(toolbar);
- // Counters belong beneath "Siparişi Alan" in the dedicated side stack.
- const counters=host.querySelector('.showroom-summary-wrap');
- const sideStack=host.querySelector('.smart-folio-side-stack');
- if(counters&&sideStack&&counters.parentElement!==sideStack)sideStack.appendChild(counters);
- const config=document.createElement('div');
- config.className='moli-reader-config';
- config.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;font-size:11px;color:#53627b;margin-top:1px';
- config.innerHTML='<label>Okuma modeli <select id="moliReaderModel" style="border:1px solid #d6deea;border-radius:7px;background:#fff;padding:5px"><option value="gpt-6-astra">Astra · ayrıntılı model</option><option value="gpt-6.1-sol">Sol · hız testi</option></select></label><label>Görüntü yöntemi <select id="moliReaderMode" style="border:1px solid #d6deea;border-radius:7px;background:#fff;padding:5px"><option value="standard">Standart · tek tam görüntü</option><option value="detailed">Detaylı · 3 okuma görüntüsü</option></select></label><span>Orijinal fotoğraf değiştirilmez. Otomatik tekrar yapılmaz.</span>';
- toolbar.appendChild(config);
+ const host=sheet.querySelector('.moli-folio-top');
+ const feedback=sheet.querySelector('.moli-folio-feedback');
+ const openImport=document.createElement('button');
+ openImport.type='button';openImport.className='moli-folio-primary';
+ openImport.id='moliFolioImportOpen';
+ openImport.setAttribute('aria-haspopup','dialog');
+ openImport.setAttribute('aria-controls','moliFolioImportDialog');
+ openImport.innerHTML='<i class="bi bi-camera" aria-hidden="true"></i> Orijinal Föyden Aktar';
+ host.appendChild(openImport);
+ const toolbar=document.createElement('dialog');
+ toolbar.id='moliFolioImportDialog';toolbar.className='moli-folio-dialog';
+ toolbar.setAttribute('aria-labelledby','moliFolioImportTitle');
+ toolbar.innerHTML='<div class="moli-folio-dialog-head"><h4 id="moliFolioImportTitle">Orijinal Föyden Aktar</h4><button type="button" class="moli-folio-close" id="moliFolioImportClose">Kapat</button></div>'
+  +'<p>Bir veya birden fazla föy fotoğrafı seç. Okunan bilgileri kaydetmeden önce kontrol edebilirsin.</p>'
+  +'<div class="moli-reader-config"><label>Okuma modeli <select id="moliReaderModel"><option value="gpt-6-astra">Astra · ayrıntılı model</option><option value="gpt-6.1-sol">Sol · hız testi</option></select></label>'
+  +'<label>Görüntü yöntemi <select id="moliReaderMode"><option value="standard">Standart · tek tam görüntü</option><option value="detailed">Detaylı · 3 okuma görüntüsü</option></select></label><span>Orijinal fotoğraf değiştirilmez. Otomatik tekrar yapılmaz.</span></div>'
+  +'<button type="button" id="moliSmartRead" class="moli-folio-primary"><i class="bi bi-camera" aria-hidden="true"></i> Fotoğraf Yükle ve Oku</button>'
+  +'<input type="file" id="moliSmartPhoto" accept="image/*,.heic,.heif,.tif,.tiff" multiple hidden><p role="status" id="moliSmartStatus" aria-live="polite"></p>';
+ sheet.appendChild(toolbar);
  const start=toolbar.querySelector('#moliSmartRead'),file=toolbar.querySelector('#moliSmartPhoto'),status=toolbar.querySelector('#moliSmartStatus');
  const modelSelect=toolbar.querySelector('#moliReaderModel'),modeSelect=toolbar.querySelector('#moliReaderMode');
+ openImport.addEventListener('click',()=>{if(!toolbar.open){toolbar.showModal();start.focus();}});
+ toolbar.querySelector('#moliFolioImportClose').addEventListener('click',()=>toolbar.close());
  const normalize=x=>String(x??'').trim().toLocaleLowerCase('tr-TR').replace(/\s+/g,' ');
  const num=x=>(x===null||x===undefined||x==='')?null:Number(x);
  const esc=x=>escapeHtml(String(x??''));
@@ -151,7 +151,13 @@ if (!EDIT_MODE) {
        for(const key of Object.keys(timing))timing[key]+=Number((p.timing||{})[key]||0);
      });
      review={data:mergePages(pages),files:state.photos,fileName:state.photos.map(p=>p.name).join(', '),model:pages[0].model||modelSelect.value,usage,timing,readMode:state.photos.length===1?modeSelect.value:'standard'};
+     const importWasOpen=toolbar.open;
+     if(importWasOpen)toolbar.close();
      displayReview();
+     if(importWasOpen){
+       const title=sheet.querySelector('#moliSmartReview h4');
+       if(title){title.tabIndex=-1;title.focus({preventScroll:true});}
+     }
      status.textContent=state.photos.length+' sayfa '+Math.round((performance.now()-started)/1000)+' saniyede okundu. Tüm satırları kontrol edin.';
      batchState=null;
    }catch(e){
@@ -232,7 +238,7 @@ if (!EDIT_MODE) {
     tr.appendChild(field('quantity','number'));tr.appendChild(field('unit_price','number'));tr.appendChild(field('written_line_total','number'));tr.appendChild(field('description'));
     tbody.appendChild(tr);recompute();tr.querySelector('input')?.focus();
   };
-  panel.querySelector('#moliSmartDiscard').onclick=()=>{review=null;panel.remove();clearPhoto();status.textContent='İnceleme kapatıldı; föy değiştirilmedi.';};
+  panel.querySelector('#moliSmartDiscard').onclick=()=>{review=null;panel.remove();clearPhoto();status.textContent=feedback.textContent='İnceleme kapatıldı; föy değiştirilmedi.';};
   panel.addEventListener('input',recompute);
   panel.addEventListener('change',recompute);
   panel.querySelector('#moliSmartApply').onclick=applyReviewed;
@@ -324,7 +330,7 @@ if (!EDIT_MODE) {
   previousBalance=0;folioAdjustmentTarget='';
   renderSheet();scheduleSave();
   const remaining=window.__moliSmartIssues().length;
-  status.textContent=v.qtySum+' adet föye aktarıldı. '+(remaining?remaining+' alanı föyde düzenleyin.':'Bilgileri kontrol edin.')+' Orijinal fotoğraflar föy kaydedilince arşive eklenecek.';
+  status.textContent=feedback.textContent=v.qtySum+' adet föye aktarıldı. '+(remaining?remaining+' alanı föyde düzenleyin.':'Bilgileri kontrol edin.')+' Orijinal fotoğraflar föy kaydedilince arşive eklenecek.';
   panel.remove();clearPhoto();review=null;
  }
 }

@@ -29,8 +29,94 @@
 #showroomSheet .showroom-customer-inline{display:block!important;min-width:0!important}
 #showroomSheet .showroom-customer-inline .showroom-customer{width:100%!important}
 
+
+/* Only the Moli folio product picker. Keep the existing controls and actions. */
+#showroomAddModal{--bfp-unit:16px;--bfp-gap:14px;--bfp-margin:12px;color:#182943}
+#showroomAddModal.showroom-phone-layout{--bfp-unit:max(16px,3.8vw);--bfp-gap:max(12px,3vw);--bfp-margin:max(8px,2vw)}
+#showroomAddModal .modal-dialog,#showroomAddModal.showroom-phone-layout .modal-dialog{
+  width:min(680px,calc(100% - var(--bfp-margin) * 2))!important;max-width:none!important;
+  height:calc(100vh - var(--bfp-margin) * 2)!important;height:calc(100dvh - var(--bfp-margin) * 2)!important;
+  min-height:0!important;margin:var(--bfp-margin) auto!important
+}
+#showroomAddModal.showroom-phone-layout .modal-dialog{width:calc(100% - var(--bfp-margin) * 2)!important}
+#showroomAddModal .modal-content,#showroomAddModal.showroom-phone-layout .modal-content{
+  height:auto!important;max-height:100%!important;border-radius:var(--bfp-gap)!important;
+  border:1px solid #e0e6ef;box-shadow:0 16px 48px #17294330;font-size:var(--bfp-unit)
+}
+#showroomAddModal .modal-header{padding:var(--bfp-gap);gap:var(--bfp-gap);border-bottom:1px solid #e6ebf3}
+#showroomAddModal .modal-title{margin:0;color:#182943;font-size:1.18em;font-weight:800}
+#showroomAddModal .modal-body{padding:var(--bfp-gap);overscroll-behavior:contain;background:#f7f9fe}
+#showroomAddModal .showroom-product-field{position:relative;margin-bottom:var(--bfp-gap);width:100%}
+#showroomAddModal .form-label,#showroomAddModal .showroom-row-grid label{display:block;margin:0 0 .3em;color:#33445f;font-size:.88em;font-weight:750}
+#showroomAddModal #showroomProductCode,#showroomAddModal .showroom-row-grid input,
+#showroomAddModal .select2-container .select2-selection{
+  width:100%!important;min-width:0!important;min-height:2.75em!important;padding:.38em .6em!important;
+  border:1px solid #c1cde0!important;border-radius:.55em!important;background:#fff!important;color:#1b2f4e!important;
+  font-size:var(--bfp-unit)!important;box-shadow:none!important
+}
+#showroomAddModal .select2-container .select2-selection__rendered,#showroomAddModal .select2-search__field,
+#showroomAddModal .select2-results__option{color:#344562;font-size:var(--bfp-unit)!important}
+#showroomAddModal .select2-selection--single .select2-selection__rendered{padding-left:0}
+#showroomAddModal .select2-selection__placeholder,#showroomAddModal .select2-search__field::placeholder,
+#showroomAddModal input::placeholder{color:#52617a;opacity:1}
+#showroomAddModal .select2-results__option--highlighted[aria-selected]{color:#fff}
+#showroomAddModal.showroom-phone-layout .showroom-product-menu,#showroomAddModal .showroom-product-menu{
+  position:relative!important;inset:auto!important;max-height:10em!important;margin-top:.3em;box-shadow:none!important
+}
+#showroomAddModal .showroom-product-option,#showroomAddModal .showroom-product-empty{
+  min-height:2.75em;padding:.45em .65em;font-size:var(--bfp-unit)!important
+}
+#showroomAddModal .showroom-row-card{
+  margin:0 0 .65em;padding:.75em;border:1px solid #dbe4f0;border-radius:.8em;box-shadow:none
+}
+#showroomAddModal .showroom-row-grid,#showroomAddModal.showroom-phone-layout .showroom-row-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:.6em .7em!important;align-items:start!important
+}
+#showroomAddModal .showroom-row-grid>div{min-width:0}
+#showroomAddModal .showroom-row-delete,#showroomAddModal.showroom-phone-layout .showroom-row-delete{
+  grid-column:1/-1!important;justify-self:end;width:auto!important;height:auto!important;min-height:2.5em;
+  padding:.32em .72em;background:#fff!important;border:1px solid #e4cdcf!important;color:#962c34!important;
+  font-size:.88em!important;border-radius:.5em!important
+}
+#showroomAddModal .bfp-extra{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.6em 1em}
+#showroomAddModal .bfp-manage{flex:1 1 auto;min-width:0}
+#showroomAddModal .bfp-manage summary{width:max-content;max-width:100%;padding:.54em 0;color:#42587e;font-size:.89em;font-weight:700;cursor:pointer}
+#showroomAddModal .showroom-manage-row{gap:.35em;margin:.25em 0 0!important}
+#showroomAddModal .manage-btn{font-size:.85em;min-height:2.6em}
+#showroomAddModal #showroomAddRow{background:#fff;border:1px solid #aebfdf;color:#2a4280;font-weight:750;margin:0!important}
+#showroomAddModal .modal-footer{position:relative;flex-wrap:nowrap;gap:.55em;margin:0;padding:calc(var(--bfp-gap) * .8) var(--bfp-gap) max(var(--bfp-gap),env(safe-area-inset-bottom));box-shadow:none}
+#showroomAddModal .modal-footer>*{margin:0}
+#showroomAddModal #showroomAddRow,#showroomAddModal .modal-footer .btn{
+  font-size:.95em;min-height:2.8em;padding:.45em .8em;border-radius:.53em
+}
+#showroomAddModal .bfp-close{border:1px solid #c1cde0;background:#fff;color:#344562}
+#showroomAddModal #showroomSaveItem{flex:1;max-width:18em;background:#293e86!important;color:#fff!important;border:1px solid #293e86!important;font-weight:800}
+#showroomAddModal #showroomSaveItem:hover{background:#203473!important}
+#showroomAddModal :is(button,summary,input):focus-visible{outline:2px solid #5174b5;outline-offset:2px}
 </style>
-<div class="modal fade" id="showroomAddModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content showroom-modal-content"><div class="modal-header"><div><div class="small text-muted">SİPARİŞ FÖYÜ</div><h5 class="modal-title mb-0">Föye Ürün Ekle</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="row g-3 mb-3"><div class="col-md-6 showroom-product-field"><label class="form-label">Ürün Kodu</label><input id="showroomProductCode" type="text" class="form-control" autocomplete="off" readonly><div id="showroomProductMenu" class="showroom-product-menu"></div></div></div><div class="showroom-manage-row mb-3"><button type="button" class="manage-btn" data-bs-toggle="modal" data-bs-target="#renkModal">🎨 Renk Yönet</button><button type="button" class="manage-btn" data-bs-toggle="modal" data-bs-target="#bedenModal">👕 Beden Yönet</button></div><div id="showroomRows"></div><button type="button" id="showroomAddRow" class="btn btn-success mt-2">+ Satır Ekle</button></div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Kapat</button><button type="button" id="showroomSaveItem" class="btn btn-primary">Föye Ekle</button></div></div></div></div>
+<div class="modal fade" id="showroomAddModal" tabindex="-1" aria-labelledby="moliFolioProductTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content showroom-modal-content">
+    <div class="modal-header"><h5 id="moliFolioProductTitle" class="modal-title">Föye Ürün Ekle</h5></div>
+    <div class="modal-body">
+      <div class="showroom-product-field">
+        <label for="showroomProductCode" class="form-label">Ürün Kodu</label>
+        <input id="showroomProductCode" type="text" class="form-control" placeholder="Ürün kodu ara" autocomplete="off" readonly>
+        <div id="showroomProductMenu" class="showroom-product-menu"></div>
+      </div>
+      <div id="showroomRows"></div>
+      <div class="bfp-extra">
+        <button type="button" id="showroomAddRow" class="btn btn-success">+ Satır Ekle</button>
+        <details class="bfp-manage"><summary>Ürün seçeneklerini yönet</summary>
+          <div class="showroom-manage-row">
+            <button type="button" class="manage-btn" data-bs-toggle="modal" data-bs-target="#renkModal">Renk Yönet</button>
+            <button type="button" class="manage-btn" data-bs-toggle="modal" data-bs-target="#bedenModal">Beden Yönet</button>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-light bfp-close" data-bs-dismiss="modal">Kapat</button><button type="button" id="showroomSaveItem" class="btn btn-primary">Föye Ekle</button></div>
+  </div></div>
+</div>
 
 <div class="modal fade showroom-customer-modal" id="showroomCustomerModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content"><form id="showroomCustomerForm"><div class="modal-header"><div><h5 class="modal-title">Yeni Müşteri Ekle</h5><div class="small text-muted">Bu müşteri Müşteriler ve Yeni Sipariş Gir ekranlarında da aynı kayıt olarak görünecek.</div></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="showroom-customer-form-grid"><div class="showroom-customer-section">Temel Bilgiler</div><div class="showroom-customer-field"><label>Müşteri / Firma Adı</label><input name="ad" required autocomplete="off"></div><div class="showroom-customer-field"><label>Yetkili Kişi</label><input name="yetkili_kisi"></div><div class="showroom-customer-field"><label>Telefon</label><input name="telefon" inputmode="tel"></div><div class="showroom-customer-field"><label>İkinci Telefon</label><input name="telefon_2" inputmode="tel"></div><div class="showroom-customer-field"><label>E-posta</label><input type="email" name="email"></div><div class="showroom-customer-field"><label>Ülke</label><input name="ulke"></div><div class="showroom-customer-field full"><label>Çalıştığı Dış Ticaret Firması</label><input name="dis_ticaret_firmasi"></div><div class="showroom-customer-section">Adresler</div><div class="showroom-customer-field full"><label>Adres</label><textarea name="adres"></textarea></div><div class="showroom-customer-field"><label>Teslimat Adresi</label><textarea name="teslimat_adresi"></textarea></div><div class="showroom-customer-field"><label>Fatura Adresi</label><textarea name="fatura_adresi"></textarea></div><div class="showroom-customer-section">Müşteri Notları</div><div class="showroom-customer-field full"><label>Notlar</label><textarea name="notlar"></textarea></div></div></div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Vazgeç</button><button type="submit" class="btn btn-primary showroom-customer-save"><i class="bi bi-check2 me-1"></i>Müşteriyi Kaydet</button></div></form></div></div></div>
 
