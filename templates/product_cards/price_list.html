@@ -28,8 +28,8 @@
 <header class="foy-home-head"><h2>Akıllı Sipariş Föyü</h2><p>Yeni bir föy aç veya kayıtlı föylerine dön.</p></header>
 <div class="price-actions foy-home-actions">
   <button type="button" id="showroomCreateBtn" class="showroom-create-btn foy-home-action foy-home-action--primary"><strong>Yeni Sipariş Föyü Aç</strong><small>Ürün ve sipariş bilgilerini gir</small></button>
-  <a id="showroomDraftsBtn" class="showroom-create-btn foy-home-action" href="{% url 'showroom_drafts_page' %}"><strong>Taslak Olarak Kaydedilen Föyler</strong><small>Yarım kalan föylere dön</small></a>
   <a id="showroomApprovedBtn" class="showroom-create-btn foy-home-action" href="{% url 'showroom_approved_page' %}"><strong>Onaylanan Sipariş Föyleri</strong><small>Onaylanan kayıtları gör</small></a>
+  <a id="showroomDraftsBtn" class="showroom-create-btn foy-home-action" href="{% url 'showroom_drafts_page' %}"><strong>Taslak Olarak Kaydedilen Föyler</strong><small>Yarım kalan föylere dön</small></a>
   <a class="showroom-create-btn foy-home-action" href="{% url 'staff_guest_transfer_code' %}"><strong>Sepet Kodu Gir</strong><small>Kodla sepeti getir</small></a>
 </div>
 {% else %}
