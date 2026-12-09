@@ -14,19 +14,18 @@
 
         .page {
             width: 210mm;
-            height: 297mm;
-            padding: 25mm;
+            min-height: 148.5mm;
+            padding: 12mm 25mm;
             box-sizing: border-box;
             page-break-after: always;
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
         }
 
         h1 {
             text-align: center;
             font-size: 26px;
-            margin-bottom: 25px;
+            margin: 0 0 18px;
         }
 
         .content {
@@ -37,15 +36,21 @@
         }
 
         .info {
+            min-width: 0;
             font-size: 16px;
-            line-height: 1.8;
+            line-height: 1.65;
+            color: #000;
+            font-weight: 700;
+            overflow-wrap: anywhere;
         }
 
         .label {
-            font-weight: bold;
+            color: #444;
+            font-weight: 400;
         }
 
         .qr {
+            flex: 0 0 auto;
             text-align: center;
         }
 
@@ -71,9 +76,18 @@
             object-fit: contain;
         }
 
+        @page {
+            size: A4 portrait;
+            margin: 0;
+        }
+
         @media print {
             body {
                 margin: 0;
+            }
+
+            body > :last-child {
+                page-break-after: auto;
             }
         }
     </style>
