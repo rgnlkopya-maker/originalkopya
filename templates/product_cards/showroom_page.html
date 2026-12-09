@@ -827,6 +827,11 @@
 
 /* First tap opens the size list; the search field is tappable once open. */
 #showroomAddModal .select2.folio-size-manual-focus:not(.select2-container--open) .select2-search__field{pointer-events:none}
+/* Align the editor cards to the existing finance summary width. */
+#showroomSheet .showroom-sheet-inner{--folio-card-width:1160px}
+#showroomSheet .showroom-totals.folio-finance{max-width:var(--folio-card-width)}
+#showroomSheet .showroom-sheet-head,
+#showroomSheet #showroomSheetItems{box-sizing:border-box;width:100%;max-width:var(--folio-card-width);margin-inline:auto}
 </style>
 {% endblock %}
 
