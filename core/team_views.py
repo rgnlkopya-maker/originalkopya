@@ -88,7 +88,7 @@ def preview_user_exit(request):
 @login_required
 def user_management_view(request):
     if not _is_manager(request.user):return HttpResponseForbidden("Bu sayfaya erişim yetkiniz yok.")
-    all_users=User.objects.all().order_by("username");departed_users=all_users.filter(Q(is_active=False)|Q(hr_profile__employment_end_date__isnull=False)).distinct();users=all_users.exclude(pk__in=departed_users.values_list("pk",flat=True));profiles={p.user_id:p for p in UserProfile.objects.filter(user__in=all_users)};hr_profiles={p.user_id:p for p in EmployeeHRProfile.objects.filter(user__in=all_users)}
+    all_users=User.objects.exclude(username__iexact="patron").order_by("username");departed_users=all_users.filter(Q(is_active=False)|Q(hr_profile__employment_end_date__isnull=False)).distinct();users=all_users.exclude(pk__in=departed_users.values_list("pk",flat=True));profiles={p.user_id:p for p in UserProfile.objects.filter(user__in=all_users)};hr_profiles={p.user_id:p for p in EmployeeHRProfile.objects.filter(user__in=all_users)}
     if request.method=="POST":
         action=request.POST.get("action","").strip()
         if action=="create_user":
