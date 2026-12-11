@@ -1,3 +1,4 @@
+from urllib.parse import urlencode
 from calendar import monthrange
 from datetime import date, timedelta
 from types import SimpleNamespace
@@ -59,6 +60,35 @@ def _selected_range(request,today,employment_start=None,employment_end=None):
     if preset=="this_year":return effective_today.replace(month=1,day=1),effective_today,preset
     if preset=="all":return employment_start or date(2000,1,1),effective_today,preset
     return effective_today.replace(day=1),effective_today,"this_month"
+
+
+def _group_employee_work(activity_items):
+    """Newest order first; all selected activity for that order stays together."""
+    groups = {}
+    for item in activity_items:
+        day = timezone.localtime(item.timestamp).date()
+        group = groups.setdefault(item.order.pk, {
+            "order": item.order, "days": {}, "event_count": 0,
+        })
+        group["days"].setdefault(day, []).append(item)
+        group["event_count"] += 1
+    for group in groups.values():
+        days = group["days"]
+        group["days"] = [
+            {"date": day, "events": sorted(days[day], key=lambda item: (
+                item.timestamp, item.is_quality, item.source_id,
+            ))}
+            for day in sorted(days, reverse=True)
+        ]
+    return list(groups.values())
+
+
+def _employee_work_query(preset, start, end, mode):
+    params = {"preset": preset, "work_mode": mode}
+    if preset == "custom":
+        params.update(start=start.isoformat(), end=end.isoformat())
+    return urlencode(params)
+
 
 def _event_label(stage,value): return STATUS_LABELS.get((stage,value),f"{(stage or '').replace('_durum','').replace('_',' ').title()} → {(value or '').replace('_',' ').title()}")
 
@@ -266,7 +296,15 @@ def employee_detail(request,user_id):
     issue_qs=QualityIssue.objects.filter(sorumlu_personeller=employee,created_at__date__range=(range_start,range_end)).select_related("order","order__musteri","kaydeden").distinct().order_by("-created_at","-id");issue_count=issue_qs.count();open_issue_count=issue_qs.filter(durum="ACIK").count()
     if issue_count:operation_counts.append({"stage":"quality_issue","value":"issue","label":"⚠️ Hata Kaydı","count":issue_count})
     activity_items=[]
-    for event in work_events_qs:activity_items.append(SimpleNamespace(timestamp=event.timestamp,operation_label=_event_label(event.stage,event.value),order=event.order,aciklama=event.aciklama or ""))
-    for issue in issue_qs:activity_items.append(SimpleNamespace(timestamp=issue.created_at,operation_label=f"⚠️ Hata: {issue.konu} · {'Açık' if issue.durum=='ACIK' else 'Çözüldü'}",order=issue.order,aciklama=issue.aciklama or ""))
+    for event in work_events_qs:activity_items.append(SimpleNamespace(timestamp=event.timestamp,is_quality=False,source_id=event.pk,operation_label=_event_label(event.stage,event.value),order=event.order,aciklama=event.aciklama or ""))
+    for issue in issue_qs:activity_items.append(SimpleNamespace(timestamp=issue.created_at,is_quality=True,source_id=issue.pk,operation_label=f"⚠️ Hata: {issue.konu} · {'Açık' if issue.durum=='ACIK' else 'Çözüldü'}",order=issue.order,aciklama=issue.aciklama or ""))
     activity_items.sort(key=lambda item:item.timestamp,reverse=True);work_events_total=len(activity_items);work_events_page=Paginator(activity_items,100).get_page(request.GET.get("work_page"));role=employee.groups.first().name if employee.groups.exists() else "personel";role_labels={"personel":"Personel","mudur":"Müdür","patron":"Patron"};team_label=dict(TEAM_CHOICES).get(user_profile.gorev,user_profile.gorev.title())
-    return render(request,"teams/employee_detail.html",{"employee":employee,"access":access,"access_sections":access_sections,"scope_orders":scope_orders,"scope_customers":scope_customers,"role_has_full_access":employee_has_full_access,"profile":profile,"today":today,"role":role,"role_label":role_labels.get(role,role.title()),"team_label":team_label,"user_profile":user_profile,"can_toggle_system_freeze": (request.user.is_superuser or request.user.groups.filter(name__in=["patron","mudur"]).exists()) and employee.pk != request.user.pk and not employee.is_superuser,"gorevler":TEAM_CHOICES,"range_start":range_start,"range_end":range_end,"preset":preset,"service_years":service_years,"service_months":service_months,"service_days":service_days,"earned_leave":earned_leave,"opening_usage":opening_usage,"opening_used_days":opening_used_days,"dated_used_days":dated_used_days,"can_add_leave_opening":has_full_access(request.user),"used_annual_leave":used_annual_leave,"total_leave":total_leave,"remaining_leave":remaining_leave,"worked_days":worked_days,"leave_days":leave_days,"sick_days":sick_days,"annual_leave_period":annual_leave_period,"late_minutes":late_minutes,"overtime_minutes":overtime_minutes,"operation_counts":operation_counts,"work_events_total":work_events_total,"work_events_page":work_events_page,"issue_count":issue_count,"open_issue_count":open_issue_count})
+    work_mode = "orders" if request.GET.get("work_mode") == "orders" else "list"
+    work_order_page = (
+        Paginator(_group_employee_work(activity_items), 24).get_page(request.GET.get("order_page"))
+        if work_mode == "orders" else None
+    )
+    work_list_query = _employee_work_query(preset, range_start, range_end, "list")
+    work_cards_query = _employee_work_query(preset, range_start, range_end, "orders")
+    work_panel_requested = "work_mode" in request.GET or "work_page" in request.GET
+    return render(request,"teams/employee_detail.html",{"employee":employee,"access":access,"access_sections":access_sections,"scope_orders":scope_orders,"scope_customers":scope_customers,"role_has_full_access":employee_has_full_access,"profile":profile,"today":today,"role":role,"role_label":role_labels.get(role,role.title()),"team_label":team_label,"user_profile":user_profile,"can_toggle_system_freeze": (request.user.is_superuser or request.user.groups.filter(name__in=["patron","mudur"]).exists()) and employee.pk != request.user.pk and not employee.is_superuser,"gorevler":TEAM_CHOICES,"range_start":range_start,"range_end":range_end,"preset":preset,"service_years":service_years,"service_months":service_months,"service_days":service_days,"earned_leave":earned_leave,"opening_usage":opening_usage,"opening_used_days":opening_used_days,"dated_used_days":dated_used_days,"can_add_leave_opening":has_full_access(request.user),"used_annual_leave":used_annual_leave,"total_leave":total_leave,"remaining_leave":remaining_leave,"worked_days":worked_days,"leave_days":leave_days,"sick_days":sick_days,"annual_leave_period":annual_leave_period,"late_minutes":late_minutes,"overtime_minutes":overtime_minutes,"operation_counts":operation_counts,"work_events_total":work_events_total,"work_events_page":work_events_page,"work_order_page":work_order_page,"work_mode":work_mode,"work_list_query":work_list_query,"work_cards_query":work_cards_query,"work_panel_requested":work_panel_requested,"issue_count":issue_count,"open_issue_count":open_issue_count})
