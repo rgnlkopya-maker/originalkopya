@@ -4,6 +4,8 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
+from django.db.models import F, Q, Value
+from django.db.models.functions import Lower, Replace
 from django.http import HttpResponseBadRequest, HttpResponseForbidden, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -134,12 +136,37 @@ class InstrumentForm(forms.ModelForm):
         self.fields["customer"].empty_label = "Cari seçilmedi"
 
 
+_SEARCH_FOLD = str.maketrans("ÇçĞğİıÖöŞşÜü", "ccggiioossuu")
+
+
+def _search_instruments(records, term):
+    words = term.translate(_SEARCH_FOLD).lower().split()
+    if not words:
+        return records
+    fields = ("issuer_name", "given_to", "document_number", "customer__ad", "bank")
+    # Fold Turkish letters consistently across database collations.
+    aliases = {}
+    for i, field in enumerate(fields):
+        expression = F(field)
+        for original, replacement in _SEARCH_FOLD.items():
+            expression = Replace(expression, Value(chr(original)), Value(chr(replacement)))
+        aliases[f"instrument_search_{i}"] = Lower(expression)
+    records = records.alias(**aliases)
+    for word in words:
+        match = Q()
+        for alias in aliases:
+            match |= Q(**{f"{alias}__contains": word})
+        if word.isascii() and word.isdecimal() and len(word) <= 18:
+            match |= Q(pk=int(word))
+        records = records.filter(match)
+    return records
+
+
 @login_required
 def instrument_list(request):
     if not _manager(request.user):
         return HttpResponseForbidden("Muhasebe yetkiniz yok.")
     records = NegotiableInstrument.objects.select_related("customer", "customer__bizimhesap_mapping").prefetch_related("attachments")
-    from django.db.models import Q
     directions = [v for v in request.GET.getlist("direction") if v in ("IN", "OUT")]
     kinds = [v for v in request.GET.getlist("kind") if v in dict(NegotiableInstrument.KIND)]
     statuses = [v for v in request.GET.getlist("status") if v in dict(NegotiableInstrument.STATUS)]
@@ -171,9 +198,8 @@ def instrument_list(request):
         toggle_query.pop("bh_pending", None)
     else:
         toggle_query["bh_pending"] = "1"
-    term = request.GET.get("q", "").strip()
-    if term:
-        records = records.filter(Q(issuer_name__icontains=term) | Q(given_to__icontains=term) | Q(document_number__icontains=term) | Q(customer__ad__icontains=term) | Q(bank__icontains=term))
+    term = request.GET.get("q", "")[:120].strip()
+    records = _search_instruments(records, term)
     graph = request.GET.get("graph_view") == "1"
     list_query = request.GET.copy()
     list_query.pop("graph_view", None)
@@ -201,8 +227,9 @@ def instrument_list(request):
         "records": [] if graph else records.order_by("pk")[:300],
         "graph_view": graph, "graph_rows": graph_rows, "graph_total": graph_total,
         "list_query": list_query.urlencode(), "graph_query": graph_query.urlencode(),
-        "graph_form_values": [(key, value) for key, values in graph_query.lists()
-                              if key != "q" for value in values] if graph else [],
+        "search_form_values": [(key, value) for key, values in request.GET.lists()
+                               if key != "q" for value in values],
+        "search_term": term,
         "has_filters": bool(list_query),
         "bh_pending": pending, "bh_toggle_query": toggle_query.urlencode(),
         "kinds": NegotiableInstrument.KIND_OPTIONS, "statuses": NegotiableInstrument.STATUS,

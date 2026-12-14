@@ -31,8 +31,6 @@
 .instrument-page .instrument-table th:nth-child(2),.instrument-page .instrument-table td:nth-child(2){min-width:138px;width:138px;max-width:162px}
 .instrument-page .instrument-table td:nth-child(2) .instrument-cell-editor>summary{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;line-height:1.45!important;overflow-wrap:break-word}
 
-.instrument-live-empty{padding:23px;text-align:center;color:#72819b;background:#fff;border:1px solid #e1e8f4;border-radius:12px;margin-top:10px;font-size:13px}
-.instrument-live-empty[hidden]{display:none!important}
 /* Header and ledger controls in one balanced card. */
 .instrument-page .instrument-hero{display:flex;align-items:center;flex-wrap:wrap;column-gap:15px;row-gap:10px;padding:15px 20px!important;margin-bottom:18px!important}
 .instrument-page .instrument-heading{flex:0 1 auto;min-width:225px}
@@ -62,15 +60,11 @@
  </nav>
 </div>
 <div class="instrument-filter-toolbar">
- {% if graph_view %}
- <form method="get" class="instrument-filter-search" role="search">
-  {% for name,value in graph_form_values %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-  <input type="search" name="q" aria-label="Çek ve senet ara" placeholder="Kişi, banka, evrak no ara" value="{{ request.GET.q }}">
-  <button type="submit" class="btn" aria-label="Ara"><i class="bi bi-search"></i></button>
+ <form method="get" action="{% url 'instrument_list' %}" class="instrument-filter-search" role="search">
+  {% for name,value in search_form_values %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <input type="search" name="q" aria-label="Çek ve senet ara" placeholder="Kişi, banka, evrak no ara" value="{{ search_term }}" maxlength="120">
+  <button type="submit" class="btn" aria-label="Ara" title="Ara"><i class="bi bi-search" aria-hidden="true"></i></button>
  </form>
- {% else %}
- <div class="instrument-filter-search"><i class="bi bi-search"></i><input id="instrumentQuickSearch" type="search" placeholder="Kişi, banka, evrak no ara" value="{{ request.GET.q }}"></div>
- {% endif %}
  <button type="button" class="btn instrument-open-filters" id="instrumentOpenFilters"><i class="bi bi-funnel"></i> Gelişmiş Filtreler {% if bh_pending %}<span class="instrument-filter-count">{{ filter_count|add:1 }}</span>{% elif filter_count %}<span class="instrument-filter-count">{{ filter_count }}</span>{% endif %}</button>
  {% if has_filters %}<a class="btn btn-outline-secondary" href="{% url 'instrument_list' %}{% if graph_view %}?graph_view=1{% endif %}" title="Filtreleri temizle"><i class="bi bi-x-circle"></i> Temizle</a>{% endif %}
  {% if not graph_view %}<button type="button" id="addInstrumentRow" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i>Yeni Satır Ekle</button>{% endif %}
@@ -84,7 +78,7 @@
       <span><strong>İşlenmeyenler</strong><small>BizimHesap’ta en az bir hareketi işaretlenmemiş kayıtlar</small></span>
     </label>
     <div class="instrument-filter-grid">
-      <label>Arama<input name="q" class="form-control" placeholder="Müşteri, evrak no, firma" value="{{ request.GET.q }}"></label>
+      <label>Arama<input name="q" class="form-control" placeholder="Müşteri, evrak no, firma" value="{{ search_term }}" maxlength="120"></label>
       <label>Evrak Türü<select name="kind" multiple class="form-select">{% for key,label in kinds %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select><small>Birden fazla seçilebilir</small></label>
       <label>Alınan / Verilen<select name="direction" multiple class="form-select"><option value="IN">Alınan</option><option value="OUT">Verilen</option></select></label>
       <label>Durum<select name="status" multiple class="form-select">{% for key,label in statuses %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
@@ -155,39 +149,6 @@ document.addEventListener('DOMContentLoaded',function(){
    });
  }
  form.addEventListener('submit',()=>{for(const el of form.querySelectorAll('input[type="date"]'))if(!el.value)el.disabled=true;});
- const quick=document.getElementById('instrumentQuickSearch');
- if(!quick)return;
- const ledger=document.querySelector('.instrument-table');
- const tbody=ledger?.tBodies[0];
- const normalize=value=>(value||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').trim();
- const emptyNotice=document.createElement('div');
- emptyNotice.className='instrument-live-empty';
- emptyNotice.textContent='Aramanızla eşleşen çek veya senet bulunamadı.';
- emptyNotice.hidden=true;
- ledger?.closest('.instrument-table-wrap')?.insertAdjacentElement('afterend',emptyNotice);
- function updateQuickResults(){
-   if(!tbody)return;
-   const words=normalize(quick.value).split(/\\s+/).filter(Boolean);
-   let visible=0;
-   for(const row of tbody.rows){
-     if(row.id==='newInstrumentRow'||row.cells.length!==12)continue;
-     // Search visible values and the saved inline editor inputs together.
-     const text=normalize([...row.cells].slice(0,11).map(cell=>{
-       const summary=cell.querySelector('summary');
-       const input=cell.querySelector('input:not([type="hidden"])');
-       return [summary?.textContent,input?.value,cell.textContent].filter(Boolean).join(' ');
-     }).join(' '));
-     const matches=words.every(word=>text.includes(word));
-     row.hidden=!matches;
-     row.style.display=matches?'':'none';
-     if(matches)visible++;
-   }
-   emptyNotice.hidden=visible!==0;
- }
- quick.addEventListener('input',updateQuickResults);
- quick.addEventListener('search',updateQuickResults);
- quick.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault();});
- updateQuickResults();
 });
 </script>
 <style>
@@ -333,7 +294,7 @@ document.addEventListener('DOMContentLoaded',function(){
  </details>
 </td>
 </tr>
-{% empty %}<tr><td colspan="12" class="text-center text-muted py-4">{% if bh_pending %}İşaret bekleyen çek/senet yok.{% else %}Henüz çek/senet kaydı yok.{% endif %}</td></tr>{% endfor %}
+{% empty %}<tr><td colspan="12" class="text-center text-muted py-4">{% if search_term %}Aramanızla eşleşen çek veya senet bulunamadı.{% else %}{% if bh_pending %}İşaret bekleyen çek/senet yok.{% else %}Henüz çek/senet kaydı yok.{% endif %}{% endif %}</td></tr>{% endfor %}
 </tbody></table></div><form id="inlineInstrumentForm" method="post" action="{% url 'instrument_inline_add' %}">{% csrf_token %}<input type="hidden" name="direction" value="IN"><input type="hidden" name="filters" value="{{ request.GET.urlencode }}"></form>
 
 
