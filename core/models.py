@@ -480,6 +480,13 @@ class OrderEvent(models.Model):
 
 
 
+class WorkshopDurationAlert(models.Model):
+    """One MoliApp duration alert per open start event."""
+    event = models.OneToOneField(OrderEvent, primary_key=True, on_delete=models.CASCADE)
+    last_attempt_at = models.DateTimeField(null=True, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+
 # 🏬 DEPO STOK MODELİ
 class DepoStok(models.Model):
     DEPO_SECENEKLERI = [

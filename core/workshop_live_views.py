@@ -33,19 +33,17 @@ LOCAL_STAGES = {
 }
 
 
-@login_required
-def workshop_live(request):
-    if not can_view_workshop_live(request.user):
-        return HttpResponseForbidden("Atölye canlı durum erişim yetkiniz bulunmuyor.")
-
-    now = timezone.now()
-    today = timezone.localdate()
+def get_open_work(now, stages=None):
+    """Build the same stage rows and work durations for the screen and alerts."""
+    today = timezone.localdate(now)
+    if stages is None:
+        stages = LOCAL_STAGES
     # Postgres DISTINCT ON selects the most recent start or finish per order/stage.
     # Queue, outsourcing, helping and unrelated events do not affect an open operation.
     recent_states = (
         OrderEvent.objects.filter(
             event_type="stage",
-            stage__in=LOCAL_STAGES,
+            stage__in=stages,
             value__in=("basladi", "bitti", "beklemede"),
             order__is_active=True,
         )
@@ -72,6 +70,7 @@ def workshop_live(request):
             "order": order,
             "operation": status_label(event),
             "stage_name": LOCAL_STAGES[event.stage],
+            "stage": event.stage,
             "person": event.user or "—",
             "started": event.timestamp,
             "elapsed_minutes": max(0, int((now - event.timestamp).total_seconds() // 60)),
@@ -175,6 +174,18 @@ def workshop_live(request):
             row["elapsed_minutes"] = int(total_seconds // 60)
 
     open_work.sort(key=lambda item: item["started"], reverse=True)
+
+    return open_work
+
+
+@login_required
+def workshop_live(request):
+    if not can_view_workshop_live(request.user):
+        return HttpResponseForbidden("Atölye canlı durum erişim yetkiniz bulunmuyor.")
+
+    now = timezone.now()
+    today = timezone.localdate()
+    open_work = get_open_work(now)
 
     # Mirror today's source column from the existing Shipment Plan and its notes.
     shipment_plans = list(
