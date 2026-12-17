@@ -121,7 +121,7 @@ self.addEventListener('notificationclick', function(event) {
     return response
 
 
-def _deliver_push_subscription(sub, payload, private_key, claims):
+def _deliver_push_subscription(sub, payload, private_key, claims, *, ttl=0):
     from urllib.parse import urlparse
 
     provider = urlparse(sub.endpoint).hostname or "unknown"
@@ -136,6 +136,7 @@ def _deliver_push_subscription(sub, payload, private_key, claims):
             vapid_private_key=private_key,
             vapid_claims=dict(vapid_claims),
             timeout=5,
+            ttl=ttl,
         )
 
     try:
@@ -177,7 +178,7 @@ def _deliver_push_subscription(sub, payload, private_key, claims):
         print(f"[push-delivery] user={sub.user_id} subscription={sub.pk} provider={provider} accepted=0 error={type(exc).__name__}: {exc}")
         return False
 
-def send_push_to_user(user, title, body, url="/", tag="moli-reminder"):
+def send_push_to_user(user, title, body, url="/", tag="moli-reminder", *, ttl=0):
     public_key, private_key = _vapid_keys()
     if not public_key or not private_key or not user:
         return 0
@@ -195,7 +196,7 @@ def send_push_to_user(user, title, body, url="/", tag="moli-reminder"):
 
     with ThreadPoolExecutor(max_workers=min(8, len(subscriptions))) as pool:
         results = list(pool.map(
-            lambda sub: _deliver_push_subscription(sub, payload, private_key, claims),
+            lambda sub: _deliver_push_subscription(sub, payload, private_key, claims, ttl=ttl),
             subscriptions,
         ))
     return sum(1 for ok in results if ok)

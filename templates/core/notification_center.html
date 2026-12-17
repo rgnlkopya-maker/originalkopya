@@ -69,6 +69,7 @@
           <div style="min-width:220px;max-width:370px;flex:1"><label class="form-label" for="nc-push-event">Bildirim türü</label>
           <select class="form-select" id="nc-push-event" name="test_event">
             <option value="generic">Genel Push testi</option>
+            <option value="workshop_duration">Süsleme süresi (Mehmet Şener)</option>
             {% for key,label,critical,push_default in test_event_choices %}
             <option value="{{ key }}">{{ label }}</option>
             {% endfor %}

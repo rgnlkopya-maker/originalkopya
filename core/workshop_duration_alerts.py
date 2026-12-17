@@ -20,6 +20,8 @@ MAX_DELAY = timedelta(minutes=5)
 MIN_RETRY = timedelta(minutes=1)
 TARGET_PK = 19
 TARGET_USERNAME = "Mehmet Şener"
+DELIVERY_TTL_SECONDS = 30 * 60
+ALERT_TITLE = "Süsleme süresi 2 saati geçti"
 STAGES = frozenset(LOCAL_STAGES.keys() & EMBELLISHMENT_STAGES)
 
 
@@ -61,10 +63,26 @@ def claim_alert(event_id, now):
         return True
 
 
+def workshop_alert_recipient():
+    target = get_user_model().objects.filter(pk=TARGET_PK, username=TARGET_USERNAME, is_active=True).first()
+    return target if target and can_view_workshop_live(target) else None
+
+
+def send_workshop_duration_push(target, body, key, *, test=False):
+    return send_push_to_user(
+        user=target,
+        title=f"[TEST] {ALERT_TITLE}" if test else ALERT_TITLE,
+        body=body,
+        url=reverse("workshop_live"),
+        tag=f"moli-workshop-duration-{key}",
+        ttl=DELIVERY_TTL_SECONDS,
+    )
+
+
 def check_duration_alerts(now=None):
     now = now or timezone.now()
-    target = get_user_model().objects.filter(pk=TARGET_PK, username=TARGET_USERNAME, is_active=True).first()
-    if not target or not can_view_workshop_live(target):
+    target = workshop_alert_recipient()
+    if not target:
         return {"state": "recipient_unavailable"}
     if not PushSubscription.objects.filter(user=target).exists():
         return {"state": "no_push_devices"}
@@ -78,12 +96,8 @@ def check_duration_alerts(now=None):
             continue
         if not still_open(row) or not claim_alert(row["event_id"], now):
             continue
-        count = send_push_to_user(
-            user=target,
-            title="Süsleme süresi 2 saati geçti",
-            body=f"Sipariş {row['order'].siparis_numarasi} · {row['stage_name']}",
-            url=reverse("workshop_live"),
-            tag=f"moli-workshop-duration-{row['event_id']}",
+        count = send_workshop_duration_push(
+            target, f"Sipariş {row['order'].siparis_numarasi} · {row['stage_name']}", row["event_id"]
         )
         if count:
             WorkshopDurationAlert.objects.filter(event_id=row["event_id"]).update(sent_at=timezone.now())

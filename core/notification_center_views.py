@@ -70,6 +70,21 @@ def notification_center(request):
             return redirect("notification_center")
 
         event_key = (request.POST.get("test_event") or "generic").strip()
+        if event_key == "workshop_duration":
+            from .workshop_duration_alerts import send_workshop_duration_push, workshop_alert_recipient
+
+            recipient = workshop_alert_recipient()
+            if recipient is None or target.pk != recipient.pk:
+                messages.warning(request, "Süsleme süresi testi yalnız Mehmet Şener hesabına gönderilebilir.")
+                return redirect("notification_center")
+            accepted = send_workshop_duration_push(
+                recipient, "Deneme uyarısıdır. Hiçbir sipariş değiştirilmedi.", "test", test=True
+            )
+            if accepted:
+                messages.success(request, f"Süsleme süresi testi {accepted} cihaz için bildirim servisince kabul edildi.")
+            else:
+                messages.error(request, "Süsleme süresi testi bildirim servisince kabul edilmedi.")
+            return redirect("notification_center")
         if event_key != "generic" and event_key not in EVENTS_BY_KEY:
             messages.error(request, "Geçerli bir bildirim türü seçin.")
             return redirect("notification_center")
