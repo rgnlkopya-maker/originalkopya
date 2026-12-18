@@ -217,20 +217,24 @@
 </div>
 <script>(function(){var el=document.getElementById('sewing-work-warning');if(el)requestAnimationFrame(function(){el.scrollIntoView({behavior:'smooth',block:'center'});});})();</script>
 {% endif %}
+{% production_timeline_rows order events as timeline_rows %}
+<span id="timeline-packing-status" hidden>{% if not order.production_locked %}{% with packed_box=order.shipping_box_item.box %}{% if packed_box %}<span class="badge rounded-pill text-bg-info text-wrap text-start">Kolide · {{ packed_box.display_name }}</span>{% endif %}{% endwith %}{% endif %}</span>
 <div class="production-wrapper">
     <div class="timeline-card">
         <div class="timeline-header">
             <div class="timeline-header-title">📜 <span>Üretim Geçmişi</span></div>
-            <div class="d-flex flex-wrap justify-content-end align-items-center gap-2">
-                <span id="timeline-packing-status">{% if not order.production_locked %}{% with packed_box=order.shipping_box_item.box %}{% if packed_box %}<span class="badge rounded-pill text-bg-info text-wrap text-start">Kolide · {{ packed_box.display_name }}</span>{% endif %}{% endwith %}{% endif %}</span>
-                <div class="timeline-header-badge">{{ events|length }} kayıt</div>
-            </div>
+            <div class="timeline-header-badge">{{ timeline_rows|length }} kayıt</div>
         </div>
 
-        {% if events %}
+        {% if timeline_rows %}
             <ul id="gecmis-listesi" class="timeline-list">
-                {% for e in events reversed %}
-                    {% if e.event_type == "stage" %}
+                {% for e in timeline_rows %}
+                    {% if e.event_type == "packing" %}
+                        <li class="timeline-item">
+                            <div class="timeline-main">Koliye Eklendi · {{ e.box_name }}</div>
+                            <div class="timeline-meta">{{ e.timestamp|date:"d.m.Y H:i" }}</div>
+                        </li>
+                    {% elif e.event_type == "stage" %}
                         <li class="timeline-item">
                             <div class="d-flex justify-content-between align-items-start">
                                 <div>
