@@ -1,4 +1,5 @@
 import re
+from types import SimpleNamespace
 
 from django import template
 
@@ -104,3 +105,18 @@ def production_substage_event_label(event):
 def shipping_boxes_allowed(user):
     from core.shipping_box_views import can_use_shipping_boxes
     return can_use_shipping_boxes(user)
+
+
+@register.simple_tag
+def production_timeline_rows(order, events):
+    """Show the existing packing membership alongside production history without writing an event."""
+    rows = [event for event in reversed(list(events or ())) if event.event_type == "stage"]
+    packed = getattr(order, "shipping_box_item", None)
+    if packed:
+        rows.append(SimpleNamespace(
+            event_type="packing",
+            timestamp=packed.packed_at,
+            box_name=packed.box.display_name,
+        ))
+        rows.sort(key=lambda row: row.timestamp)
+    return rows
