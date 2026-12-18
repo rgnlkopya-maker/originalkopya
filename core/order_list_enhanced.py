@@ -9,7 +9,7 @@ from django.views.decorators.cache import never_cache
 import re
 from datetime import timedelta
 
-from .models import Order, OrderEvent, OrderFlag, URUN_TIPI_CHOICES
+from .models import Order, OrderEvent, OrderFlag, ShippingBoxItem, URUN_TIPI_CHOICES
 
 from .services.embellishment import EMBELLISHMENT_SUBSTAGES, SUBSTAGE_VALUES, embellishment_label
 
@@ -68,6 +68,34 @@ def _transfer_status(stage, value, parca):
     if "alindi" in value_n or "siparisinden" in value_n:
         return f"{number}'den alındı"
     return f"{number}'e verildi"
+
+def _page_packing_status(order_ids):
+    # Use the same shipment/return precedence as Order.production_locked.
+    shipped_values = ("gonderildi", "tekrar_gonderildi", "tekrar_sevk")
+    latest_shipment = OrderEvent.objects.filter(
+        order_id=OuterRef("order_id"),
+        stage="sevkiyat_durum",
+        value__in=(*shipped_values, "iade_geldi", "tadilata_geldi"),
+    ).order_by("-timestamp", "-id").values("value")[:1]
+    packed_items = ShippingBoxItem.objects.filter(order_id__in=order_ids).select_related("box").annotate(
+        latest_shipment_value=Subquery(latest_shipment)
+    )
+    return {
+        item.order_id: (item.box.display_name, item.packed_at)
+        for item in packed_items if item.latest_shipment_value not in shipped_values
+    }
+
+
+def _apply_latest_packing_status(order, packing):
+    if packing is None:
+        return False
+    label, packed_at = packing
+    if order.last_status_date is not None and order.last_status_date > packed_at:
+        return False
+    order.packing_box_label = label
+    order.last_status_date = packed_at
+    return True
+
 
 @never_cache
 @login_required
@@ -260,6 +288,7 @@ def order_list(request):
 
     paginator=Paginator(qs,50); page_obj=paginator.get_page(request.GET.get("page"))
     page_order_ids = [o.id for o in page_obj.object_list]
+    packing_status = _page_packing_status(page_order_ids)
     visible_flag_order_ids = set(
         OrderFlag.objects.filter(
             Q(created_by=request.user) | Q(notify_users=request.user),
@@ -282,6 +311,8 @@ def order_list(request):
         order.print_image_count = printed + int(bool(order.resim) and order.main_image_printed)
     for order in page_obj:
         order.has_visible_flag = order.id in visible_flag_order_ids
+        if _apply_latest_packing_status(order, packing_status.get(order.id)):
+            continue
         if not order.latest_stage or not order.latest_value: order.formatted_status="-"; continue
         transfer_status=_transfer_status(order.latest_stage,order.latest_value,order.latest_parca)
         if transfer_status: order.formatted_status=transfer_status; continue
