@@ -72,6 +72,32 @@ def box_close(request, pk):
 
 
 @login_required
+@require_POST
+@transaction.atomic
+def box_remove_item(request, pk, item_pk):
+    if not can_use_shipping_boxes(request.user):
+        return _forbidden()
+
+    # Match box_pick's Order -> ShippingBox lock order, then recheck membership.
+    item = get_object_or_404(ShippingBoxItem, pk=item_pk, box_id=pk)
+    order = get_object_or_404(Order.objects.select_for_update(), pk=item.order_id)
+    if not order_scope_allows(request.user, order):
+        return _forbidden()
+    box = get_object_or_404(_boxes(request.user).select_for_update(), pk=pk)
+    if box.closed_at:
+        messages.error(request, "Kapalı kolinin içeriği değiştirilemez.")
+    elif not order.is_active or order.production_locked:
+        messages.error(request, "Bu sipariş şu anda koliden çıkarılamaz.")
+    else:
+        removed, _ = ShippingBoxItem.objects.filter(pk=item_pk, box=box, order=order).delete()
+        if removed:
+            messages.success(request, f"{order.siparis_numarasi} koliden çıkarıldı.")
+        else:
+            messages.info(request, "Bu sipariş artık bu kolide değil.")
+    return redirect("shipping_box_detail", pk=box.pk)
+
+
+@login_required
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
 def box_pick(request, pk):
