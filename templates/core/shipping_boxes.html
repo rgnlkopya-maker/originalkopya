@@ -38,12 +38,19 @@
       </div>
       <div class="table-responsive">
         <table class="table align-middle">
-          <thead><tr><th>Sipariş No</th><th>Müşteri</th><th>Ürün Kodu</th><th>Renk</th><th>Beden</th><th>Adet</th></tr></thead>
+          <thead><tr><th>Sipariş No</th><th>Müşteri</th><th>Ürün Kodu</th><th>Renk</th><th>Beden</th><th>Adet</th>{% if not box.closed_at %}<th scope="col"><span class="visually-hidden">İşlem</span></th>{% endif %}</tr></thead>
           <tbody>
           {% for item in items %}{% with order=item.order %}
             <tr><td><a href="{% url 'order_detail' order.pk %}">{{ order.siparis_numarasi }}</a></td>
-            <td>{{ order.musteri.ad|default:"—" }}</td><td>{{ order.urun_kodu|default:"—" }}</td><td>{{ order.renk|default:"—" }}</td><td>{{ order.beden|default:"—" }}</td><td>{{ order.adet|default_if_none:"—" }}</td></tr>
-          {% endwith %}{% empty %}<tr><td colspan="6" class="text-muted">Bu kolide ürün yok.</td></tr>{% endfor %}
+            <td>{{ order.musteri.ad|default:"—" }}</td><td>{{ order.urun_kodu|default:"—" }}</td><td>{{ order.renk|default:"—" }}</td><td>{{ order.beden|default:"—" }}</td><td>{{ order.adet|default_if_none:"—" }}</td>
+            {% if not box.closed_at %}<td class="text-end text-nowrap">
+              {% if order.is_active and not order.production_locked %}
+              <form method="post" action="{% url 'shipping_box_remove_item' box.pk item.pk %}" onsubmit="return confirm('Bu sipariş koliden çıkarılsın mı? Sipariş silinmez.');">
+                {% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit" aria-label="{{ order.siparis_numarasi }} siparişini koliden çıkar">Çıkar</button>
+              </form>
+              {% endif %}
+            </td>{% endif %}</tr>
+          {% endwith %}{% empty %}<tr><td colspan="{% if box.closed_at %}6{% else %}7{% endif %}" class="text-muted">Bu kolide ürün yok.</td></tr>{% endfor %}
           </tbody>
         </table>
       </div>
