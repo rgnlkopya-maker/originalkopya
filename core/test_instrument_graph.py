@@ -34,7 +34,8 @@ class InstrumentGraphTests(TestCase):
         response = self.client.get(self.url, {"graph_view": "1"})
         self.assertEqual(response.context["graph_total"], 302)
         self.assertEqual([row["count"] for row in response.context["graph_rows"]], [300, 1, 1])
-        self.assertContains(response, 'style="width:99.3%"')
+        self.assertContains(response, 'data-count="300"')
+        self.assertContains(response, '<svg viewBox="0 0 100 100"')
         self.assertNotContains(response, 'id="newInstrumentRow"')
 
     def test_filter_and_view_links_preserve_selection(self):

@@ -1,28 +1,69 @@
 {% load l10n %}
 <section class="instrument-graph" aria-labelledby="instrumentGraphTitle">
  <style>
- .instrument-graph{border:1px solid #e0e8f4;border-radius:16px;padding:20px;background:#fff;color:#192d50}
- .instrument-graph h4{font-size:18px;font-weight:800;margin:0 0 5px}
- .instrument-graph p{font-size:13px;color:#536785;margin:0}
- .instrument-graph ol{display:grid;gap:12px;list-style:none;margin:18px 0 0;padding:0}
- .instrument-graph a{display:block;padding:9px 11px;color:#20395d;text-decoration:none;background:#f7f9fe;border-radius:10px}
- .instrument-graph a:hover,.instrument-graph a:focus-visible{background:#edf2ff}
- .instrument-graph .instrument-graph-label{display:flex;justify-content:space-between;gap:9px;align-items:baseline;font-size:13px;font-weight:700}
- .instrument-graph .instrument-graph-track{display:block;height:9px;background:#e5eaf6;border-radius:8px;overflow:hidden;margin-top:7px}
- .instrument-graph .instrument-graph-bar{display:block;height:100%;background:#4a63ff;border-radius:inherit}
- @media(max-width:700px){.instrument-graph{padding:13px}}
+ .instrument-graph{border:1px solid #e0e8f4;border-radius:16px;padding:20px;background:#fff;color:#26344e}
+ .instrument-graph h4{font-size:18px;font-weight:850;margin:0 0 5px}
+ .instrument-graph p{font-size:13px;color:#596880;margin:0}
+ .instrument-graph-stage{display:grid;grid-template-columns:minmax(0,420px) minmax(0,300px);justify-content:center;align-items:center;gap:clamp(16px,4vw,42px);margin:18px auto 4px}
+ .instrument-graph-stage svg{display:block;width:100%;aspect-ratio:1}
+ .instrument-graph-stage svg path{stroke:#fff;stroke-width:.45;stroke-linejoin:round;transition:filter .15s}
+ .instrument-graph-stage svg a:hover path,.instrument-graph-stage svg a:focus-visible path{filter:brightness(.88)}
+ .instrument-graph ol{display:grid;gap:8px;list-style:none;margin:0;padding:0}
+ .instrument-graph .instrument-graph-key{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;padding:10px 12px;color:#26344e!important;text-decoration:none!important;background:#f4f8fd;border:1px solid #dfe9f6;border-radius:10px;font-size:13px;font-weight:700;min-height:44px}
+ .instrument-graph .instrument-graph-key:hover,.instrument-graph .instrument-graph-key:focus-visible{background:#e7f1fd;outline:2px solid #6593bd;outline-offset:1px}
+ .instrument-graph-value{color:#425672;white-space:nowrap;font-variant-numeric:tabular-nums}
+ .instrument-graph-dot{width:10px;height:10px;border-radius:50%;background:var(--slice-color,#68b9ee);border:1px solid rgba(38,52,78,.22)}
+ @media(max-width:700px){.instrument-graph{padding:13px}.instrument-graph-stage{grid-template-columns:minmax(0,420px);gap:14px}}
  </style>
  <h4 id="instrumentGraphTitle">Duruma Göre Çek ve Senetler</h4>
  {% if graph_rows %}
  <p>Toplam {{ graph_total }} kayıt. Listeyi görmek için bir duruma tıklayın.</p>
- <ol>
-  {% for row in graph_rows %}
-  <li><a href="{% url 'instrument_list' %}?{{ row.query }}">
-   <span class="instrument-graph-label"><span>{{ row.label }}</span><span>{{ row.count }} adet · %{{ row.percent|floatformat:1 }}</span></span>
-   <span class="instrument-graph-track" aria-hidden="true"><span class="instrument-graph-bar" style="width:{{ row.percent|unlocalize }}%"></span></span>
-  </a></li>
-  {% endfor %}
- </ol>
+ <div class="instrument-graph-stage">
+  <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"></svg>
+  <ol>
+   {% for row in graph_rows %}
+   <li><a class="instrument-graph-key" href="{% url 'instrument_list' %}?{{ row.query }}" data-count="{{ row.count|unlocalize }}">
+    <span class="instrument-graph-dot" aria-hidden="true"></span><span>{{ row.label }}</span><span class="instrument-graph-value">{{ row.count }} adet · %{{ row.percent|floatformat:1 }}</span>
+   </a></li>
+   {% endfor %}
+  </ol>
+ </div>
+ <script>
+ (() => {
+   const section = document.currentScript.closest('.instrument-graph');
+   const svg = section.querySelector('svg');
+   const links = [...section.querySelectorAll('.instrument-graph-key')];
+   const total = links.reduce((sum, link) => sum + Number(link.dataset.count), 0);
+   if (!total) return;
+   const colors = ['#68b9ee','#cfe1f2','#418ac8','#a7d2f4','#587fae','#86a8cf','#dbeaf7','#93bfe4'];
+   const ns = 'http://www.w3.org/2000/svg';
+   const point = share => {
+     const angle = 2 * Math.PI * share - Math.PI / 2;
+     return [50 + 49 * Math.cos(angle), 50 + 49 * Math.sin(angle)].join(' ');
+   };
+   let used = 0;
+   links.forEach((key, index) => {
+     const count = Number(key.dataset.count);
+     const start = used / total;
+     used += count;
+     const end = used / total;
+     const color = colors[index % colors.length];
+     key.style.setProperty('--slice-color', color);
+     const link = document.createElementNS(ns, 'a');
+     link.setAttribute('href', key.getAttribute('href'));
+     link.setAttribute('tabindex', '-1');
+     const title = document.createElementNS(ns, 'title');
+     title.textContent = key.textContent.trim().replace(/\s+/g, ' ');
+     const path = document.createElementNS(ns, 'path');
+     path.setAttribute('fill', color);
+     path.setAttribute('d', count === total
+       ? 'M50 1 A49 49 0 1 1 50 99 A49 49 0 1 1 50 1 Z'
+       : 'M50 50 L' + point(start) + ' A49 49 0 ' + (count * 2 > total ? 1 : 0) + ' 1 ' + point(end) + ' Z');
+     link.append(title, path);
+     svg.append(link);
+   });
+ })();
+ </script>
  {% else %}
  <p>Bu filtrelerle eşleşen çek veya senet yok.</p>
  {% endif %}
