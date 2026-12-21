@@ -307,3 +307,12 @@ class ShowroomFolioPhoto(models.Model):
 
     class Meta:
         ordering = ["id"]
+
+
+class ManualListPrice(models.Model):
+    """Independent list prices; never used for order or cost calculations."""
+
+    product = models.OneToOneField(UrunKod, on_delete=models.CASCADE, related_name="manual_list_price")
+    try_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    usd_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    eur_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)

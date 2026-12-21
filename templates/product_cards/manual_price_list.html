@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'product_cards/price-list-switch.css' %}">{% endblock %}
+{% block content %}
+<main class="manual-prices">
+  <h2>Fiyat Listeleri</h2>
+  {% include "product_cards/_price_list_switch.html" %}
+  <form method="get" class="manual-price-search">
+    <input type="search" name="q" value="{{ query }}" maxlength="100" class="form-control" aria-label="Ürün kodu" placeholder="Ürün kodu ara">
+    <button type="submit" class="btn btn-outline-secondary btn-sm">Ara</button>
+    {% if query %}<a href="{% url 'manual_price_list' %}">Temizle</a>{% endif %}
+  </form>
+  {% for message in messages %}
+    <p class="manual-price-alert text-success" role="status">{{ message }}</p>
+  {% endfor %}
+  <div class="manual-price-grid">
+    <div class="manual-price-row" aria-hidden="true">
+      <strong>Ürün Kodu</strong><strong>TL</strong><strong>USD</strong><strong>EUR</strong><span></span>
+    </div>
+    {% for row in rows %}
+      <form method="post" class="manual-price-row" id="fiyat-{{ row.product.pk }}">
+        {% csrf_token %}
+        <input type="hidden" name="product_id" value="{{ row.product.pk }}">
+        <strong class="manual-price-code">{{ row.product.kod }}</strong>
+        {% for name, label, amount in row.fields %}
+          <label>
+            <span class="manual-price-currency">{{ label }}</span>
+            <input type="text" name="{{ name }}" value="{{ amount }}" inputmode="decimal"
+                   class="form-control form-control-sm" maxlength="13" autocomplete="off"
+                   aria-label="{{ row.product.kod }} {{ label }}" {% if not can_edit %}readonly{% endif %}>
+          </label>
+        {% endfor %}
+        {% if can_edit %}<button class="manual-price-save btn btn-primary btn-sm" type="submit">Kaydet</button>{% endif %}
+        {% if row.error %}<p class="manual-price-error" role="alert">{{ row.error }}</p>{% endif %}
+      </form>
+    {% empty %}
+      <p class="manual-price-empty">Ürün bulunamadı.</p>
+    {% endfor %}
+  </div>
+</main>
+{% endblock %}

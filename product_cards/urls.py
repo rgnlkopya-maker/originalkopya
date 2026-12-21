@@ -1,4 +1,5 @@
 from django.urls import path
+from . import manual_price_views
 from . import views, status_views, finance_views, price_list_views, showroom_views, showroom_print_views, showroom_transfer_views, public_product_views, public_qr_views, invoice_views, smart_pattern_views, showroom_photo_views, showroom_backup_views, folio_reader_views
 
 urlpatterns = [
@@ -59,6 +60,7 @@ urlpatterns = [
     path("", views.product_card_list, name="product_card_list"),
     path("kur-guncelle/", views.refresh_exchange_rate, name="refresh_exchange_rate"),
     path("fiyat-listesi/", price_list_views.price_list, name="price_list"),
+    path("fiyat-listesi/manuel/", manual_price_views.manual_price_list, name="manual_price_list"),
     path("showroom-foyu/", showroom_views.showroom_page, name="showroom_page"),
     path("showroom-foyu/elle-yazilan-foy-oku/", folio_reader_views.read_handwritten_folio, name="read_handwritten_folio"),
     path("showroom-foyu/akilli-orijinal-fotograf-ekle/", showroom_photo_views.attach_smart_source_photos, name="showroom_smart_photo_attach"),
