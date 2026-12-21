@@ -12,6 +12,7 @@ from collections import Counter, defaultdict
 # ========================
 # ✅ Django
 # ========================
+from .operation_guard import replay_operation
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login
@@ -502,6 +503,9 @@ def order_list(request):
 
 @login_required
 @never_cache
+@replay_operation("order.create", success=lambda response: (
+    response.status_code == 302 and response.get("Location", "").split("?", 1)[0] == reverse("order_list")
+))
 def order_create(request):
     if request.method == "POST":
         form = OrderForm(request.POST, request.FILES, user=request.user)
@@ -522,7 +526,8 @@ def order_create(request):
             if request.FILES.get("video") and request.user.groups.filter(name__in=["patron", "mudur"]).exists():
                 from .order_video_views import save_order_video
                 try:
-                    save_order_video(order, request.FILES["video"])
+                    with transaction.atomic():
+                        save_order_video(order, request.FILES["video"])
                     messages.success(request, "Video siparişe eklendi.")
                 except ValueError as exc:
                     messages.error(request, str(exc))

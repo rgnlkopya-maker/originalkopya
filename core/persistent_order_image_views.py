@@ -1,5 +1,8 @@
+from django.db import transaction
+from django.urls import reverse
 from urllib.parse import urlparse
 
+from .operation_guard import replay_operation
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -14,6 +17,7 @@ from .multi_order_views import _upload_order_image
 
 
 @login_required
+@replay_operation("order.edit", success=lambda response: getattr(response, "_order_edit_committed", False))
 def order_edit_persistent(request, pk):
     uploaded = request.FILES.get("resim") if request.method == "POST" else None
     response = core_views.order_edit(request, pk)
@@ -21,12 +25,13 @@ def order_edit_persistent(request, pk):
     if uploaded is not None and getattr(response, "status_code", 200) in (301, 302):
         order = get_object_or_404(Order, pk=pk)
         try:
-            uploaded.seek(0)
-            public_url = _upload_order_image(uploaded, order.siparis_numarasi)
-            OrderImage.objects.create(order=order, image_url=public_url)
-            if order.resim:
-                order.resim = None
-                order.save(update_fields=["resim"])
+            with transaction.atomic():
+                uploaded.seek(0)
+                public_url = _upload_order_image(uploaded, order.siparis_numarasi)
+                OrderImage.objects.create(order=order, image_url=public_url)
+                if order.resim:
+                    order.resim = None
+                    order.save(update_fields=["resim"])
             messages.success(request, "Sipariş görseli kalıcı olarak yüklendi ✅")
         except Exception as exc:
             messages.error(request, f"Sipariş görseli kalıcı depoya yüklenemedi: {exc}")
@@ -38,12 +43,18 @@ def order_edit_persistent(request, pk):
         from .order_video_views import save_order_video
         order = get_object_or_404(Order, pk=pk)
         try:
-            save_order_video(order, video)
+            with transaction.atomic():
+                save_order_video(order, video)
             messages.success(request, "Video siparişe eklendi.")
         except ValueError as exc:
             messages.error(request, str(exc))
         except Exception:
             messages.error(request, "Sipariş kaydedildi ancak video yüklenemedi.")
+    if (
+        response.status_code == 302
+        and response.get("Location", "").split("?", 1)[0] == reverse("order_detail", kwargs={"pk": pk})
+    ):
+        response._order_edit_committed = True
     return response
 
 

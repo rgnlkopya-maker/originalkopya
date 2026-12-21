@@ -5,6 +5,7 @@ import logging
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from core.operation_guard import json_ok, replay_operation
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -273,6 +274,7 @@ def showroom_transfer_preview(request, draft_id):
 
 
 @login_required
+@replay_operation("folio.transfer_batch", success=json_ok, allowed=lambda request: _can_manage(request.user))
 def _showroom_transfer_create_impl(request, draft_id):
     """Create at most 20 individual orders in an independent, resumable transaction."""
     if request.method != "POST":
@@ -407,3 +409,4 @@ def showroom_transfer_qr(request, draft_id):
                              "error": "QR servisine ulaşılamadı. Siparişler güvende; daha sonra tekrar deneyin."},
                             status=503)
     return JsonResponse({"ok": True, "remaining": remaining})
+

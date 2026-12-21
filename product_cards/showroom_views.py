@@ -7,6 +7,7 @@ from datetime import date
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Count, DecimalField, Exists, ExpressionWrapper, F, OuterRef, Q, Sum
+from core.operation_guard import json_ok, replay_operation
 from django.http import HttpResponseBadRequest, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -534,6 +535,7 @@ def showroom_archive_list(request):
 
 @login_required
 @require_POST
+@replay_operation("folio.finalize", success=json_ok, allowed=lambda request: _can_manage(request.user))
 def showroom_draft_action(request):
     if not _can_manage(request.user): return JsonResponse({"ok":False,"message":"Yetkiniz yok."},status=403)
     try: payload=json.loads(request.body.decode("utf-8") or "{}")
@@ -548,6 +550,9 @@ def showroom_draft_action(request):
             _lock_showroom_user(request.user)
             if action in {"save_draft","approve","delete"}:
                 draft=_active_draft(request.user)
+                requested_id = payload.get("draft_id")
+                if requested_id is not None and (not draft or str(draft.pk) != str(requested_id)):
+                    return JsonResponse({"ok":False,"message":"Açık föy değişti. Kayıt yapmadan önce sayfayı yenileyin."},status=409)
                 if not draft: return JsonResponse({"ok":False,"message":"Açık bir Föy bulunmuyor."},status=400)
                 if action!="delete" and not draft.items.exists() and not draft.import_pending_items: return JsonResponse({"ok":False,"message":"Boş Föy kaydedilemez."},status=400)
                 if action=="delete":
@@ -806,6 +811,7 @@ def _sync_linked_order_delivery_dates(draft, old_date, new_date, username):
 
 @login_required
 @require_POST
+@replay_operation("folio.edit", success=json_ok, allowed=lambda request: _can_manage(request.user))
 def showroom_edit_save(request,draft_id):
     if not _can_manage(request.user): return JsonResponse({"ok":False,"message":"Yetkiniz yok."},status=403)
     try: payload=json.loads(request.body.decode("utf-8") or "{}")
@@ -1034,3 +1040,4 @@ def showroom_edit_save(request,draft_id):
         "delivery_dates_synced": dates_synced,
         "message": message,
     })
+

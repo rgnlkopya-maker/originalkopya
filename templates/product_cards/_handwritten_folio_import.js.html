@@ -66,7 +66,7 @@ if (!EDIT_MODE) {
   const sync=await fetch(SAVE_URL,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(snapshot())});
   const syncData=await sync.json();
   if(!sync.ok||!syncData.ok)throw Error(syncData.message||'Föy kaydedilemedi. Fotoğraflar aktarılmadı.');
-  if(!pendingSourcePhotos.length)return;
+  if(!pendingSourcePhotos.length)return syncData.draft;
   const fd=new FormData();pendingSourcePhotos.forEach(photo=>fd.append('photos',photo));
   const response=await fetch('{% url "showroom_smart_photo_attach" %}',{method:'POST',credentials:'same-origin',headers:{'X-CSRFToken':csrf()},body:fd});
   const data=await response.json();
@@ -74,6 +74,7 @@ if (!EDIT_MODE) {
   if(Number(data.uploaded||0)+Number(data.duplicates||0)!==pendingSourcePhotos.length)throw Error('Orijinal fotoğrafların tamamı arşivlenemedi. Föy onaylanmadı.');
   pendingSourcePhotos=[];
   status.textContent='Orijinal fotoğraflar föy #'+data.draft+' arşivine kaydedildi.';
+  return syncData.draft;
  };
  let batchState=null;
  const readSinglePage=async(photo,mode='standard')=>{
@@ -127,6 +128,8 @@ if (!EDIT_MODE) {
    retry.hidden=false;
  };
  const runBatch=async(state)=>{
+   if(start.disabled)return;
+   const stopReading=window.OperationBusy?.start(start,'Fotoğraflar okunuyor…')||(()=>{start.disabled=false;});
    start.disabled=true;modelSelect.disabled=true;modeSelect.disabled=true;
    const retry=toolbar.querySelector('#moliSmartRetry');if(retry)retry.hidden=true;
    const started=performance.now();
@@ -164,7 +167,7 @@ if (!EDIT_MODE) {
      status.textContent='Okuma sonuçları gösterilemedi: '+(e.message||'Bilinmeyen hata');
      showBatchErrors();
    }finally{
-     start.disabled=false;modelSelect.disabled=false;modeSelect.disabled=false;
+     stopReading();modelSelect.disabled=false;modeSelect.disabled=false;
    }
  };
  start.addEventListener('click',()=>{
@@ -334,3 +337,4 @@ if (!EDIT_MODE) {
   panel.remove();clearPhoto();review=null;
  }
 }
+

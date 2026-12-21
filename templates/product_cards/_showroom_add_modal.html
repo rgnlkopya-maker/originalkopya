@@ -1,3 +1,5 @@
+{% load static %}
+<script src="{% static 'js/operation_busy.js' %}"></script>
 <style>
 #showroomAddModal .modal-dialog{width:94vw;max-width:94vw;height:92vh;margin:4vh auto}
 #showroomAddModal .modal-content{height:92vh;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
@@ -198,13 +200,14 @@ document.addEventListener('DOMContentLoaded',function(){
  ['urunKodModal','renkModal','bedenModal'].forEach(function(id){const manageModal=document.getElementById(id);if(manageModal)manageModal.addEventListener('hidden.bs.modal',returnToProductModal);});
  const saveItemBtn=document.getElementById('showroomSaveItem');if(saveItemBtn){saveItemBtn.addEventListener('click',function(e){if(!document.body.classList.contains('showroom-manual-product'))return;const exact=exactProduct(productInput.value);if(!exact){e.preventDefault();e.stopImmediatePropagation();alert('Lütfen aktif ürün kodlarından birini seçin.');productInput.focus();renderProductMenu(productInput.value);return;}productInput.value=exact;},true);}
 
- function runAction(action){
+ let pendingFinalize = null;
+ function runAction(action, operationId, draftId){
    return new Promise(function(resolve,reject){
      let xhr;
-     try{xhr=new XMLHttpRequest();xhr.open('POST',ACTION_URL,true);xhr.setRequestHeader('Content-Type','application/json');const token=csrf();if(token)xhr.setRequestHeader('X-CSRFToken',token);}catch(err){reject(err);return;}
-     xhr.onload=function(){let data={};try{data=JSON.parse(xhr.responseText||'{}')}catch(err){reject(new Error('Sunucudan geçersiz yanıt alındı. (HTTP '+xhr.status+')'));return}if(xhr.status<200||xhr.status>=300||!data.ok){reject(new Error(data.message||'İşlem yapılamadı.'));return}try{localStorage.removeItem(STORAGE_KEY)}catch(e){}resolve(data)};
+     try{xhr=new XMLHttpRequest();xhr.open('POST',ACTION_URL,true);xhr.setRequestHeader('Content-Type','application/json');const token=csrf();if(token)xhr.setRequestHeader('X-CSRFToken',token);if(operationId)xhr.setRequestHeader('X-Operation-Id',operationId);}catch(err){reject(err);return;}
+     xhr.onload=function(){let data={};try{data=JSON.parse(xhr.responseText||'{}')}catch(err){reject(new Error('Sunucudan geçersiz yanıt alındı. (HTTP '+xhr.status+')'));return}if(xhr.status<200||xhr.status>=300||!data.ok){const error=new Error(data.message||'İşlem yapılamadı.');error.confirmedFailure=xhr.status>=400&&xhr.status<500;reject(error);return}try{localStorage.removeItem(STORAGE_KEY)}catch(e){}resolve(data)};
      xhr.onerror=function(){reject(new Error('Sunucuya ulaşılamadı.'))};
-     try{xhr.send(JSON.stringify({action:action,confirm_approval:action==='approve'}))}catch(err){reject(err)}
+     try{xhr.send(JSON.stringify({action:action,confirm_approval:action==='approve',draft_id:draftId}))}catch(err){reject(err)}
    });
  }
  // Never delete a newly auto-created draft after a save/approval.
@@ -216,22 +219,38 @@ document.addEventListener('DOMContentLoaded',function(){
    const save=e.target.closest('#showroomDraftSaveBtn'),del=e.target.closest('#showroomDraftDeleteBtn'),approve=e.target.closest('#showroomApproveBtn');
    if(!save&&!del&&!approve)return;
    if(window.__moliShowroomFinalizing)return;
+   const requestedAction=save?'save_draft':del?'delete':'approve';
+   if(pendingFinalize && pendingFinalize.action!==requestedAction){
+     alert('Önceki kaydın sonucu alınamadı. Aynı butona yeniden basarak sonucu kontrol edin.');return;
+   }
    if(del&&!confirm('Açık taslak tamamen silinsin mi?'))return;
    if(approve&&!confirm('Bu Föy onaylanan sipariş olarak kaydedilsin mi?'))return;
-   const btn=save||del||approve;btn.disabled=true;window.__moliShowroomFinalizing=true;
+   const btn=save||del||approve;
+   const stop=window.OperationBusy?.start(btn,del?'Taslak siliniyor…':'Föy kaydediliyor…')||(()=>{btn.disabled=false;});
+   btn.disabled=true;window.__moliShowroomFinalizing=true;
    try{
-     if(!del&&typeof window.__moliSmartBeforeFinalize==='function')await window.__moliSmartBeforeFinalize(Boolean(save||approve));
-     const requestedAction=save?'save_draft':del?'delete':'approve';
-     const data=await runAction(requestedAction);
+     if(!pendingFinalize&&!del){
+       await window.__moliShowroomWaitForAutosave?.();
+       const draftId=await window.__moliSmartBeforeFinalize?.(Boolean(save||approve));
+       pendingFinalize={action:requestedAction,id:window.OperationBusy?.key(),draftId};
+       window.__moliShowroomPendingFinalize=true;
+     }
+     const data=await runAction(requestedAction,pendingFinalize?.id,pendingFinalize?.draftId);
      const expectedStatus=save?'PENDING':approve?'APPROVED':null;
      if(expectedStatus&&data.status!==expectedStatus){
        throw new Error('Kaydetme durumu beklenenden farklı. Föy #'+(data.draft||'?')+' kaydını kontrol edin.');
      }
+     pendingFinalize=null;window.__moliShowroomPendingFinalize=false;
      clearFinalizedLocalCache();
      alert(data.message);
      window.location.replace('{% url "showroom_page" %}');
-   }catch(err){window.__moliShowroomFinalizing=false;alert((err&&err.message)?err.message:'İşlem yapılamadı.');btn.disabled=false;}
+   }catch(err){
+     if(err.confirmedFailure){pendingFinalize=null;window.__moliShowroomPendingFinalize=false;}
+     window.__moliShowroomFinalizing=false;stop();
+     alert((err&&err.message)?err.message:'İşlem yapılamadı.');
+   }
  });
  if(window.jQuery){$(document).on('select2:open',function(){setTimeout(function(){const search=document.querySelector('.select2-container--open .select2-search__field');if(search)search.style.fontSize='16px'},0)})}
 });
 </script>
+

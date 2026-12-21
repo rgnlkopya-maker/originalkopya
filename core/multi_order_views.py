@@ -3,6 +3,7 @@ from decimal import Decimal
 import os
 import uuid
 
+from .operation_guard import replay_operation
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -51,6 +52,7 @@ def _pricing_rules_payload():
 
 
 @login_required
+@replay_operation("order.multi_create", success=lambda response: getattr(response, "_orders_created", False))
 def order_multi_create(request):
     if request.method == "POST":
         urun_kodu = (request.POST.get("urun_kodu") or "").strip().upper()
@@ -155,9 +157,10 @@ def order_multi_create(request):
             for order in created_orders:
                 for image in uploaded_images:
                     try:
-                        image.seek(0)
-                        public_url = _upload_order_image(image, order.siparis_numarasi)
-                        OrderImage.objects.create(order=order, image_url=public_url)
+                        with transaction.atomic():
+                            image.seek(0)
+                            public_url = _upload_order_image(image, order.siparis_numarasi)
+                            OrderImage.objects.create(order=order, image_url=public_url)
                     except Exception:
                         image_errors += 1
 
@@ -166,8 +169,9 @@ def order_multi_create(request):
             from .order_video_views import save_order_video
             for order in created_orders:
                 try:
-                    uploaded_video.seek(0)
-                    save_order_video(order, uploaded_video)
+                    with transaction.atomic():
+                        uploaded_video.seek(0)
+                        save_order_video(order, uploaded_video)
                 except Exception:
                     video_errors += 1
 
@@ -184,7 +188,9 @@ def order_multi_create(request):
             messages.success(request, text)
         else:
             messages.warning(request, "Oluşturulacak geçerli sipariş satırı bulunamadı.")
-        return redirect("order_list")
+        response = redirect("order_list")
+        response._orders_created = bool(created_orders)
+        return response
 
     musteriler_qs = Musteri.objects.filter(aktif=True).order_by("ad")
     renkler_qs = Renk.objects.filter(aktif=True).order_by("ad")

@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+{% load static %}
 {% block content %}
+<script src="{% static 'js/operation_busy.js' %}"></script>
 <style>
 .transfer-page{max-width:1180px;margin:0 auto;padding:24px 14px 50px}.transfer-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:16px}.transfer-head h2{margin:3px 0 0;font-weight:900}.back-btn{border:1px solid #dfe5ee;background:#fff;color:#39445a;border-radius:22px;padding:10px 16px;text-decoration:none;font-weight:800}.cardx{background:#fff;border:1px solid #e4e9f1;border-radius:16px;padding:17px;margin-bottom:13px}.summary-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.summary-box{background:#f7f8fc;border-radius:12px;padding:12px}.summary-box span{display:block;font-size:10px;font-weight:850;color:#7c879b;text-transform:uppercase;margin-bottom:4px}.summary-box b{font-size:18px;color:#253047}.notice{border:1px solid #dce2ff;background:#f5f7ff;color:#39405a;border-radius:12px;padding:12px 14px;font-size:12px}.warn{border-color:#f2d3a7;background:#fff9ef;color:#7a5320}.rows{overflow:auto}.rows table{width:100%;min-width:900px;border-collapse:collapse}.rows th{background:#f7f8fb;color:#727d91;font-size:10px;text-transform:uppercase;text-align:left;padding:10px;border-bottom:1px solid #e5e9f0}.rows td{padding:11px 10px;border-bottom:1px solid #edf0f5;font-weight:650;font-size:12px}.money{text-align:right;white-space:nowrap}.qty{text-align:center}.preview-actions{display:flex;justify-content:flex-end;gap:10px;align-items:center}.create-btn{border:0;border-radius:22px;padding:11px 18px;background:#263b80;color:#fff;font-weight:850}.create-btn:hover{background:#1f316c}.create-btn:disabled{background:#cfd5e0;cursor:not-allowed}.hint{font-size:11px;color:#8a94a6}.tag{display:inline-flex;padding:4px 8px;border-radius:12px;background:#eef1ff;color:#4650d8;font-size:10px;font-weight:800}@media(max-width:760px){.transfer-head{flex-direction:column}.summary-grid{grid-template-columns:1fr 1fr}.preview-actions{align-items:stretch;flex-direction:column}.create-btn,.back-btn{text-align:center}.cardx{padding:13px}}
 </style>
@@ -33,10 +35,12 @@ document.addEventListener('DOMContentLoaded', function () {
   const csrf = form.querySelector('[name=csrfmiddlewaretoken]').value;
   let running = false;
   let qrRunning = false;
-  async function post(url) {
+  let pendingBatchKey = null;
+  async function post(url, operationId) {
     const response = await fetch(url, {
       method: 'POST', credentials: 'same-origin',
-      headers: {'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrf}
+      headers: {'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrf,
+                ...(operationId ? {'X-Operation-Id': operationId} : {})}
     });
     let result;
     const responseText = await response.text();
@@ -52,6 +56,7 @@ document.addEventListener('DOMContentLoaded', function () {
   async function processQr() {
     if (qrRunning) return;
     qrRunning = true;
+    const stopQr = window.OperationBusy?.start(retryQr, 'QR görselleri hazırlanıyor…') || (()=>{retryQr.disabled=false;});
     retryQr.disabled = true;
     let remaining = initialQr + Number(bar.value);
     try {
@@ -65,30 +70,36 @@ document.addEventListener('DOMContentLoaded', function () {
       if (!remaining) retryQr.hidden = true;
     } catch (err) {
       qrStatus.textContent = 'QR yükleme bekliyor: ' + err.message;
-    } finally { qrRunning = false; retryQr.disabled = false; }
+    } finally { qrRunning = false; stopQr(); }
   }
   retryQr.addEventListener('click', processQr);
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
-    if (running || !total || !confirm(total + ' yeni sipariş 20\'li gruplar halinde oluşturulsun mu?')) return;
-    running = true; btn.disabled = true;
+    if (running || !total || !confirm(total + ' yeni sipariş {{ batch_size }} siparişlik gruplar halinde oluşturulsun mu?')) return;
+    running = true;
+    const stop = window.OperationBusy?.start(btn, 'Siparişler oluşturuluyor…') || (()=>{btn.disabled=false;});
+    btn.disabled = true;
     let completed = 0;
     try {
       while (true) {
-        btn.textContent = 'Aktarılıyor...';
-        const result = await post(form.action);
+        pendingBatchKey ||= window.OperationBusy?.key();
+        const result = await post(form.action, pendingBatchKey);
+        pendingBatchKey = null;
         completed += result.created;
         bar.value = completed;
         status.textContent = 'Bu işlemde ' + completed + ' aktarıldı • Kalan: ' + result.remaining;
         if (!result.remaining) break;
         if (!result.created) throw new Error('Aktarım ilerlemedi; güvenli şekilde durduruldu.');
       }
+      stop();
       btn.textContent = 'Aktarım tamamlandı';
+      btn.disabled = true;
       status.textContent = completed + ' sipariş aktarıldı. QR hazırlığı ayrı devam ediyor.';
       retryQr.hidden = false;
       await processQr();
     } catch (err) {
       status.textContent = 'Aktarım durdu: ' + err.message + ' Önceden oluşturulmuş siparişler yeniden oluşturulmaz. Sayfayı yenileyip kalanları kontrol edin.';
+      stop();
       btn.textContent = 'Kaldığın Yerden Devam Et';
       btn.disabled = false;
     } finally { running = false; }
@@ -96,3 +107,4 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 {% endblock %}
+

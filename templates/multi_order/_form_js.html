@@ -508,8 +508,15 @@ $(document).ready(function () {
                 }
             }
         });
+        if (form.id === 'guarded-multi-order-form') {
+            window.OperationBusy?.bindForm(form, {
+                label: 'Siparişler oluşturuluyor…',
+                uploadLabel: 'Siparişler oluşturuluyor, dosyalar yükleniyor…',
+            });
+        }
     }
     applyCustomerPricingMode();
     refreshFolioBasePrice();
 });
 </script>
+

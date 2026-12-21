@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "core.apps.CoreConfig",
+    "operation_receipts.apps.OperationReceiptsConfig",
     "attendance.apps.AttendanceConfig",
     "product_cards.apps.ProductCardsConfig",
     "quality_tracking.apps.QualityTrackingConfig",
@@ -122,3 +123,4 @@ if not VAPID_SUBJECT or VAPID_SUBJECT.lower().endswith(("@moliapp.local", "@loca
     VAPID_SUBJECT = "https://originalkopya.onrender.com"
 
 REMINDER_CRON_TOKEN = os.getenv("REMINDER_CRON_TOKEN", "")
+

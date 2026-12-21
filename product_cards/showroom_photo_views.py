@@ -10,6 +10,7 @@ from uuid import uuid4
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from core.operation_guard import replay_operation
 from django.http import HttpResponseForbidden, HttpResponseNotFound, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
@@ -98,6 +99,7 @@ def storage():
 
 @login_required
 @require_POST
+@replay_operation("folio.photo_upload", success=lambda response: getattr(response, "photos_saved", False), allowed=lambda request: _can_manage(request.user))
 def upload(request, draft_id):
     if not _can_manage(request.user):
         return HttpResponseForbidden("Yetkiniz yok.")
@@ -141,7 +143,9 @@ def upload(request, draft_id):
             messages.error(request, f"{file.name}: Dosya doğrulandı ancak yükleme veya kayıt sırasında hata oluştu.", extra_tags="folio_photo")
     if uploaded:
         messages.success(request, f"{uploaded} fotoğraf kaydedildi.", extra_tags="folio_photo")
-    return redirect("showroom_detail_page", draft_id=draft.pk)
+    response = redirect("showroom_detail_page", draft_id=draft.pk)
+    response.photos_saved = uploaded > 0
+    return response
 
 
 @login_required
@@ -227,3 +231,4 @@ def attach_smart_source_photos(request):
             logger.exception("Smart folio source image registration failed: folio=%s", draft.pk)
             return JsonResponse({"ok": False, "error": "Fotoğraf kaydı tamamlanamadı. Tekrar denemeden önce föyü kontrol edin.", "uploaded": uploaded}, status=503)
     return JsonResponse({"ok": True, "draft": draft.pk, "uploaded": uploaded, "duplicates": duplicates})
+

@@ -1,3 +1,4 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -13,7 +14,7 @@
             {% if edit_mode %}✏️ Siparişi Düzenle{% else %}➕ Yeni Sipariş Ekle{% endif %}
         </h2>
 
-        <form method="post" enctype="multipart/form-data">
+        <form id="guarded-order-form" method="post" enctype="multipart/form-data">
             {% csrf_token %}
 
             <!-- 🧾 TEMEL BİLGİLER -->
@@ -329,5 +330,12 @@ function musteriPasifYap() {
 <!-- Bootstrap JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
+<script src="{% static 'js/operation_busy.js' %}"></script>
+<script>
+window.OperationBusy?.bindForm(document.getElementById('guarded-order-form'), {
+    label: '{% if edit_mode %}Sipariş güncelleniyor…{% else %}Sipariş oluşturuluyor…{% endif %}',
+    uploadLabel: 'Sipariş kaydediliyor, dosyalar yükleniyor…',
+});
+</script>
 </body>
 </html>

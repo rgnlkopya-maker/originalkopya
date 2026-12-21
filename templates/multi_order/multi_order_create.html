@@ -422,6 +422,7 @@ hr {
 {% endblock %}
 
 {% block extra_js %}
+    <script src="{% static 'js/operation_busy.js' %}"></script>
     {% include "multi_order/_form_js.html" %}
     {% include "multi_order/_ajax_handlers.html" %}
 
