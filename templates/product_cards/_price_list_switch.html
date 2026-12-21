@@ -1,4 +1,4 @@
 <nav class="price-list-switch" aria-label="Fiyat listesi görünümü">
-  <a href="{% url 'manual_price_list' %}"{% if manual_tab %} aria-current="page"{% endif %}>Manuel Fiyat Listesi</a>
+  <a href="{% url 'manual_price_list' %}"{% if manual_tab %} aria-current="page"{% endif %}>Nakit Liste</a>
   <a href="{% url 'price_list' %}"{% if not manual_tab %} aria-current="page"{% endif %}>Maliyetlere Göre</a>
 </nav>

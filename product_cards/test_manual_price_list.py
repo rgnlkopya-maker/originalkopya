@@ -41,7 +41,7 @@ class ManualPriceListTests(TestCase):
         UrunKod.objects.create(kod="PASIF123", aktif=False)
         self.assertNotContains(self.client.get(self.manual), "PASIF123")
         with patch("product_cards.price_list_views._ensure_price_rates"):
-            self.assertContains(self.client.get(self.auto), "Manuel Fiyat Listesi")
+            self.assertContains(self.client.get(self.auto), "Nakit Liste")
             self.assertContains(self.client.get(self.auto), "Aylık vade farkı")
             self.assertContains(self.client.get(self.auto), excel_link)
 
