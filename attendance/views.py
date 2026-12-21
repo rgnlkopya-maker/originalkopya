@@ -27,7 +27,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from supabase import create_client
 
-from .models import AnnualLeaveOpeningUsage, AttendanceAccountingMark, AttendanceDevice, AttendanceRecord, WorkplaceSettings
+from .models import AnnualLeaveOpeningUsage, AttendanceAccountingMark, AttendanceDevice, AttendancePeriodNote, AttendanceRecord, WorkplaceSettings
 
 DEVICE_COOKIE = "moli_attendance_device"
 DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 * 3
@@ -669,6 +669,7 @@ def dashboard(request):
 
     annual_rows = []
     annual_totals = []
+    can_edit_period_notes = view_mode == "annual" and has_full_access(request.user)
     if view_mode == "annual":
         annual_start = date(year, 1, 6)
         annual_end = date(year + 1, 1, 5)
@@ -677,13 +678,21 @@ def dashboard(request):
             .filter(work_date__range=(annual_start, annual_end))
             .select_related("user")
         )
+        period_notes = {}
+        if can_edit_period_notes:
+            period_notes = {
+                (entry.user_id, entry.period_start): entry
+                for entry in AttendancePeriodNote.objects.filter(
+                    user_id__in=[u.pk for u in users], period_start__range=(annual_start, annual_end)
+                )
+            }
         for period_month in range(1, 13):
             row_start, row_end = period_bounds(year, period_month)
             row_records = [r for r in annual_records if row_start <= r.work_date <= row_end]
             cells = []
             for user in users:
                 user_records = [r for r in row_records if r.user_id == user.id]
-                cells.append({"user": user, **totals_for(user_records)})
+                cells.append({"user": user, "period_note": period_notes.get((user.pk, row_start)), **totals_for(user_records)})
             annual_rows.append({
                 "month": period_month,
                 "month_name": month_names[period_month],
@@ -721,10 +730,48 @@ def dashboard(request):
         "can_edit": is_patron(request.user),
         "grand_totals": grand_totals,
         "can_mark_accounting": can_mark_accounting,
+        "can_edit_period_notes": can_edit_period_notes,
+        "period_note_colors": AttendancePeriodNote.Color.choices,
         "calendar_users": calendar_users,
         "has_extra_leave_users": bool(extra_leave_users),
         "extra_leave_visible": extra_leave_visible,
     })
+
+@login_required
+@require_POST
+def save_period_note(request):
+    def error(message, status):
+        return JsonResponse({"ok": False, "message": message}, status=status)
+
+    if not request.user.is_active or not has_full_access(request.user):
+        return error("Bu işlem yalnızca Patron/Müdür için kullanılabilir.", 403)
+    try:
+        user_id = int(request.POST.get("user_id", ""))
+        period_start = date.fromisoformat(request.POST.get("period_start", ""))
+        if period_start.day != 6 or not 1 <= user_id <= 2147483647:
+            raise ValueError
+    except (TypeError, ValueError):
+        return error("Geçersiz maaş dönemi veya personel.", 400)
+
+    if user_id not in {u.pk for u in attendance_calendar_users()}:
+        return error("Personel puantaj listesinde bulunamadı.", 404)
+    note = request.POST.get("note", "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    color = request.POST.get("color", "")
+    if len(note) > 180 or note.count("\n") > 2 or "\x00" in note:
+        return error("En fazla 3 satır ve toplam 180 karakter yazabilirsin.", 400)
+    if color not in AttendancePeriodNote.Color.values:
+        return error("Geçersiz not rengi.", 400)
+    if note or color:
+        AttendancePeriodNote.objects.update_or_create(
+            user_id=user_id, period_start=period_start,
+            defaults={"note": note, "color": color, "updated_by": request.user},
+        )
+    else:
+        AttendancePeriodNote.objects.filter(user_id=user_id, period_start=period_start).update(
+            note="", color="", updated_by=request.user, updated_at=timezone.now(),
+        )
+    return JsonResponse({"ok": True, "note": note, "color": color})
+
 
 @login_required
 @require_POST

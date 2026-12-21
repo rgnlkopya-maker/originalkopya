@@ -1,0 +1,50 @@
+.annual-period-cell-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 72px;
+    gap: 5px;
+}
+.annual-period-note {
+    display: flex;
+    min-width: 0;
+    align-items: stretch;
+    flex-direction: column;
+    align-self: stretch;
+}
+.annual-period-note textarea {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    width: 100%;
+    min-height: 145px;
+    flex: 1;
+    font-size: 14px;
+    line-height: 1.36;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    padding: 3px;
+    color: inherit;
+    resize: none;
+}
+.annual-period-note textarea::placeholder { color: #62758d; }
+.annual-period-note textarea:focus {
+    border-color: #5475be;
+    outline: 2px solid #5475be;
+    outline-offset: 1px;
+    font-size: 16px;
+}
+.annual-period-note select {
+    padding: 1px 0;
+    font-size: 12px;
+    min-height: 28px;
+    background: transparent;
+    color: inherit;
+    border: 1px solid #8190a3;
+    border-radius: 5px;
+}
+.annual-period-note-status { font-size: 11px; }
+.annual-period-note[data-error] .annual-period-note-status { color: #a61b19; }
+td.annual-period-note-cell[data-note-color="yellow"] { --bs-table-bg: #fff6cc; background: #fff6cc; }
+td.annual-period-note-cell[data-note-color="green"] { --bs-table-bg: #dff5e8; background: #dff5e8; }
+td.annual-period-note-cell[data-note-color="blue"] { --bs-table-bg: #e0efff; background: #e0efff; }
+td.annual-period-note-cell[data-note-color="pink"] { --bs-table-bg: #ffe5ec; background: #ffe5ec; }
+td.annual-period-note-cell[data-note-color="purple"] { --bs-table-bg: #eee5ff; background: #eee5ff; }

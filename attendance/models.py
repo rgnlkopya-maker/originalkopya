@@ -286,3 +286,23 @@ class AttendanceAccountingMark(models.Model):
                 name="attendance_accounting_report_only_annual",
             ),
         ]
+
+
+class AttendancePeriodNote(models.Model):
+    class Color(models.TextChoices):
+        NONE = "", "Renksiz"
+        YELLOW = "yellow", "Sarı"
+        GREEN = "green", "Yeşil"
+        BLUE = "blue", "Mavi"
+        PINK = "pink", "Pembe"
+        PURPLE = "purple", "Mor"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    period_start = models.DateField()
+    note = models.TextField(blank=True, max_length=180)
+    color = models.CharField(max_length=8, choices=Color.choices, blank=True, default="")
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "period_start"], name="attendance_note_unique_user_period")]
