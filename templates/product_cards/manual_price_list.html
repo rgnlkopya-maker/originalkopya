@@ -1,10 +1,12 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static l10n %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'product_cards/price-list-switch.css' %}">{% endblock %}
 {% block content %}
-<main class="manual-prices">
-  <h2>Fiyat Listeleri</h2>
+<main class="manual-prices" data-usd-rate="{{ rates.usd|default_if_none:""|unlocalize }}" data-eur-rate="{{ rates.eur|default_if_none:""|unlocalize }}">
+  <header class="manual-price-head"><h2>Fiyat Listeleri</h2>
+  {% if can_export %}<a class="manual-excel" href="{% url 'export_manual_price_list_excel' %}{% if query %}?q={{ query|urlencode }}{% endif %}" title="Excel indir" aria-label="Excel indir">↓</a>{% endif %}</header>
   {% include "product_cards/_price_list_switch.html" %}
+  {% if not rates.usd or not rates.eur %}<p class="manual-price-alert">Kur eksikse ilgili döviz fiyatı boş kalır.</p>{% endif %}
   <form method="get" class="manual-price-search">
     <input type="search" name="q" value="{{ query }}" maxlength="100" class="form-control" aria-label="Ürün kodu" placeholder="Ürün kodu ara">
     <button type="submit" class="btn btn-outline-secondary btn-sm">Ara</button>
@@ -27,7 +29,7 @@
             <span class="manual-price-currency">{{ label }}</span>
             <input type="text" name="{{ name }}" value="{{ amount }}" inputmode="decimal"
                    class="form-control form-control-sm" maxlength="13" autocomplete="off"
-                   aria-label="{{ row.product.kod }} {{ label }}" {% if not can_edit %}readonly{% endif %}>
+                   aria-label="{{ row.product.kod }} {{ label }}" {% if not can_edit or name != "try_amount" %}readonly{% endif %}>
           </label>
         {% endfor %}
         {% if can_edit %}<button class="manual-price-save btn btn-primary btn-sm" type="submit">Kaydet</button>{% endif %}
@@ -39,3 +41,4 @@
   </div>
 </main>
 {% endblock %}
+{% block extra_js %}<script src="{% static 'product_cards/manual-price-list.js' %}" defer></script>{% endblock %}

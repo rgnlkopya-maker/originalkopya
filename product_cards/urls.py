@@ -61,6 +61,7 @@ urlpatterns = [
     path("kur-guncelle/", views.refresh_exchange_rate, name="refresh_exchange_rate"),
     path("fiyat-listesi/", price_list_views.price_list, name="price_list"),
     path("fiyat-listesi/manuel/", manual_price_views.manual_price_list, name="manual_price_list"),
+    path("fiyat-listesi/manuel/excel/", manual_price_views.export_manual_price_list_excel, name="export_manual_price_list_excel"),
     path("showroom-foyu/", showroom_views.showroom_page, name="showroom_page"),
     path("showroom-foyu/elle-yazilan-foy-oku/", folio_reader_views.read_handwritten_folio, name="read_handwritten_folio"),
     path("showroom-foyu/akilli-orijinal-fotograf-ekle/", showroom_photo_views.attach_smart_source_photos, name="showroom_smart_photo_attach"),

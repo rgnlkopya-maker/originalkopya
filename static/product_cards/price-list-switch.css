@@ -22,3 +22,10 @@
  .manual-price-row .manual-price-save{grid-column:3;grid-row:1;justify-self:end}
  .manual-price-currency{display:block;font-size:12px;color:#425571}
 }
+#mainContent .price-list-switch a{color:#263e65}
+#mainContent .price-list-switch a[aria-current="page"]{background:#21416d;color:#fff}
+.manual-price-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.manual-price-head h2{margin:0}
+#mainContent .manual-excel{width:50px;height:50px;border-radius:50%;border:1px solid #e1e7f0;background:#fff;color:#14285f;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;flex-shrink:0}
+#mainContent .manual-excel:hover{border-color:#c9d3e3;background:#f8faff}
+.manual-price-row input[readonly]{background:#f4f7fb}
