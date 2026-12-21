@@ -44,7 +44,7 @@
 .shipment-overview .chart-amount+.chart-amount{margin-top:2px}
 .shipment-overview .sent{--chart-swatch:var(--sent-chart);--marker:var(--sent);--tint:var(--sent-tint);--tint-line:var(--sent-line)}
 .shipment-overview .pending{--chart-swatch:var(--pending-chart);--marker:var(--pending);--tint:var(--pending-tint);--tint-line:var(--pending-line)}
-.shipment-overview .overview-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.shipment-overview .overview-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;width:100%;max-width:640px;margin-inline:auto}
 .shipment-overview .overview-metric{min-width:0;padding:16px 15px;background:var(--tint);border:1px solid var(--tint-line);border-top:3px solid var(--marker);border-radius:14px}
 .shipment-overview .overview-metric h2{font-size:12px;line-height:1.4;font-weight:800;margin:0;color:#34425b}
 .shipment-overview .overview-units{font-size:11px;color:var(--muted);margin:4px 0 8px}
@@ -132,7 +132,7 @@
     {% endif %}
   </section>
   <section class="overview-metrics" aria-label="Satış tutarları">
-    {% for group in groups %}
+    {% for group in groups reversed %}
     <div class="overview-metric {{ group.key }}">
       <h2>{% if group.key == "sent" %}Sevk Edilen Ciro{% else %}Henüz Sevk Edilmemiş Sipariş Tutarı{% endif %}</h2>
       <p class="overview-units">{{ group.units|floatformat:"0g" }} adet</p>
