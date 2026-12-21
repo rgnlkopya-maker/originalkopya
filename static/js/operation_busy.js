@@ -2,7 +2,7 @@
   'use strict';
   if (window.OperationBusy) return;
   const css = document.createElement('style');
-  css.textContent = '.operation-busy{opacity:.68!important;cursor:wait!important}.operation-wheel{display:inline-block;width:.9em;height:.9em;margin-inline-end:.45em;border:.13em solid currentColor;border-inline-end-color:transparent;border-radius:50%;vertical-align:-.05em;animation:operation-rotate .75s linear infinite}@keyframes operation-rotate{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.operation-wheel{animation:none}}';
+  css.textContent = '.operation-busy{opacity:.68!important;cursor:wait!important}.operation-wheel{display:inline-block;width:.9em;height:.9em;margin-inline-end:.45em;border:.13em solid currentColor;border-inline-end-color:transparent;border-radius:50%;vertical-align:-.05em;will-change:transform;animation:operation-rotate .8s linear infinite!important}@keyframes operation-rotate{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.operation-wheel{animation-duration:2.4s!important}}';
   document.head.appendChild(css);
   const nativeForms = new WeakSet();
   const restoreOnPageShow = new Set();
