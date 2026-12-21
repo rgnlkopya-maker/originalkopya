@@ -271,6 +271,9 @@ def instrument_inline_add(request):
         data["direction"] = "IN"
     if not data.get("status"):
         data["status"] = "PORTFOLIO" if data.get("direction") == "IN" else "ISSUED"
+    if data["status"] != "ENDORSED":
+        for field in ("given_date", "given_to"):
+            data.pop(field, None)
     customer_id = data.get("customer", "")
     customer = Musteri.objects.filter(pk=customer_id, aktif=True).first() if customer_id.isdigit() else None
     own = data.get("kind") in ("CK_OWN", "NT_OWN")
@@ -311,6 +314,10 @@ def instrument_inline_status_update(request, pk):
     data = request.POST.copy()
     with transaction.atomic():
         record = get_object_or_404(NegotiableInstrument.objects.select_for_update(), pk=pk)
+        # Disabled endorsement-only fields must not erase historical values.
+        if data.get("status") != "ENDORSED":
+            data["given_date"] = record.given_date.isoformat() if record.given_date else ""
+            data["given_to"] = record.given_to or ""
         before = snapshot(record)
         own = data.get("kind") in ("CK_OWN", "NT_OWN")
         customer_id = data.get("customer")

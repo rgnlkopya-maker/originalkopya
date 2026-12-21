@@ -264,8 +264,8 @@ document.addEventListener('DOMContentLoaded',function(){
 <td><div class="d-flex gap-1"><input name="amount" form="inlineInstrumentForm" type="number" step="0.01" min="0.01" class="form-control form-control-sm" required style="width:118px"><select name="currency" form="inlineInstrumentForm" class="form-select form-select-sm" style="width:68px"><option value="TRY">TL</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option></select></div></td>
 <td><input name="due_date" form="inlineInstrumentForm" type="date" class="form-control form-control-sm" required></td>
 <td><select name="status" form="inlineInstrumentForm" class="form-select form-select-sm">{% for key,label in statuses %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></td>
-<td><input name="given_date" form="inlineInstrumentForm" type="date" class="form-control form-control-sm"></td>
-<td><input name="given_to" form="inlineInstrumentForm" maxlength="250" class="form-control form-control-sm" placeholder="Firma / banka"></td>
+<td><input name="given_date" form="inlineInstrumentForm" title="Önce Ciro edildi durumunu seçin" disabled type="date" class="form-control form-control-sm"></td>
+<td><input name="given_to" form="inlineInstrumentForm" title="Önce Ciro edildi durumunu seçin" disabled maxlength="250" class="form-control form-control-sm" placeholder="Firma / banka"></td>
 <td class="text-nowrap"><button class="btn btn-sm btn-primary" type="submit" form="inlineInstrumentForm">Kaydet</button> <button class="btn btn-sm btn-light" type="button" id="cancelInstrumentRow">İptal</button></td>
 </tr>
 {% for record in records %}
@@ -280,8 +280,8 @@ document.addEventListener('DOMContentLoaded',function(){
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.amount }} {{ record.currency }}</summary><div class="instrument-cell-popover"><div class="d-flex gap-1"><input name="amount" form="movement{{ record.pk }}" type="number" min="0.01" step="0.01" required value="{{ record.amount|stringformat:'.2f' }}" class="form-control form-control-sm" style="width:118px"><select name="currency" form="movement{{ record.pk }}" class="form-select form-select-sm" style="width:75px">{% for currency in currencies %}<option value="{{ currency.0 }}" {% if record.currency == currency.0 %}selected{% endif %}>{{ currency.1 }}</option>{% endfor %}</select></div></div></details></td>
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.due_date|date:'d.m.Y' }}</summary><div class="instrument-cell-popover"><input name="due_date" form="movement{{ record.pk }}" type="date" value="{{ record.due_date|date:'Y-m-d' }}" class="form-control form-control-sm"></div></details></td>
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.get_status_display }}</summary><div class="instrument-cell-popover"><select name="status" form="movement{{ record.pk }}" class="form-select form-select-sm">{% for key,label in statuses %}<option value="{{ key }}" {% if record.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div></details></td>
-<td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.given_date|date:'d.m.Y'|default:'—' }}</summary><div class="instrument-cell-popover"><input name="given_date" form="movement{{ record.pk }}" type="date" value="{{ record.given_date|date:'Y-m-d' }}" class="form-control form-control-sm"></div></details></td>
-<td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.given_to|default:'—' }}</summary><div class="instrument-cell-popover"><input name="given_to" form="movement{{ record.pk }}" value="{{ record.given_to }}" maxlength="250" class="form-control form-control-sm" placeholder="Firma / banka"></div></details></td>
+<td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.given_date|date:'d.m.Y'|default:'—' }}</summary><div class="instrument-cell-popover"><input name="given_date" form="movement{{ record.pk }}" title="Önce Ciro edildi durumunu seçin"{% if record.status != "ENDORSED" %} disabled{% endif %} type="date" value="{{ record.given_date|date:'Y-m-d' }}" class="form-control form-control-sm"></div></details></td>
+<td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.given_to|default:'—' }}</summary><div class="instrument-cell-popover"><input name="given_to" form="movement{{ record.pk }}" title="Önce Ciro edildi durumunu seçin"{% if record.status != "ENDORSED" %} disabled{% endif %} value="{{ record.given_to }}" maxlength="250" class="form-control form-control-sm" placeholder="Firma / banka"></div></details></td>
 <td class="text-nowrap">
  <form id="movement{{ record.pk }}" method="post" action="{% url 'instrument_inline_status_update' record.pk %}">{% csrf_token %}<input type="hidden" name="filters" value="{{ request.GET.urlencode }}"></form>
  {% include "core/instrument_list_posting.html" %}
@@ -355,6 +355,27 @@ document.addEventListener('DOMContentLoaded', function(){
    });
    input.addEventListener('input',()=>input.setCustomValidity(''));
  });
+});
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+  document.querySelectorAll('form[id^="movement"],#inlineInstrumentForm').forEach(function(form){
+    const fields=Array.from(form.elements);
+    const status=fields.find(field=>field.name==='status');
+    const date=fields.find(field=>field.name==='given_date');
+    const recipient=fields.find(field=>field.name==='given_to');
+    const supplier=fields.find(field=>field.name==='supplier');
+    const quickAdd=supplier?.closest('td')?.querySelector('[data-supplier-quick-add]');
+    const refreshEndorsement=()=>{
+      const disabled=status?.value!=='ENDORSED';
+      [date,recipient,supplier,quickAdd].forEach(field=>{
+        if(field)field.disabled=disabled;
+      });
+    };
+    status?.addEventListener('change',refreshEndorsement);
+    form.addEventListener('reset',()=>setTimeout(refreshEndorsement,0));
+    refreshEndorsement();
+  });
 });
 </script>
 <script>
