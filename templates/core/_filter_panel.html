@@ -68,7 +68,9 @@
         </select>
       </div>
 
-{% if is_manager or request.user.username == "Tahir" %}
+{% if missing_material_only %}
+      <div class="filter-field"><span class="filter-label">Son Durum</span><strong>Malzemesi Eksik</strong></div>
+{% elif is_manager or request.user.username == "Tahir" %}
       <div class="filter-field">
         <label class="filter-label">Son Durum</label>
         <select id="f_status" class="filter-select" multiple>
@@ -181,6 +183,10 @@ document.addEventListener("DOMContentLoaded", function () {
   if (apply) apply.addEventListener("click", function (event) {
     event.preventDefault(); event.stopImmediatePropagation();
     const params = new URLSearchParams();
+    {% if missing_material_only %}
+    const search = document.getElementById("searchInput")?.value.trim();
+    if (search) params.set("q", search);
+    {% endif %}
     mappings.forEach(([id,key]) => { const vals=$("#"+id).val()||[]; vals.forEach(v=>params.append(key,v)); });
     dates.forEach(([id,key]) => { const el=document.getElementById(id); if(el && el.value) params.set(key,el.value); });
     if(kalite && kalite.value) params.set("kalite",kalite.value);

@@ -3264,7 +3264,7 @@ def order_label_print(request, lace=False):
 
 
 @login_required
-def order_excel_export(request):
+def order_excel_export(request, missing_material_only=False):
     """Seçili siparişleri veya mevcut liste filtresinin tamamını Excel'e aktarır."""
     from io import BytesIO
 
@@ -3272,7 +3272,7 @@ def order_excel_export(request):
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
 
-    from .order_list_enhanced import STAGE_TRANSLATIONS as STATUS_LABELS
+    from .order_list_enhanced import STAGE_TRANSLATIONS as STATUS_LABELS, filter_missing_material_orders
     from app_settings.access import data_scope_value
     from .models import OrderFlag
 
@@ -3300,6 +3300,9 @@ def order_excel_export(request):
 
     if data_scope_value(request.user, "orders") == "active_only":
         orders = orders.filter(is_active=True)
+
+    if missing_material_only:
+        orders = filter_missing_material_orders(orders)
 
     selected_ids = [value for value in request.GET.getlist("ids") if value.isdigit()]
     if selected_ids:
@@ -3348,7 +3351,7 @@ def order_excel_export(request):
             orders = orders.filter(id__in=cut_ids) if cut_ids else orders.none()
 
         status_values = request.GET.getlist("status")
-        if status_values:
+        if status_values and not missing_material_only:
             status_query = Q()
             for (stage, value), label in STATUS_LABELS.items():
                 if label in status_values:

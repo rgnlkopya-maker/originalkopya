@@ -2,7 +2,7 @@ from app_settings.access import data_scope_value
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import close_old_connections
-from django.db.models import Q, OuterRef, Subquery, DateTimeField
+from django.db.models import Q, OuterRef, Subquery, DateTimeField, Exists
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -69,20 +69,40 @@ def _transfer_status(stage, value, parca):
         return f"{number}'den alındı"
     return f"{number}'e verildi"
 
-def _page_packing_status(order_ids):
+SHIPPED_VALUES = ("gonderildi", "tekrar_gonderildi", "tekrar_sevk")
+
+
+def _latest_packing_shipment():
     # Use the same shipment/return precedence as Order.production_locked.
-    shipped_values = ("gonderildi", "tekrar_gonderildi", "tekrar_sevk")
-    latest_shipment = OrderEvent.objects.filter(
+    return OrderEvent.objects.filter(
         order_id=OuterRef("order_id"),
         stage="sevkiyat_durum",
-        value__in=(*shipped_values, "iade_geldi", "tadilata_geldi"),
+        value__in=(*SHIPPED_VALUES, "iade_geldi", "tadilata_geldi"),
     ).order_by("-timestamp", "-id").values("value")[:1]
+
+
+def filter_missing_material_orders(orders):
+    """Match the displayed Son Durum, including the packing override."""
+    packed_over_status = ShippingBoxItem.objects.filter(
+        order_id=OuterRef("pk"),
+        packed_at__gte=OuterRef("last_status_date"),
+    ).annotate(
+        latest_shipment_value=Subquery(_latest_packing_shipment()),
+    ).filter(
+        Q(latest_shipment_value__isnull=True) | ~Q(latest_shipment_value__in=SHIPPED_VALUES),
+    )
+    return orders.filter(latest_stage="malzeme_durum", latest_value="eksik").filter(
+        ~Exists(packed_over_status)
+    )
+
+
+def _page_packing_status(order_ids):
     packed_items = ShippingBoxItem.objects.filter(order_id__in=order_ids).select_related("box").annotate(
-        latest_shipment_value=Subquery(latest_shipment)
+        latest_shipment_value=Subquery(_latest_packing_shipment())
     )
     return {
         item.order_id: (item.box.display_name, item.packed_at)
-        for item in packed_items if item.latest_shipment_value not in shipped_values
+        for item in packed_items if item.latest_shipment_value not in SHIPPED_VALUES
     }
 
 
@@ -99,19 +119,23 @@ def _apply_latest_packing_status(order, packing):
 
 @never_cache
 @login_required
-def order_list(request):
+def order_list(request, missing_material_only=False):
     close_old_connections()
     scope_orders = data_scope_value(request.user, "orders")
     all_orders = Order.objects.only("id")
     if scope_orders == "active_only":
         all_orders = all_orders.filter(is_active=True)
-    total_count = all_orders.count()
-    if hasattr(request.user,"userprofile"):
+    total_count = all_orders.count() if not missing_material_only else 0
+    background_refresh = missing_material_only and request.headers.get("X-Order-List-Refresh") == "1"
+    if not background_refresh and hasattr(request.user,"userprofile"):
         request.user.userprofile.last_seen_orders=timezone.now(); request.user.userprofile.save(update_fields=["last_seen_orders"])
     latest_event=(OrderEvent.objects.filter(order=OuterRef("pk")).exclude(event_type="order_update").exclude(stage__in=["satis_fiyati","ekstra_maliyet","maliyet_indirimi","maliyet_override","maliyet_uygulanan"]).order_by("-timestamp","-id")[:1])
     base_qs=(Order.objects.select_related("musteri").annotate(latest_stage=Subquery(latest_event.values("stage")),latest_value=Subquery(latest_event.values("value")),latest_parca=Subquery(latest_event.values("parca")),last_status_date=Subquery(latest_event.values("timestamp"),output_field=DateTimeField())).order_by("-id"))
     if scope_orders == "active_only":
         base_qs = base_qs.filter(is_active=True)
+    if missing_material_only:
+        base_qs = filter_missing_material_orders(base_qs)
+        total_count = base_qs.count()
     qs=base_qs
     cut_ids = request.GET.getlist('cut_order_id')
     if cut_ids:
@@ -146,7 +170,7 @@ def order_list(request):
     for field,values in multi_filters.items():
         if values: qs=qs.filter(**{field:values})
     status_filter=_multi(request,"status")
-    if status_filter:
+    if status_filter and not missing_material_only:
         status_q=Q()
         for pair,label in STAGE_TRANSLATIONS.items():
             if label in status_filter: status_q|=Q(latest_stage=pair[0],latest_value=pair[1])
@@ -324,4 +348,5 @@ def order_list(request):
     quick_order_type=selected_order_types[0] if len(selected_order_types)==1 and selected_order_types[0] in {"OZEL","SERI","TEKLI","STOK","KONSINYE"} else "ALL"
     quick_flag_filter=request.GET.get("bayrak","").strip()=="1"
     context={"orders":page_obj,"siparis_options":Order.objects.values_list("siparis_numarasi",flat=True).distinct().order_by("siparis_numarasi"),"musteri_options":Order.objects.values_list("musteri__ad",flat=True).distinct().order_by("musteri__ad"),"urun_options":Order.objects.values_list("urun_kodu",flat=True).distinct().order_by("urun_kodu"),"urun_tipi_options":URUN_TIPI_CHOICES,"renk_options":Order.objects.values_list("renk",flat=True).distinct().order_by("renk"),"beden_options":Order.objects.values_list("beden",flat=True).distinct().order_by("beden"),"musteri_referans_options":Order.objects.exclude(musteri_referans__isnull=True).exclude(musteri_referans__exact="").values_list("musteri_referans",flat=True).distinct().order_by("musteri_referans"),"status_options":sorted(set(STAGE_TRANSLATIONS.values())),"siparis_tipi_options":Order.SIPARIS_TIPLERI,"quick_order_type":quick_order_type,"quick_flag_filter":quick_flag_filter,"total_count":total_count,"filtered_count":filtered_count,"aktif_count":aktif_count,"pasif_count":pasif_count,"sevke_count":sevke_count,"is_manager":request.user.is_superuser or request.user.groups.filter(name__in=["patron","mudur"]).exists(),"graph_requested":graph_requested,"graph_data":graph_data,"graph_detail_data":graph_detail_data,"graph_stage":graph_stage,"graph_stage_label":graph_stage_label,"graph_status":graph_status,"graph_total":graph_total,"request":request}
+    context["missing_material_only"] = missing_material_only
     response=render(request,"core/order_list.html",context); response["Cache-Control"]="no-cache, no-store, must-revalidate"; response["Pragma"]="no-cache"; response["Expires"]="0"; return response

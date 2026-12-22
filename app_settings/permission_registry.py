@@ -142,7 +142,7 @@ FEATURES = {
 }
 
 _RULES = [
-    (re.compile(r"^/$"), "orders.view_list"),
+    (re.compile(r"^/$|^/orders/malzeme-eksik/$"), "orders.view_list"),
     (re.compile(r"^/order/new/$"), "orders.create"),
     (re.compile(r"^/orders/multi-create/$"), "orders.multi_create"),
     (re.compile(r"^/order/\d+/edit/$"), "orders.edit"),
@@ -157,7 +157,7 @@ _RULES = [
     (re.compile(r"^/orders/print/$"), "orders.print"),
     (re.compile(r"^/orders/(?:label|lace-label)/print/$"), "orders.label_print"),
     (re.compile(r"^/order/\d+/cikti-alindi/$"), "orders.mark_printed"),
-    (re.compile(r"^/orders/export/excel/$"), "critical.export_orders"),
+    (re.compile(r"^/orders/(?:export/excel|malzeme-eksik/excel)/$"), "critical.export_orders"),
     (re.compile(r"^/order/\d+/toggle-active/$"), "orders.toggle_active"),
     (re.compile(r"^/events/\d+/delete/$"), "critical.delete_history"),
     (re.compile(r"^/ajax/gecmis-fiyatlar/$"), "orders.price_history"),
