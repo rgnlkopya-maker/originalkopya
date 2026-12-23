@@ -46,17 +46,19 @@ def prospect_list(request, history_id=None):
     base = Prospect.objects.all()
     scope = request.GET.get("scope", "search" if history_id else "all")
     if scope == "search" and active_search:
-        base = base.filter(guided_hits__search=active_search).distinct()
+        base = base.filter(guided_hits__search=active_search, guided_hits__was_new=True).distinct()
     else:
         scope = "all"
 
     verification = request.GET.get("verification", "")
-    if verification in ("website", "instagram"):
+    if verification in ("website", "instagram", "instagram_linked"):
         base = base.filter(store_verification__kind=verification)
     elif verification == "unverified":
         base = base.filter(Q(store_verification={}) | Q(store_verification__kind__isnull=True))
     else:
         verification = ""
+        if scope == "all":
+            base=base.filter(Q(store_verification__kind__isnull=True) | ~Q(store_verification__kind="instagram_linked"))
     status = request.GET.get("status", "")
     country = request.GET.get("country", "")
     term = request.GET.get("q", "").strip()[:80]
@@ -77,10 +79,10 @@ def prospect_list(request, history_id=None):
     page = Paginator(base.order_by("-created_at", "-id"), 25).get_page(request.GET.get("page"))
     mailing_enabled, dns_ready, missing_mail_settings = config_status()
     counts = {
-        "all": Prospect.objects.count(),
+        "all": Prospect.objects.filter(Q(store_verification__kind__isnull=True) | ~Q(store_verification__kind="instagram_linked")).count(),
         "mail_queued": OutreachEmail.objects.filter(status="QUEUED").count(),
         "mail_sent": OutreachEmail.objects.filter(status="SENT").count(),
-        "new": Prospect.objects.filter(status="NEW").count(),
+        "new": Prospect.objects.filter(Q(store_verification__kind__isnull=True) | ~Q(store_verification__kind="instagram_linked"), status="NEW").count(),
         "contacted": Prospect.objects.filter(status="CONTACTED").count(),
         "responded": Prospect.objects.filter(
             status__in=("REPLIED", "QUALIFIED", "CUSTOMER")

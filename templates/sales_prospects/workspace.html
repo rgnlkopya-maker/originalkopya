@@ -217,7 +217,7 @@
         <form method="get" action="{% if active_search %}{% url 'prospect_list_with_history' active_search.pk %}{% else %}{% url 'prospect_list' %}{% endif %}" class="xt-filter">
           <input type="hidden" name="scope" value="{{ scope }}"><input name="q" value="{{ term }}" placeholder="Mağaza / e-posta ara">
           <select name="country"><option value="">Tüm ülkeler</option>{% for code,label in countries %}<option value="{{ code }}" {% if selected_country == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-          <select name="verification"><option value="">Tüm kaynaklar</option><option value="website" {% if selected_verification == "website" %}selected{% endif %}>Web sitesi kontrol edildi</option><option value="instagram" {% if selected_verification == "instagram" %}selected{% endif %}>Instagram adayları</option><option value="unverified" {% if selected_verification == "unverified" %}selected{% endif %}>Eski / kontrol edilmemiş</option></select>
+          <select name="verification"><option value="">Tüm kaynaklar</option><option value="website" {% if selected_verification == "website" %}selected{% endif %}>Web sitesi kontrol edildi</option><option value="instagram" {% if selected_verification == "instagram" %}selected{% endif %}>Instagram adayları</option><option value="instagram_linked" {% if selected_verification == "instagram_linked" %}selected{% endif %}>Eşleşen Instagram kayıtları</option><option value="unverified" {% if selected_verification == "unverified" %}selected{% endif %}>Eski / kontrol edilmemiş</option></select>
           <select name="status"><option value="">Tüm durumlar</option>{% for code,label in statuses %}<option value="{{ code }}" {% if selected_status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
           <button type="submit" class="xt-btn"><i class="bi bi-funnel"></i> Filtrele</button>
         </form>
@@ -233,6 +233,7 @@
                 {% if lead.city %}<div class="xt-text">{{ lead.city }}</div>{% endif %}
                 {% if lead.store_verification.kind == "website" %}<div class="xt-text"><a title="{{ lead.store_verification.address }}" href="{{ lead.store_verification.address_url }}" rel="noopener noreferrer" target="_blank">✓ Adres ve mağaza kaynağı</a></div>
                 {% elif lead.store_verification.kind == "instagram" %}<div class="xt-text">Instagram adayı · doğrulanmadı</div>
+                {% elif lead.store_verification.kind == "instagram_linked" %}<div class="xt-text"><a href="{% url 'prospect_detail' lead.store_verification.linked_prospect_id %}">Mevcut mağazayla eşleşti</a></div>
                 {% else %}<div class="xt-text">Henüz mağaza doğrulaması yok</div>{% endif %}
               </td>
               <td>{{ lead.country }}</td>

@@ -26,6 +26,8 @@ def normalized_email(value):
 
 def eligible(lead, *, require_approval=True):
     """Fail closed until a manager has reviewed the actual company/contact."""
+    if (lead.store_verification or {}).get("kind") == "instagram_linked":
+        return False, "Bu Instagram adayı mevcut mağazayla eşleşti; ana kaydı kullanın."
     email = normalized_email(lead.email)
     if not email or "@" not in email:
         return False, "Kurumsal e-posta adresi girilmedi."

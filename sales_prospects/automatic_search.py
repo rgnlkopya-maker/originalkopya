@@ -19,6 +19,7 @@ from django.utils import timezone
 from .guided_search import canonical_store_url, clean_title, google_url_for
 from .models import GuidedSearch, GuidedSearchHit, Prospect, COUNTRIES
 from .research import RETAIL_TERMS, draft_for
+from .store_identity import instagram_matches, lock_discovery
 from .store_verification import effective_scope, word, city_matches, verify_many, RETAIL, CITIES, COUNTRY_NAMES
 
 LOGGER = logging.getLogger(__name__)
@@ -195,18 +196,8 @@ def _duplicate(canonical):
                 aliases |= Q(website_url__iexact=website) | Q(website_url__istartswith=website + "/")
         if Prospect.objects.filter(aliases).exists():
             return True
-    if is_instagram:
-        # A site-based CRM record may already list this Instagram profile,
-        # even though its unique canonical key is the shop website.
-        profile = canonical.rsplit("/", 1)[-1]
-        www_profile = "https://www.instagram.com/" + profile
-        if Prospect.objects.filter(
-            Q(instagram_url__iexact=canonical)
-            | Q(instagram_url__iexact=canonical + "/")
-            | Q(instagram_url__iexact=www_profile)
-            | Q(instagram_url__iexact=www_profile + "/")
-        ).exists():
-            return True
+    if is_instagram and instagram_matches(canonical).exists():
+        return True
     return False
 
 
@@ -215,9 +206,14 @@ def _store_one(search, item, user, proof=None):
     if not info:
         return "skipped"
     canonical,title,snippet,link=info
-    if _duplicate(canonical):
-        return "duplicate"
     is_instagram=canonical.startswith("https://instagram.com/")
+    if _duplicate(canonical):
+        if is_instagram:
+            matched=instagram_matches(canonical).filter(store_verification__kind="website").first()
+            if matched:
+                GuidedSearchHit.objects.get_or_create(search=search,prospect=matched,defaults={
+                    "original_url":link[:500],"original_title":title,"was_new":False})
+        return "duplicate"
     country,city=effective_scope(search.country,search.city,search.query)
     if is_instagram:
         proof={"kind":"instagram","source_url":link[:500]}
@@ -227,6 +223,25 @@ def _store_one(search, item, user, proof=None):
         country=proof["country"]
         city=proof["city"]
         if proof.get("instagram") and _duplicate(proof["instagram"]):
+            matches=list(instagram_matches(proof["instagram"]).select_for_update()[:2])
+            if len(matches)==1:
+                existing=matches[0]
+                previous=existing.store_verification or {}
+                # Enrich an untouched automatic Instagram-only candidate
+                # rather than inserting a second company. Preserve its ID,
+                # original discovery, name, status and communication history.
+                if (previous.get("kind")=="instagram" and not existing.website_url
+                        and existing.source=="WEB" and existing.status=="NEW"
+                        and not existing.outreach_approved_at and not existing.last_contacted_at
+                        and not existing.outreach_emails.exists()):
+                    existing.website_url=canonical
+                    existing.country=country
+                    existing.city=city
+                    existing.store_verification={**proof,"instagram_discovery":previous.get("source_url",existing.source_url)}
+                    existing.instagram_source_url=proof.get("instagram_source",existing.instagram_source_url)
+                    existing.save(update_fields=["website_url","country","city","store_verification","instagram_source_url"])
+                    GuidedSearchHit.objects.get_or_create(search=search,prospect=existing,defaults={
+                        "original_url":link[:500],"original_title":title,"was_new":False})
             return "duplicate"
     defaults = {
         "name": title,
@@ -349,6 +364,7 @@ def _run_locked_page(search, user, key, target_new):
                     links.append(info[3])
             take += 1
         checked=verify_many(links,country,city,OCCASIONWEAR_TERMS) if links else {}
+        lock_discovery()
         counts = {"new": 0, "duplicates": 0, "skipped": 0}
         examined = 0
         while pending and examined < take and counts["new"] < target_new:

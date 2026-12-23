@@ -104,3 +104,43 @@ class SearchModeTests(TestCase):
         self.assertEqual((c["seen"],c["pending"]),(1,0))
         self.assertEqual(fetch.call_count,1)
         self.assertEqual(Prospect.objects.count(),0)
+
+    @patch.dict(os.environ, {"SERPER_API_KEY":"dummy"})
+    @patch("sales_prospects.automatic_search._fetch_serper_page")
+    @patch("sales_prospects.automatic_search.verify_many")
+    def test_instagram_first_promotes_existing_exact_profile(self, verify, fetch):
+        ig={"title":"Indigo Pearl Berlin bridal boutique","link":"https://www.instagram.com/IndigoPearlBerlin/","snippet":"Berlin evening dress boutique"}
+        web={"title":"Indigo Pearl Abendkleider Berlin","link":"https://indigo-pearl.eu/"}
+        fetch.side_effect=[[ig],[web]]
+        verify.return_value={web["link"]:{"kind":"website","country":"DE","city":"Berlin","address":"Berlin, Germany","address_url":"https://indigo-pearl.eu/impressum/","product_url":web["link"],"retail_url":web["link"],"instagram":"https://instagram.com/indigopearlberlin","instagram_source":"https://indigo-pearl.eu/tipps-fuer-das-perfekte-abiballkleid/"}}
+        igsearch=find_or_start(self.user,"DE","Berlin","evening dress boutique","INSTAGRAM")
+        self.assertEqual(run_next_page(igsearch,self.user)["new"],1)
+        id=Prospect.objects.get().pk
+        websearch=find_or_start(self.user,"DE","Berlin","evening dress boutique","WEB")
+        result=run_next_page(websearch,self.user)
+        self.assertEqual((result["new"],result["duplicates"]),(0,1))
+        row=Prospect.objects.get()
+        self.assertEqual(row.pk,id)
+        self.assertEqual(row.website_url,"https://indigo-pearl.eu")
+        self.assertEqual(row.store_verification["kind"],"website")
+        self.assertEqual(row.store_verification["instagram_discovery"],ig["link"])
+        self.assertEqual(websearch.hits.get().was_new,False)
+        self.assertEqual(igsearch.hits.get().prospect_id,id)
+
+    def test_late_first_party_link_preserves_records_and_active_count(self):
+        from sales_prospects.contact_enrichment import enrich_prospect_contact
+        web=Prospect.objects.create(name="Indigo Pearl",country="DE",city="Berlin",canonical_url="https://indigo-pearl.eu",website_url="https://indigo-pearl.eu",store_verification={"kind":"website"})
+        ig=Prospect.objects.create(name="Indigo Pearl Berlin",country="DE",city="Berlin",source="WEB",canonical_url="https://instagram.com/indigopearlberlin",instagram_url="https://www.instagram.com/indigopearlberlin/",store_verification={"kind":"instagram","source_url":"https://www.instagram.com/indigopearlberlin/"})
+        other=Prospect.objects.create(name="Indigo Pearl Berlin",country="DE",canonical_url="https://instagram.com/different_handle",instagram_url="https://instagram.com/different_handle",source="WEB",store_verification={"kind":"instagram"})
+        with patch("sales_prospects.contact_enrichment.extract_public_business_contacts",return_value={"instagram_url":"https://instagram.com/indigopearlberlin","instagram_source_url":"https://indigo-pearl.eu/tipps-fuer-das-perfekte-abiballkleid/"}):
+            self.assertEqual(enrich_prospect_contact(web),1)
+        ig.refresh_from_db();other.refresh_from_db()
+        self.assertEqual(ig.store_verification["kind"],"instagram_linked")
+        self.assertEqual(ig.store_verification["linked_prospect_id"],web.pk)
+        self.assertEqual(other.store_verification["kind"],"instagram")
+        self.assertEqual(Prospect.objects.count(),3)
+        active=self.client.get(reverse("prospect_list"),secure=True)
+        self.assertEqual(active.context["counts"]["all"],2)
+        self.assertEqual(active.context["page"].paginator.count,2)
+        linked=self.client.get(reverse("prospect_list"),{"verification":"instagram_linked"},secure=True)
+        self.assertContains(linked,"Mevcut mağazayla eşleşti")

@@ -311,6 +311,9 @@ def enrich_prospect_contact(lead):
                   if field in updates) + " bulundu."
     ) if updates else "Herkese açık işletme iletişim bağlantısı bulunamadı."
     lead.save(update_fields=["contact_scan_at", "contact_scan_note", "contact_scan_attempts", *updates])
+    if "instagram_url" in updates and lead.instagram_source_url:
+        from .store_identity import flag_linked_instagram_candidate
+        flag_linked_instagram_candidate(lead,lead.instagram_url,lead.instagram_source_url)
     return len([x for x in updates if x in ("email", "phone_number", "whatsapp_number", "instagram_url")])
 
 
