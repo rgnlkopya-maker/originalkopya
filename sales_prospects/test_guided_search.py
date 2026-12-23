@@ -55,7 +55,7 @@ class SequentialResearchUnitTests(SimpleTestCase):
                          "https://example-boutique.com")
 
 
-def synthetic_verification(links, country, city, terms):
+def synthetic_verification(links, country, city, terms, query=""):
     return {link: {"kind":"website", "country":country, "city":city,
                    "address":"Synthetic Street 12, 10000 "+city,
                    "address_url":link, "product_url":link, "retail_url":link}

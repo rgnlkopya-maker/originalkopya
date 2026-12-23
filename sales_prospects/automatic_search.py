@@ -17,6 +17,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from .region_catalog import REGION_CODES, REGION_LANGUAGES
+from .multilingual_relevance import PRODUCT_TERMS, RETAIL_TERMS_EXTRA, EXCLUDED_TERMS_EXTRA, any_term, query_matches
 from .guided_search import canonical_store_url, clean_title, google_url_for
 from .models import GuidedSearch, GuidedSearchHit, Prospect, COUNTRIES
 from .research import RETAIL_TERMS, draft_for
@@ -158,7 +159,12 @@ def _precheck(search, item):
     # unrelated site is a store solely because the user searched for shops.
     raw_title = str(item.get("title") or "").casefold()
     evidence = (raw_title + " " + snippet).casefold()
-    if not any(term in evidence for term in OCCASIONWEAR_TERMS):
+    country, city = verification_scope(search)
+    location_terms = (*COUNTRY_NAMES.get(country, ()), city,
+                      *[n for n,v in CITIES.items() if v[0]==country and city_matches(v[1],city)])
+    known_product = any(term in evidence for term in OCCASIONWEAR_TERMS) or any_term(evidence, PRODUCT_TERMS)
+    query_product = query_matches(evidence, search.query, location_terms)
+    if not (known_product or query_product):
         return None
     # Reject obvious search/listicle results, without excluding legitimate
     # boutiques merely because they mention several brands or products.
@@ -166,14 +172,17 @@ def _precheck(search, item):
         "top 10 best ", "10 best ", "best 10 ", "best evening dress stores",
         "dresses for women", "evening dresses - berlin",
     )
-    if raw_title.startswith(generic_titles) or any(term in raw_title for term in (
+    if any_term(raw_title, EXCLUDED_TERMS_EXTRA) or raw_title.startswith(generic_titles) or any(term in raw_title for term in (
         "dictionary", "translation", "wörterbuch", "übersetzung", "dictionnaire",
         "meaning of ", "how to ", "what is ", "wiktionary", "store directory",
     )):
         return None
     # A search-result snippet alone is not evidence of an actual retailer.
     # Require a retail-related term in the store/profile title itself.
-    if not any(term in raw_title for term in RETAIL_TERMS + OCCASIONWEAR_TERMS):
+    if not (any(term in raw_title for term in RETAIL_TERMS + OCCASIONWEAR_TERMS)
+            or any_term(raw_title, PRODUCT_TERMS+RETAIL_TERMS_EXTRA)
+            or query_matches(raw_title,search.query,location_terms)
+            or ((known_product or query_product) and search.search_provider != INSTAGRAM_PROVIDER)):
         return None
     is_instagram = canonical.startswith("https://instagram.com/")
     if is_instagram != (search.search_provider == INSTAGRAM_PROVIDER):
@@ -182,7 +191,7 @@ def _precheck(search, item):
         country, city = verification_scope(search)
         # Candidate only: the profile's own indexed text must indicate retail,
         # occasionwear and the requested city (if any). Never scrape the profile.
-        if not any(word(evidence, term) for term in RETAIL):
+        if not any_term(evidence, RETAIL+RETAIL_TERMS_EXTRA):
             return None
         if city and not any(word(evidence, name) for name in (city, *[k for k,v in CITIES.items() if city_matches(v[1],city)])):
             return None
@@ -400,7 +409,7 @@ def _run_locked_page(search, user, key, target_new):
                         break
                     links.append(info[3])
             take += 1
-        checked=verify_many(links,country,city,OCCASIONWEAR_TERMS) if links else {}
+        checked=verify_many(links,country,city,OCCASIONWEAR_TERMS,locked.query) if links else {}
         lock_discovery()
         counts = {"new": 0, "duplicates": 0, "skipped": 0}
         examined = 0

@@ -9,12 +9,15 @@ import http.client
 import ssl
 import re
 import unicodedata
+from functools import lru_cache
 from concurrent.futures import ThreadPoolExecutor, wait
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, urljoin, unquote
 from urllib.robotparser import RobotFileParser
 
 from .region_catalog import REGIONS, REGION_CODES
+from .multilingual_relevance import (PRODUCT_TERMS, RETAIL_TERMS_EXTRA, CONTACT_TERMS_EXTRA,
+    EXCLUDED_TERMS_EXTRA, any_term, schema_type, structured_query_product)
 from .published_contacts import VisibleContacts, CONTACT_PATH
 from .contact_enrichment import (
     business_host, public_address, safe_get, USER_AGENT, MAX_ROBOTS_BYTES, ContactLinks,
@@ -22,6 +25,10 @@ from .contact_enrichment import (
 
 # City aliases only where geography is unambiguous enough to set a search scope.
 CITIES = {
+    "warsaw": ("PL", "Warszawa"), "warszawa": ("PL", "Warszawa"), "varşova": ("PL", "Warszawa"),
+    "prague": ("CZ", "Praha"), "praha": ("CZ", "Praha"), "budapest": ("HU", "Budapest"),
+    "bucharest": ("RO", "București"), "bucurești": ("RO", "București"),
+    "athens": ("GR", "Αθήνα"), "αθήνα": ("GR", "Αθήνα"), "kyiv": ("UA", "Київ"), "київ": ("UA", "Київ"),
     "dortmund": ("DE", "Dortmund"), "istanbul": ("TR", "İstanbul"), "izmir": ("TR", "İzmir"),
     "ankara": ("TR", "Ankara"), "moscow": ("RU", "Москва"), "moskova": ("RU", "Москва"), "москва": ("RU", "Москва"),
     "saint petersburg": ("RU", "Санкт-Петербург"), "санкт-петербург": ("RU", "Санкт-Петербург"),
@@ -70,8 +77,8 @@ MAKER_ONLY = ("our own designs only", "exclusively our own", "ausschließlich ei
 CONTACT_PATHS = ("kontakt", "contact", "impressum", "store", "boutique", "standort", "location", "about", "über-uns", "over-ons", "contatti", "contacto", "berlin")
 # Only address-sized text with a postal code directly adjacent to the city,
 # not a city appearing in marketing or a list of service areas.
-POSTAL = r"(?:[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}|\d{4,6}(?:\s?[A-Z]{2})?)"
-STREET = re.compile(r"(?:[\w.-]+(?:strasse|str\.|platz|weg|gasse|damm|laan|straat|allee)|\b(?:street|road|avenue|rue|via|calle|boulevard|улица|ул\.|проспект|переулок|caddesi|sokak)\b)[\w .,-]{0,45}?\d{1,5}[a-z]?\b", re.I)
+POSTAL = r"(?:\d{2}-\d{3}|[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}|\d{4,6}(?:\s?[A-Z]{2})?)"
+STREET = re.compile(r"(?:[\w.-]+(?:strasse|str\.|platz|weg|gasse|damm|laan|straat|allee)|\b(?:street|road|avenue|rue|via|calle|boulevard|улица|ул\.|проспект|переулок|caddesi|sokak|ulica|ul\.|aleja|strada|náměstí|nám\.|utca)\b)[\w .,-]{0,45}?\d{1,5}[a-z]?\b", re.I)
 _POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="store-check")
 
 
@@ -84,6 +91,7 @@ def word(value, term):
     return bool(re.search(r"(?<!\w)" + re.escape(fold(term)) + r"(?!\w)", fold(value)))
 
 
+@lru_cache(maxsize=1024)
 def effective_scope(country, city, query):
     if city:
         key = next((value for name, value in CITIES.items() if fold(name) == fold(city)), None)
@@ -183,11 +191,9 @@ class PublicPage(HTMLParser):
 
 def physical_address(page, country, city):
     for node in page.nodes():
-        typ = node.get("@type", "")
-        types = typ if isinstance(typ,list) else [typ]
-        if not any(t in ("Store","ClothingStore","LocalBusiness","BridalShop","Organization","PostalAddress") for t in types):
+        if not schema_type(node, ("Store","ClothingStore","LocalBusiness","BridalShop","Organization","PostalAddress")):
             continue
-        address = node if "PostalAddress" in types else node.get("address")
+        address = node if schema_type(node, ("PostalAddress",)) else node.get("address")
         if not isinstance(address,dict):
             continue
         actual = str(address.get("addressLocality") or "").strip()
@@ -227,7 +233,7 @@ def physical_address(page, country, city):
     return None
 
 
-def verify_site(link, country, city, terms):
+def verify_site(link, country, city, terms, query=""):
     """Check at most three first-party pages, TLS/DNS pinned and robots-safe."""
     host = business_host(link)
     if not host:
@@ -245,6 +251,10 @@ def verify_site(link, country, city, terms):
         paths = list(dict.fromkeys([landing,"/"]))
         seen=set()
         address = product_url = retail_url = None
+        clothing_store = False
+        product_pages = []
+        location_terms = (*COUNTRY_NAMES.get(country, ()), city,
+                          *[n for n,v in CITIES.items() if v[0]==country and city_matches(v[1],city)])
         found = {}
         excluded = False
         while paths and len(seen)<3:
@@ -260,20 +270,22 @@ def verify_site(link, country, city, terms):
                 continue
             p=PublicPage();p.feed(html)
             url=base+path
-            contents=fold(p.visible)
-            if any(word(contents,t) for t in EXCLUDES+MAKER_ONLY):
+            if any_term(p.visible, EXCLUDES+MAKER_ONLY+EXCLUDED_TERMS_EXTRA):
                 excluded=True
-            if any(word(contents,t) for t in terms) or any(word(contents,t) for t in ("вечерние платья","свадебные платья","вечернее платье","свадебное платье","abendkleider","brautkleider","cocktailkleider","evening dresses","evening gowns","wedding dresses","robes de soirée","galajurken")):
+            if any_term(p.visible, tuple(terms)+PRODUCT_TERMS):
                 product_url=product_url or url
-            if any(word(contents,t) for t in RETAIL) or any(
-                x.get("@type") in ("Store","ClothingStore","LocalBusiness","BridalShop") for x in p.nodes()):
+            if any_term(p.visible, RETAIL+RETAIL_TERMS_EXTRA) or any(
+                schema_type(x, ("Store","ClothingStore","LocalBusiness","BridalShop")) for x in p.nodes()):
                 retail_url=retail_url or url
+            clothing_store = clothing_store or any(schema_type(x, ("ClothingStore","BridalShop")) for x in p.nodes())
+            if query:
+                product_pages.append((p,url))
             if not address:
                 addr=physical_address(p,country,city)
                 if addr:
                     address=dict(addr,address_url=url)
             contacts=ContactLinks(url,host);contacts.feed(html)
-            visible=VisibleContacts(is_contact_page=bool(CONTACT_PATH.search(path)))
+            visible=VisibleContacts(is_contact_page=bool(CONTACT_PATH.search(path)) or any_term(unquote(path),CONTACT_TERMS_EXTRA))
             visible.feed(html)
             published=visible.get_contacts()
             for field,value in (
@@ -293,13 +305,16 @@ def verify_site(link, country, city, terms):
                 target=urlsplit(urljoin(url,href))
                 if target.scheme=="https" and target.hostname==host and target.port in (None,443):
                     link_path=target.path or "/"
-                    if len(link_path)<500 and link_path not in seen and any(x in fold(link_path+" "+label) for x in CONTACT_PATHS):
+                    if len(link_path)<500 and link_path not in seen and (any(x in fold(unquote(link_path)+" "+label) for x in CONTACT_PATHS) or any_term(unquote(link_path)+" "+label,CONTACT_TERMS_EXTRA)):
                         opts.append(link_path)
             for target in sorted(set(opts),key=lambda x: (not any(t in fold(x) for t in ("kontakt","contact","impressum","standort","location")),len(x))):
                 if target not in paths:
                     paths.append(target)
             if address and product_url and retail_url and all(found.get(x) for x in ("email","phone_number","whatsapp_number","instagram")):
                 break
+        if not product_url and clothing_store and address:
+            product_url=next((url for page,url in product_pages
+                if structured_query_product(page, query, (*location_terms,address["city"]))),None)
         if excluded or not (address and product_url and retail_url):
             return None
         return {**address,"kind":"website","product_url":product_url,"retail_url":retail_url,
@@ -308,8 +323,8 @@ def verify_site(link, country, city, terms):
         return None
 
 
-def verify_many(links,country,city,terms):
-    futures={_POOL.submit(verify_site,link,country,city,terms):link for link in set(links)}
+def verify_many(links,country,city,terms,query=""):
+    futures={_POOL.submit(verify_site,link,country,city,terms,query):link for link in set(links)}
     done,waiting=wait(futures,timeout=9)
     results={}
     for future in done:

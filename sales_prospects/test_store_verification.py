@@ -11,14 +11,24 @@ from .models import Prospect, GuidedSearch
 
 
 class PublicStoreVerificationTests(SimpleTestCase):
-    def check_site(self, pages, city="Berlin", country="DE", country_block=False):
+    def check_site(self, pages, city="Berlin", country="DE", country_block=False, query=""):
         def get(host,ip,path,*args):
             if path=="/robots.txt":
                 return (200,"User-agent: *\nDisallow: /\n" if country_block else "User-agent: *\nAllow: /\n","text/plain")
             return (200,pages[path],"text/html") if path in pages else (404,"","")
         with patch("sales_prospects.store_verification.public_address",return_value="93.184.216.34"), patch("sales_prospects.store_verification.safe_get",side_effect=get) as f:
-            result=verify_site("https://shop.example-shop.de/",country,city,OCCASIONWEAR_TERMS)
+            result=verify_site("https://shop.example-shop.de/",country,city,OCCASIONWEAR_TERMS,query)
         return result,f
+
+    def test_multilingual_indexed_instagram_is_only_a_candidate(self):
+        from types import SimpleNamespace
+        from .automatic_search import _precheck
+        search=SimpleNamespace(country="OTHER",city="",query="Warszawa suknie ślubne",
+            search_region="PL",search_provider=INSTAGRAM_PROVIDER)
+        self.assertIsNotNone(_precheck(search,{"title":"Salon sukien ślubnych Warszawa",
+            "snippet":"Suknie ślubne w naszym salonie","link":"https://instagram.com/warszawa_bridal/"}))
+        self.assertIsNone(_precheck(search,{"title":"Salon sukien ślubnych Kraków",
+            "snippet":"Suknie ślubne w Krakowie","link":"https://instagram.com/krakow_bridal/"}))
 
     def test_real_shop_from_address_and_product_page(self):
         result,_=self.check_site({"/":'<h1>Evening dresses and bridal boutique</h1><a href="/impressum">Kontakt</a><a href="https://www.instagram.com/retailshop/">Instagram</a>',"/impressum":"<address>Friedrichstraße 123<br>10117 Berlin<br>Deutschland</address>"})
@@ -42,6 +52,49 @@ class PublicStoreVerificationTests(SimpleTestCase):
         proof,_=self.check_site({"/":html},city="Москва",country="RU")
         self.assertEqual(proof["country"],"RU")
         self.assertEqual(proof["city"],"Москва")
+
+    def test_local_languages_not_a_google_keyword_whitelist(self):
+        import json
+        cases = [
+            ("PL", "Warszawa", "Salon sukien wieczorowych", "Suknie wieczorowe", "Kontakt"),
+            ("RO", "București", "Magazin rochii de seară", "Rochii de seară", "Contacte"),
+            ("GR", "Αθήνα", "Κατάστημα βραδινά φορέματα", "Βραδινά φορέματα", "Επικοινωνία"),
+            ("JP", "東京", "ウェディングドレス専門店", "ウェディングドレス", "お問い合わせ"),
+            ("CN", "上海", "晚礼服专卖店", "晚礼服", "联系我们"),
+            ("SA", "الرياض", "متجر فساتين سهرة", "فساتين سهرة", "اتصل"),
+            ("TH", "กรุงเทพ", "ร้านชุดราตรี", "ชุดราตรี", "ติดต่อ"),
+        ]
+        for cc, city, heading, category, contact in cases:
+            with self.subTest(cc=cc):
+                # The original query can be Turkish; website proof is local.
+                address=json.dumps({"@type":"ClothingStore","address":{
+                    "@type":"PostalAddress", "streetAddress":"Street 12",
+                    "addressLocality":city,"addressCountry":cc,"postalCode":"12345"}})
+                result, get=self.check_site({"/":f'<h1>{heading}</h1><p>{category}</p><a href="/info">{contact}</a>',
+                    "/info":f'<script type="application/ld+json">{address}</script><a href="tel:+48123456789">Tel</a>'},
+                    country=cc,city=city,query="abiye mağazası")
+                self.assertIsNotNone(result)
+                self.assertEqual(result["country"],cc)
+                self.assertEqual(result["address_url"],"https://shop.example-shop.de/info")
+
+    def test_unknown_language_uses_user_query_only_with_structured_store_and_product(self):
+        import json
+        address={"@type":"PostalAddress","streetAddress":"Street 12","postalCode":"12345",
+                 "addressLocality":"Nairobi","addressCountry":"KE"}
+        def html(store="ClothingStore", product="Mavazi ya harusi", country="KE"):
+            data=[{"@type":store,"address":{**address,"addressCountry":country}},
+                  {"@type":"Product","name":product}]
+            return '<h1>Mavazi ya harusi</h1><script type="application/ld+json">'+json.dumps(data)+'</script>'
+        result,_=self.check_site({"/":html()},country="KE",city="",query="Nairobi mavazi ya harusi")
+        self.assertIsNotNone(result)
+        for wrong in (html(store="Organization"),html(product="Shoes"),html(country="TZ")):
+            result,_=self.check_site({"/":wrong},country="KE",city="",query="Nairobi mavazi ya harusi")
+            self.assertIsNone(result)
+
+    def test_local_directory_and_online_only_still_rejected(self):
+        for text in ("Katalog firm", "Tylko online"):
+            result,_=self.check_site({"/":f'<h1>Salon suknie ślubne</h1><p>{text}</p><address>ulica Długa 12 00-001 Warszawa Polska</address>'},country="PL",city="Warszawa",query="suknie ślubne")
+            self.assertIsNone(result)
 
     def test_wrong_city_mention_is_not_address(self):
         result,_=self.check_site({"/":"<h1>Bridal and evening dresses boutique</h1>We ship to Berlin.<a href='/contact'>Contact</a>","/contact":"<address>Fasanenstraße 5<br>47051 Duisburg</address>"})
@@ -77,6 +130,31 @@ class SearchModeTests(TestCase):
         user.groups.add(Group.objects.get_or_create(name="patron")[0])
         self.user=user
         self.client.force_login(user)
+
+    @patch.dict(os.environ, {"SERPER_API_KEY":"dummy"})
+    @patch("sales_prospects.automatic_search._fetch_serper_page")
+    @patch("sales_prospects.store_verification.public_address",return_value="93.184.216.34")
+    @patch("sales_prospects.store_verification.safe_get")
+    def test_polish_search_user_entrypoint_and_real_verification(self, get, ip, fetch):
+        fetch.return_value=[
+            {"title":"Salon sukien wieczorowych Warszawa","link":"https://salon.example.pl/","snippet":"Suknie ślubne"},
+            {"title":"Suknie ślubne Warszawa katalog firm","link":"https://directory.example.pl/"},
+        ]
+        def pages(host,ip,path,*args):
+            if path=="/robots.txt":
+                return 404,"",""
+            if host=="directory.example.pl":
+                return 200,"<h1>Katalog firm, suknie ślubne Warszawa</h1>","text/html"
+            return 200, '<h1>Salon sukien wieczorowych</h1><p>Suknie wieczorowe</p><address>ulica Długa 12 00-001 Warszawa Polska</address><a href="tel:+48123456789">Telefon</a>',"text/html"
+        get.side_effect=pages
+        r=self.client.post(reverse("prospect_automatic_batch"),{
+            "query":"Warszawa suknie wieczorowe","mode":"WEB","search_region":"PL"},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",secure=True)
+        self.assertEqual(r.status_code,200,r.content)
+        self.assertEqual(r.json()["new"],1,r.json())
+        self.assertEqual(Prospect.objects.get().city,"Warszawa")
+        self.assertEqual(Prospect.objects.get().phone_number,"+48123456789")
+        fetch.assert_called_once_with("dummy","Warszawa suknie wieczorowe","PL","Warszawa",1,search_region="PL")
 
     @patch.dict(os.environ, {"SERPER_API_KEY":"dummy"})
     @patch("sales_prospects.automatic_search.urlopen")
