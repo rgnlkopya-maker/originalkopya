@@ -33,6 +33,19 @@ class SequentialResearchUnitTests(SimpleTestCase):
             self.assertEqual(_fetch_serper_page("dummy", "evening dress boutique", "DE", "Berlin", page), [])
         self.assertEqual(fetch.call_count, 3)
 
+    @patch("sales_prospects.automatic_search.urlopen")
+    def test_explicit_region_does_not_translate_or_append_to_query(self, fetch):
+        query="Berlin abiye firmaları"
+        def respond(request, timeout):
+            payload=json.loads(request.data)
+            self.assertEqual(payload["q"], query)
+            self.assertEqual((payload["gl"],payload["hl"]), next(expected))
+            return io.BytesIO(b'{"organic":[]}')
+        expected=iter([("de","de"),("tr","tr"),("ru","ru")])
+        fetch.side_effect=respond
+        for region in ("DE","TR","RU"):
+            _fetch_serper_page("dummy",query,"DE","Berlin",1,search_region=region)
+
     def test_reject_nonbusiness_links(self):
         for url in ("https://google.com/search?q=x", "http://localhost/",
                     "https://youtube.com/watch?v=1", "https://127.0.0.1/",

@@ -37,6 +37,12 @@ class PublicStoreVerificationTests(SimpleTestCase):
         self.assertEqual(proof["instagram"],"https://instagram.com/verified_shop")
         self.assertEqual(proof["phone_source_url"],"https://shop.example-shop.de/kontakt")
 
+    def test_russian_store_with_local_address_and_product(self):
+        html='<h1>Салон вечерние платья</h1><script type="application/ld+json">{"@type":"ClothingStore","address":{"@type":"PostalAddress","streetAddress":"Тверская улица 12","postalCode":"125009","addressLocality":"Москва","addressCountry":"RU"}}</script>'
+        proof,_=self.check_site({"/":html},city="Москва",country="RU")
+        self.assertEqual(proof["country"],"RU")
+        self.assertEqual(proof["city"],"Москва")
+
     def test_wrong_city_mention_is_not_address(self):
         result,_=self.check_site({"/":"<h1>Bridal and evening dresses boutique</h1>We ship to Berlin.<a href='/contact'>Contact</a>","/contact":"<address>Fasanenstraße 5<br>47051 Duisburg</address>"})
         self.assertIsNone(result)
@@ -71,6 +77,31 @@ class SearchModeTests(TestCase):
         user.groups.add(Group.objects.get_or_create(name="patron")[0])
         self.user=user
         self.client.force_login(user)
+
+    @patch.dict(os.environ, {"SERPER_API_KEY":"dummy"})
+    @patch("sales_prospects.automatic_search.urlopen")
+    def test_region_selector_changes_provider_origin_and_history_not_words(self, fetch):
+        import io,json
+        page=self.client.get(reverse("prospect_list"),secure=True)
+        self.assertContains(page,'id="xt-region"')
+        self.assertContains(page,'Rusya')
+        self.assertContains(page,'Türkiye')
+        self.assertNotContains(page,'id="xt-city"')
+        payloads=[]
+        def respond(request, timeout):
+            payloads.append(json.loads(request.data))
+            return io.BytesIO(b'{"organic":[]}')
+        fetch.side_effect=respond
+        query="Berlin abiye firmaları"
+        for region in ("DE","TR","RU","DE"):
+            result=self.client.post(reverse("prospect_automatic_batch"),
+                {"query":query,"mode":"WEB","search_region":region},
+                HTTP_X_REQUESTED_WITH="XMLHttpRequest",secure=True)
+            self.assertEqual(result.status_code,200,result.content)
+        self.assertEqual([p["q"] for p in payloads],[query]*3)
+        self.assertEqual([p["gl"] for p in payloads],["de","tr","ru"])
+        self.assertEqual(GuidedSearch.objects.count(),3)
+        self.assertEqual(set(GuidedSearch.objects.values_list("search_region",flat=True)),{"DE","TR","RU"})
 
     @patch.dict(os.environ, {"SERPER_API_KEY":"dummy"})
     @patch("sales_prospects.automatic_search._fetch_serper_page", return_value=[])

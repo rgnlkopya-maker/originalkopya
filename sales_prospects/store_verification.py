@@ -14,6 +14,7 @@ from html.parser import HTMLParser
 from urllib.parse import urlsplit, urljoin, unquote
 from urllib.robotparser import RobotFileParser
 
+from .region_catalog import REGIONS, REGION_CODES
 from .published_contacts import VisibleContacts, CONTACT_PATH
 from .contact_enrichment import (
     business_host, public_address, safe_get, USER_AGENT, MAX_ROBOTS_BYTES, ContactLinks,
@@ -21,6 +22,9 @@ from .contact_enrichment import (
 
 # City aliases only where geography is unambiguous enough to set a search scope.
 CITIES = {
+    "dortmund": ("DE", "Dortmund"), "istanbul": ("TR", "İstanbul"), "izmir": ("TR", "İzmir"),
+    "ankara": ("TR", "Ankara"), "moscow": ("RU", "Москва"), "moskova": ("RU", "Москва"), "москва": ("RU", "Москва"),
+    "saint petersburg": ("RU", "Санкт-Петербург"), "санкт-петербург": ("RU", "Санкт-Петербург"),
     "berlin": ("DE", "Berlin"), "munich": ("DE", "München"), "münchen": ("DE", "München"),
     "hamburg": ("DE", "Hamburg"), "cologne": ("DE", "Köln"), "köln": ("DE", "Köln"),
     "frankfurt": ("DE", "Frankfurt"), "düsseldorf": ("DE", "Düsseldorf"),
@@ -35,6 +39,7 @@ CITIES = {
     "brussels": ("BE", "Bruxelles"), "bruxelles": ("BE", "Bruxelles"),
 }
 COUNTRY_NAMES = {
+    "TR": ("turkey","türkiye","turkiye","tr"), "RU": ("russia","rusya","россия","russian federation","ru"),
     "DE": ("germany", "deutschland", "almanya", "de"),
     "FR": ("france", "fransa", "fr"), "GB": ("united kingdom", "uk", "gb", "england"),
     "NL": ("netherlands", "nederland", "nl", "hollanda"),
@@ -43,7 +48,12 @@ COUNTRY_NAMES = {
     "IT": ("italy", "italia", "it"), "US": ("united states", "usa", "us"),
     "AE": ("united arab emirates", "uae", "ae"), "SA": ("saudi arabia", "sa"),
 }
+for _code,_tr,_en,_local,_language in REGIONS:
+    COUNTRY_NAMES[_code] = tuple(dict.fromkeys((*COUNTRY_NAMES.get(_code,()),_tr,_en,_local,_code)))
+
 RETAIL = (
+    "магазин", "салон", "бутик", "шоурум", "магазин одежды", "свадебный салон",
+
     "boutique", "retail store", "clothing store", "dress shop", "bridal shop",
     "bridal store", "our store", "visit our", "visit us", "our showroom", "showroom",
     "geschäft", "laden", "brautmodengeschäft", "brautmodenstore", "abendmodengeschäft",
@@ -60,8 +70,8 @@ MAKER_ONLY = ("our own designs only", "exclusively our own", "ausschließlich ei
 CONTACT_PATHS = ("kontakt", "contact", "impressum", "store", "boutique", "standort", "location", "about", "über-uns", "over-ons", "contatti", "contacto", "berlin")
 # Only address-sized text with a postal code directly adjacent to the city,
 # not a city appearing in marketing or a list of service areas.
-POSTAL = r"(?:[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}|\d{4,5}(?:\s?[A-Z]{2})?)"
-STREET = re.compile(r"(?:[\w.-]+(?:strasse|str\.|platz|weg|gasse|damm|laan|straat|allee)|\b(?:street|road|avenue|rue|via|calle|boulevard)\b)[\w .,-]{0,45}?\d{1,5}[a-z]?\b", re.I)
+POSTAL = r"(?:[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}|\d{4,6}(?:\s?[A-Z]{2})?)"
+STREET = re.compile(r"(?:[\w.-]+(?:strasse|str\.|platz|weg|gasse|damm|laan|straat|allee)|\b(?:street|road|avenue|rue|via|calle|boulevard|улица|ул\.|проспект|переулок|caddesi|sokak)\b)[\w .,-]{0,45}?\d{1,5}[a-z]?\b", re.I)
 _POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="store-check")
 
 
@@ -253,7 +263,7 @@ def verify_site(link, country, city, terms):
             contents=fold(p.visible)
             if any(word(contents,t) for t in EXCLUDES+MAKER_ONLY):
                 excluded=True
-            if any(word(contents,t) for t in terms) or any(word(contents,t) for t in ("abendkleider","brautkleider","cocktailkleider","evening dresses","evening gowns","wedding dresses","robes de soirée","galajurken")):
+            if any(word(contents,t) for t in terms) or any(word(contents,t) for t in ("вечерние платья","свадебные платья","вечернее платье","свадебное платье","abendkleider","brautkleider","cocktailkleider","evening dresses","evening gowns","wedding dresses","robes de soirée","galajurken")):
                 product_url=product_url or url
             if any(word(contents,t) for t in RETAIL) or any(
                 x.get("@type") in ("Store","ClothingStore","LocalBusiness","BridalShop") for x in p.nodes()):

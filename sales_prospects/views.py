@@ -15,6 +15,7 @@ from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
 
 from app_settings.access import has_full_access
+from .region_catalog import REGION_CHOICES, REGION_LABELS
 from .forms import ProspectForm, GuidedSearchForm
 from .automatic_search import is_configured, search_phrase
 from .models import COUNTRIES, Prospect, SearchRun, OutreachEmail, GuidedSearch
@@ -115,7 +116,8 @@ def prospect_list(request, history_id=None):
         "selected_country": country, "term": term, "scope": scope,
         "selected_verification": verification, "batch_ids": batch_ids,
         "active_search": active_search, "recent_searches": history_page,
-        "search_query": search_phrase(active_search.query, active_search.country, active_search.city) if active_search and (active_search.city or active_search.country != "OTHER") else (active_search.query if active_search else ""),
+        "region_choices": REGION_CHOICES, "region_labels": REGION_LABELS,
+        "search_query": search_phrase(active_search.query, active_search.country, active_search.city) if active_search and not active_search.search_region and (active_search.city or active_search.country != "OTHER") else (active_search.query if active_search else ""),
         "history_page": history_page,
         "search_provider_configured": is_configured(),
         "batch_summary": batch_summary,

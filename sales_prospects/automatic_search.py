@@ -16,6 +16,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from .region_catalog import REGION_CODES, REGION_LANGUAGES
 from .guided_search import canonical_store_url, clean_title, google_url_for
 from .models import GuidedSearch, GuidedSearchHit, Prospect, COUNTRIES
 from .research import RETAIL_TERMS, draft_for
@@ -51,6 +52,7 @@ INSTAGRAM_PROVIDER = "SERPER_IG_WEB"
 SITE_CHECK_LIMIT = 6
 # A fashion-related word alone does not establish an occasionwear retailer.
 OCCASIONWEAR_TERMS = (
+    "вечерние платья", "вечернее платье", "свадебные платья", "свадебное платье", "свадебный салон", "платья", "gece elbisesi",
     "evening dress", "evening gown", "eveningwear", "evening wear", "bridal",
     "wedding dress", "wedding gown", "gown",
     "formal dress", "formal wear", "formalwear", "occasionwear", "occasion wear",
@@ -90,16 +92,17 @@ def search_phrase(query, country, city=""):
     ) if x)
 
 
-def _fetch_serper_page(api_key, query, country, city, page):
+def _fetch_serper_page(api_key, query, country, city, page, *, search_region=""):
     if not 1 <= page <= MAX_PAGES:
         raise SearchUnavailable("Arama için erişilebilir sonuç sayfası sınırına ulaşıldı.")
     # Normal Google queries are supported by the existing free account.
-    phrase = search_phrase(query, country, city)
+    region = search_region or country
+    phrase = query.strip() if search_region else search_phrase(query, country, city)
     payload = json.dumps({
         "q": phrase,
         "num": PAGE_SIZE, "page": page,
-        **({"gl": "uk" if country == "GB" else country.lower()} if country in COUNTRY_EN else {}),
-        "hl": SEARCH_LANG.get(country, "en"),
+        **({"gl": "uk" if region == "GB" else region.lower()} if region in REGION_CODES else {}),
+        "hl": SEARCH_LANG.get(region, REGION_LANGUAGES.get(region, "en")),
     }).encode("utf-8")
     request = Request(
         SERPER_ENDPOINT,
@@ -117,7 +120,7 @@ def _fetch_serper_page(api_key, query, country, city, page):
             data = json.load(response)
     except HTTPError as exc:
         if exc.code == 400:
-            raise SearchUnavailable("Arama servisi bu aramayı kabul etmedi. Normal arama kelimeleri kullanın.") from exc
+            raise SearchUnavailable("Arama servisi sorguyu veya seçilen konumu kabul etmedi." if search_region else "Arama servisi bu aramayı kabul etmedi. Normal arama kelimeleri kullanın.") from exc
         if exc.code == 429:
             raise SearchUnavailable("Arama servisi kota veya hız sınırına ulaştı.") from exc
         if exc.code in (401, 403):
@@ -129,6 +132,13 @@ def _fetch_serper_page(api_key, query, country, city, page):
     if not isinstance(items, list):
         raise SearchUnavailable("Arama servisi beklenmeyen bir sonuç biçimi döndürdü.")
     return items[:PAGE_SIZE]
+
+
+def verification_scope(search):
+    # Search origin and the location requested in the text are separate.
+    # If the text names no known place, verify shops in the selected region.
+    country,city=effective_scope(search.country,search.city,search.query)
+    return (search.search_region,"") if country=="OTHER" and search.search_region else (country,city)
 
 
 def _precheck(search, item):
@@ -169,7 +179,7 @@ def _precheck(search, item):
     if is_instagram != (search.search_provider == INSTAGRAM_PROVIDER):
         return None
     if is_instagram:
-        country, city = effective_scope(search.country, search.city, search.query)
+        country, city = verification_scope(search)
         # Candidate only: the profile's own indexed text must indicate retail,
         # occasionwear and the requested city (if any). Never scrape the profile.
         if not any(word(evidence, term) for term in RETAIL):
@@ -219,7 +229,7 @@ def _store_one(search, item, user, proof=None, new_ids=None):
                 GuidedSearchHit.objects.get_or_create(search=search,prospect=matched,defaults={
                     "original_url":link[:500],"original_title":title,"was_new":False})
         return "duplicate"
-    country,city=effective_scope(search.country,search.city,search.query)
+    country,city=verification_scope(search)
     if is_instagram:
         proof={"kind":"instagram","source_url":link[:500]}
     elif not proof:
@@ -354,10 +364,11 @@ def _run_locked_page(search, user, key, target_new):
         page_number = locked.next_page
         pages_fetched = 0
         if not pending and page_number <= MAX_PAGES:
-            scope_country, scope_city = effective_scope(locked.country, locked.city, locked.query)
+            scope_country, scope_city = verification_scope(locked)
             rows = _fetch_serper_page(
                 key, locked.query + (" Instagram" if locked.search_provider == INSTAGRAM_PROVIDER and not word(locked.query, "Instagram") else ""),
-                scope_country, scope_city, page_number
+                scope_country, scope_city, page_number,
+                **({"search_region":locked.search_region} if locked.search_region else {})
             )
             pages_fetched = 1
             locked.next_page = page_number + 1
@@ -378,7 +389,7 @@ def _run_locked_page(search, user, key, target_new):
                 locked.exhausted = True
         # Only a bounded number of independent websites per request. Skip
         # obvious mismatches and duplicates before making any network request.
-        country,city=effective_scope(locked.country,locked.city,locked.query)
+        country,city=verification_scope(locked)
         links=[]
         take=0
         for candidate in pending:
@@ -422,7 +433,7 @@ def _run_locked_page(search, user, key, target_new):
     }
 
 
-def find_or_start(user, country, city, query, mode="WEB"):
+def find_or_start(user, country, city, query, mode="WEB", search_region=""):
     """Identical search terms continue their previous page cursor."""
     query = " ".join(query.split())
     city = " ".join(city.split())
@@ -430,7 +441,7 @@ def find_or_start(user, country, city, query, mode="WEB"):
     providers=(INSTAGRAM_PROVIDER,) if mode=="INSTAGRAM" else (LEGACY_PROVIDER,SEARCH_PROVIDER)
     existing = (
         GuidedSearch.objects.filter(created_by=user, country=country,
-                                    city__iexact=city, query__iexact=query,
+                                    city__iexact=city, query__iexact=query, search_region=search_region,
                                     search_provider__in=providers)
         .order_by("-created_at", "-id").first()
     )
@@ -442,7 +453,7 @@ def find_or_start(user, country, city, query, mode="WEB"):
         if timezone.now() - last_used < timedelta(days=90):
             return existing
     return GuidedSearch.objects.create(
-        created_by=user, country=country, city=city, query=query,
-        google_url="https://www.google.com/search?" + urlencode({"q": search_phrase(query + (" Instagram" if provider == INSTAGRAM_PROVIDER else ""), country, city), "num": PAGE_SIZE}),
+        created_by=user, country=country, city=city, query=query, search_region=search_region,
+        google_url="https://www.google.com/search?" + urlencode({"q": (query + (" Instagram" if provider == INSTAGRAM_PROVIDER else "")) if search_region else search_phrase(query + (" Instagram" if provider == INSTAGRAM_PROVIDER else ""), country, city), "num": PAGE_SIZE, **({"gl": "uk" if search_region=="GB" else search_region.lower(), "hl":SEARCH_LANG.get(search_region, REGION_LANGUAGES.get(search_region,"en"))} if search_region else {})}),
         search_provider=provider,
     )

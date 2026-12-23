@@ -112,7 +112,7 @@ def automatic_next_batch(request):
     query = form.cleaned_data["query"]
     country = form.cleaned_data["country"]
     city = form.cleaned_data["city"]
-    search = find_or_start(request.user, country, city, query, mode=form.cleaned_data.get("mode") or "WEB")
+    search = find_or_start(request.user, country, city, query, mode=form.cleaned_data.get("mode") or "WEB", search_region=form.cleaned_data.get("search_region") or "")
     request.session["active_guided_search_id"] = search.pk
     try:
         try:
@@ -161,4 +161,3 @@ def automatic_next_batch(request):
         "batch_new":result["new"], "batch_duplicates":result["duplicates"],
         "batch_skipped":result["skipped"], "batch_pages":result["pages_fetched"],
     }))
-

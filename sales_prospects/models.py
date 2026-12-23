@@ -3,13 +3,9 @@ from django.db import models
 import re
 
 
-COUNTRIES = [
-    ("DE", "Almanya"), ("FR", "Fransa"), ("GB", "Birleşik Krallık"),
-    ("US", "ABD"), ("NL", "Hollanda"), ("BE", "Belçika"),
-    ("AT", "Avusturya"), ("CH", "İsviçre"), ("ES", "İspanya"),
-    ("IT", "İtalya"), ("AE", "Birleşik Arap Emirlikleri"),
-    ("SA", "Suudi Arabistan"), ("OTHER", "Diğer"),
-]
+from .region_catalog import REGION_CHOICES
+
+COUNTRIES = REGION_CHOICES + [("OTHER", "Diğer")]
 
 
 class Prospect(models.Model):
@@ -139,6 +135,7 @@ class GuidedSearch(models.Model):
     )
     country = models.CharField(max_length=8, choices=COUNTRIES)
     city = models.CharField(max_length=100, blank=True, default="")
+    search_region = models.CharField(max_length=2, blank=True, default="")
     query = models.CharField(max_length=300)
     google_url = models.URLField(max_length=1100)
     next_page = models.PositiveIntegerField(default=1)

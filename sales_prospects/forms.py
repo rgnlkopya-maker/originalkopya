@@ -1,3 +1,4 @@
+from .region_catalog import REGION_CHOICES
 from django import forms
 import re
 from .models import Prospect, COUNTRIES
@@ -97,6 +98,7 @@ class ProspectForm(forms.ModelForm):
 class GuidedSearchForm(forms.Form):
     """Choose Google search words; never launch automated scraping."""
     mode = forms.ChoiceField(choices=(("WEB", "Google mağaza araması"), ("INSTAGRAM", "Instagram aday araması")), required=False)
+    search_region = forms.ChoiceField(choices=[("", "Otomatik")] + REGION_CHOICES, required=False)
     country = forms.ChoiceField(choices=COUNTRIES, required=False)
     city = forms.CharField(required=False, max_length=100, strip=True)
     query = forms.CharField(min_length=3, max_length=200, strip=True)
