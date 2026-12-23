@@ -33,8 +33,27 @@ NON_RETAILER_HOSTS = {
     "top10berlin.de", "golocal.de", "meinestadt.de", "11880.com",
     "dasoertliche.de", "dastelefonbuch.de", "werkenntdenbesten.de",
     "cylex.de", "gelbeseiten.de", "branchen-info.net",
+    "tureng.com", "yandex.com", "yandex.ru", "yandex.com.tr", "yelp.de",
+    "dict.cc", "linguee.com", "wikipedia.org", "reverso.net", "pons.com",
+    "pinterest.de", "reddit.com", "ebay.de", "kleinanzeigen.de",
+    "amazon.co.uk", "amazon.fr", "amazon.nl", "zalando.com",
 }
-MAX_PAGES = 60  # 30 ordinary web pages + 30 Instagram-focused pages
+MAX_PAGES = 30  # ordinary web pages only
+SEARCH_PROVIDER = "SERPER_WEB"
+LEGACY_PROVIDER = "SERPER"
+# A fashion-related word alone does not establish an occasionwear retailer.
+OCCASIONWEAR_TERMS = (
+    "evening dress", "evening gown", "eveningwear", "evening wear", "bridal",
+    "wedding dress", "wedding gown", "gown",
+    "formal dress", "formal wear", "formalwear", "occasionwear", "occasion wear",
+    "cocktail dress", "prom dress", "ball dress", "abendkleid", "abendmode",
+    "brautmode", "brautkleid", "festkleid", "festmode", "ballkleid",
+    "festliche kleider", "cocktailkleid", "galakleid",
+    "robe de soirée", "robe de mariage", "robe de mariée", "robe de ceremon",
+    "robe de cérémonie", "avondjurk", "bruidsmode", "galajurk", "vestido de fiesta",
+    "vestido de novia", "abiti da cerimonia", "abito da sposa", "abiye", "gelinlik",
+)
+
 COUNTRY_EN = {
     "DE": "Germany", "FR": "France", "GB": "United Kingdom",
     "US": "United States", "NL": "Netherlands", "BE": "Belgium",
@@ -66,17 +85,11 @@ def search_phrase(query, country, city=""):
 def _fetch_serper_page(api_key, query, country, city, page):
     if not 1 <= page <= MAX_PAGES:
         raise SearchUnavailable("Arama için erişilebilir sonuç sayfası sınırına ulaşıldı.")
-    # Alternate sources under one search button and one deduplicated list.
-    # Odd cursor pages search websites; even pages search public Instagram
-    # profiles indexed by Google. No direct Instagram scraping or login.
-    instagram_pass = page % 2 == 0
-    provider_page = (page + 1) // 2
+    # Normal Google queries are supported by the existing free account.
     phrase = search_phrase(query, country, city)
-    if instagram_pass:
-        phrase = "site:instagram.com " + phrase + " boutique shop"
     payload = json.dumps({
         "q": phrase,
-        "num": PAGE_SIZE, "page": provider_page,
+        "num": PAGE_SIZE, "page": page,
         **({"gl": "uk" if country == "GB" else country.lower()} if country in COUNTRY_EN else {}),
         "hl": SEARCH_LANG.get(country, "en"),
     }).encode("utf-8")
@@ -95,6 +108,8 @@ def _fetch_serper_page(api_key, query, country, city, page):
         with urlopen(request, timeout=15) as response:
             data = json.load(response)
     except HTTPError as exc:
+        if exc.code == 400:
+            raise SearchUnavailable("Arama servisi bu aramayı kabul etmedi. Normal arama kelimeleri kullanın.") from exc
         if exc.code == 429:
             raise SearchUnavailable("Arama servisi kota veya hız sınırına ulaştı.") from exc
         if exc.code in (401, 403):
@@ -105,11 +120,6 @@ def _fetch_serper_page(api_key, query, country, city, page):
     items = data.get("organic", [])
     if not isinstance(items, list):
         raise SearchUnavailable("Arama servisi beklenmeyen bir sonuç biçimi döndürdü.")
-    if instagram_pass:
-        # Google may return non-Instagram results despite the site: operator.
-        # Do not treat a filtered-empty Instagram page as end of all research.
-        items = [item for item in items if isinstance(item, dict) and
-                 canonical_store_url(str(item.get("link") or "")).startswith("https://instagram.com/")]
     return items[:PAGE_SIZE]
 
 
@@ -128,8 +138,9 @@ def _store_one(search, item, user):
     snippet = str(item.get("snippet") or "").strip()[:1000]
     # Use evidence visible in the title/snippet rather than assuming an
     # unrelated site is a store solely because the user searched for shops.
-    evidence = (title + " " + snippet).casefold()
-    if not any(term in evidence for term in RETAIL_TERMS):
+    raw_title = str(item.get("title") or "").casefold()
+    evidence = (raw_title + " " + snippet).casefold()
+    if not any(term in evidence for term in OCCASIONWEAR_TERMS):
         return "skipped"
     # Reject obvious search/listicle results, without excluding legitimate
     # boutiques merely because they mention several brands or products.
@@ -137,13 +148,26 @@ def _store_one(search, item, user):
         "top 10 best ", "10 best ", "best 10 ", "best evening dress stores",
         "dresses for women", "evening dresses - berlin",
     )
-    if title.casefold().startswith(generic_titles):
+    if raw_title.startswith(generic_titles) or any(term in raw_title for term in (
+        "dictionary", "translation", "wörterbuch", "übersetzung", "dictionnaire",
+        "meaning of ", "how to ", "what is ", "wiktionary", "store directory",
+    )):
         return "skipped"
     # A search-result snippet alone is not evidence of an actual retailer.
     # Require a retail-related term in the store/profile title itself.
-    if not any(term in title.casefold() for term in RETAIL_TERMS):
+    if not any(term in raw_title for term in RETAIL_TERMS + OCCASIONWEAR_TERMS):
         return "skipped"
     is_instagram = canonical.startswith("https://instagram.com/")
+    if not is_instagram:
+        # Some manually added records have another canonical key but the same
+        # business website. Compare the normalized website aliases as well.
+        aliases = Q()
+        for scheme in ("https://", "http://"):
+            for prefix in ("", "www."):
+                website = scheme + prefix + host
+                aliases |= Q(website_url__iexact=website) | Q(website_url__istartswith=website + "/")
+        if Prospect.objects.filter(aliases).exists():
+            return "duplicate"
     if is_instagram:
         # A site-based CRM record may already list this Instagram profile,
         # even though its unique canonical key is the shop website.
@@ -219,6 +243,14 @@ def _run_locked_page(search, user, key, target_new):
     """A transaction locks one research cursor; an API call happens at most once."""
     with transaction.atomic():
         locked = GuidedSearch.objects.select_for_update().get(pk=search.pk)
+        # Old odd/even cursor pages represented web and Instagram alternately.
+        # Convert once under the existing cursor lock, keeping pending rows,
+        # history and all prior prospect records intact.
+        if locked.search_provider == LEGACY_PROVIDER:
+            locked.next_page = locked.next_page // 2 + 1
+            locked.search_provider = SEARCH_PROVIDER
+            locked.exhausted = locked.next_page > MAX_PAGES
+            locked.save(update_fields=["next_page", "search_provider", "exhausted"])
         pending = list(locked.pending_results or [])
         if (locked.exhausted or locked.next_page > MAX_PAGES) and not pending:
             if not locked.exhausted:
@@ -248,8 +280,10 @@ def _run_locked_page(search, user, key, target_new):
                 }
                 for item in rows if isinstance(item, dict)
             ]
-            # One empty channel/page is not proof that the other channel
-            # has no results. Only exhaust after the bounded cursor ends.
+            # A short page is valid (the free provider may return ten rows).
+            # An actually empty organic page completes this ordinary search.
+            if not rows:
+                locked.exhausted = True
         counts = {"new": 0, "duplicates": 0, "skipped": 0}
         examined = 0
         while pending and counts["new"] < target_new:
@@ -287,7 +321,7 @@ def find_or_start(user, country, city, query):
     existing = (
         GuidedSearch.objects.filter(created_by=user, country=country,
                                     city__iexact=city, query__iexact=query,
-                                    search_provider="SERPER")
+                                    search_provider__in=(LEGACY_PROVIDER, SEARCH_PROVIDER))
         .order_by("-created_at", "-id").first()
     )
     if existing:
@@ -300,5 +334,5 @@ def find_or_start(user, country, city, query):
     return GuidedSearch.objects.create(
         created_by=user, country=country, city=city, query=query,
         google_url="https://www.google.com/search?" + urlencode({"q": search_phrase(query, country, city), "num": PAGE_SIZE}),
-        search_provider="SERPER",
+        search_provider=SEARCH_PROVIDER,
     )

@@ -12,8 +12,8 @@ clicks **20 mağaza sonucu araştır**. The server:
 2. Persists the country + city + phrase as a \`GuidedSearch\`.
 3. Identical search terms on the next click resume page 2 (results 21–40),
    then page 3, and so on. Different terms start a separate research history.
-   A search stops when the provider returns fewer than 20 organic results,
-   or after the page cap. Search rankings can move over time.
+   A search stops when the provider returns no organic results, or after
+   the page cap. Short pages are processed normally. Search rankings can move over time.
 4. Filters obviously irrelevant search results, stores new storefront domains
    or Instagram profile URLs as **unverified** prospects, and skips duplicates.
    The original search result source is tracked in \`GuidedSearchHit\`.
@@ -21,8 +21,8 @@ clicks **20 mağaza sonucu araştır**. The server:
    new records, duplicates and skips, and all history sessions.
 6. Uses the existing secured scheduler to enrich **one unscanned business
    website per tick**. It only reads published business links (mailto,
-   tel, wa.me and Instagram) from that website's homepage and at most one
-   contact page, when allowed by robots.txt.
+   tel, wa.me and Instagram) from that website's homepage and at most
+   three first-party contact pages, when allowed by robots.txt.
 7. Leaves unverified or unavailable email/phone/Instagram/follower values
    blank. Instagram follower count requires a lawful verified provider or
    authorized Meta API access; it is **not** obtained from Instagram scraping.
@@ -139,3 +139,16 @@ saved search cursor.
 
 No API key is returned to the browser; only public search counts and CRM
 results are returned. Automatic outreach remains disabled.
+
+## Normal web searches (23 December 2026)
+
+The alternating Instagram-specific query has been retired because the free
+Serper account rejects that query pattern. Every request now uses the ordinary
+Google phrase and sequential provider page numbers (up to 30 pages per
+research history). Recent legacy SERPER histories are converted once under
+the existing cursor lock; pending results, counts and saved prospects remain
+intact. Existing directory and marketplace records are not deleted. New
+results require occasionwear evidence, and obvious dictionaries/directories
+are rejected. The existing contact scanner discovers published business
+contact details from first-party websites, including Instagram links when
+available. No paid plan, direct social scraping or outreach is enabled.

@@ -1,3 +1,4 @@
+import io
 import json
 import os
 from datetime import timedelta
@@ -9,7 +10,7 @@ from django.contrib.auth.models import Group
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
-from .automatic_search import PAGE_SIZE, SearchUnavailable, search_phrase, run_next_page, find_or_start
+from .automatic_search import _fetch_serper_page, SEARCH_PROVIDER, PAGE_SIZE, SearchUnavailable, search_phrase, run_next_page, find_or_start
 from .guided_search import canonical_store_url, google_url_for
 from .models import GuidedSearch, GuidedSearchHit, Prospect
 
@@ -18,6 +19,19 @@ class SequentialResearchUnitTests(SimpleTestCase):
     def test_search_language_and_country(self):
         self.assertIn("Germany", search_phrase("evening dress boutique", "DE", "Berlin"))
         self.assertIn("Berlin", google_url_for("evening dress boutique", "DE", "Berlin"))
+
+    @patch("sales_prospects.automatic_search.urlopen")
+    def test_real_request_uses_normal_query_on_every_page(self, fetch):
+        def respond(request, timeout):
+            payload = json.loads(request.data)
+            self.assertEqual(payload["q"], "evening dress boutique Berlin Germany")
+            self.assertNotIn("site:", payload["q"])
+            self.assertEqual(payload["page"], fetch.call_count)
+            return io.BytesIO(b'{"organic": []}')
+        fetch.side_effect = respond
+        for page in range(1, 4):
+            self.assertEqual(_fetch_serper_page("dummy", "evening dress boutique", "DE", "Berlin", page), [])
+        self.assertEqual(fetch.call_count, 3)
 
     def test_reject_nonbusiness_links(self):
         for url in ("https://google.com/search?q=x", "http://localhost/",
@@ -82,7 +96,7 @@ class SequentialResearchTests(TestCase):
         self.assertEqual(Prospect.objects.count(), 1)
         session = GuidedSearch.objects.get()
         self.assertEqual(session.added_count, 1)
-        self.assertGreater(session.skipped_count, 0)
+        self.assertEqual(session.duplicate_count, 19)
 
         self._post(city="Munich")
         self.assertEqual(GuidedSearch.objects.count(), 2)
@@ -269,6 +283,63 @@ class UniqueTwentyProspectTests(TestCase):
         self.assertEqual(result["duplicates"], 1)
         self.assertEqual(Prospect.objects.count(), 1)
         self.assertEqual(search.hits.count(), 0)
+
+    @patch.dict(os.environ, {"SERPER_API_KEY": "dummy-test"})
+    @patch("sales_prospects.automatic_search._fetch_serper_page")
+    def test_legacy_cursor_continues_next_web_page_and_keeps_history(self, fake):
+        search = self._create_search()
+        saved = {"title": "Bridal Eveningwear Boutique Pending",
+                 "link": "https://pending-shop.example.com",
+                 "snippet": "Wedding gown shop"}
+        GuidedSearch.objects.filter(pk=search.pk).update(
+            next_page=2, captured_count=9, added_count=4, pending_results=[saved],
+            last_error="Arama servisine ulaşılamadı.")
+        fake.return_value = self._results(2)
+        self.assertEqual(run_next_page(search, self.user, target_new=1)["new"], 1)
+        fake.assert_not_called()
+        search.refresh_from_db()
+        self.assertEqual(search.search_provider, SEARCH_PROVIDER)
+        self.assertEqual(search.next_page, 2)
+        self.assertEqual(search.added_count, 5)
+        self.assertEqual(search.last_error, "")
+        self.assertEqual(run_next_page(search, self.user)["new"], 20)
+        fake.assert_called_once_with("dummy-test", search.query, "DE", "Berlin", 2)
+        search.refresh_from_db()
+        self.assertEqual(search.next_page, 3)
+        self.assertEqual(search.added_count, 25)
+        self.assertEqual(find_or_start(self.user, "DE", "Berlin", search.query).pk, search.pk)
+
+    @patch.dict(os.environ, {"SERPER_API_KEY": "dummy-test"})
+    @patch("sales_prospects.automatic_search._fetch_serper_page")
+    def test_rejects_directory_dictionary_and_unrelated_fashion(self, fake):
+        fake.return_value = [
+            {"title": "Evening dress boutique", "link": "https://tureng.com/en/"},
+            {"title": "Bridal eveningwear shop", "link": "https://yandex.com/maps/"},
+            {"title": "Formal dress dictionary", "link": "https://example-dict.com/"},
+            {"title": "Dress shop", "link": "https://casual.example.com/", "snippet": "Casual everyday dresses"},
+            {"title": "Prestige | Abendkleider Berlin", "link": "https://prestige.example.com/",
+             "snippet": "Brautmode und Abendkleider"},
+        ]
+        search = self._create_search()
+        result = run_next_page(search, self.user)
+        self.assertEqual(result["skipped"], 4)
+        self.assertEqual(result["new"], 1)
+        self.assertEqual(Prospect.objects.get().name, "Prestige")
+
+    @patch.dict(os.environ, {"SERPER_API_KEY": "dummy-test"})
+    @patch("sales_prospects.automatic_search._fetch_serper_page")
+    def test_manually_linked_website_is_duplicate_even_with_instagram_key(self, fake):
+        Prospect.objects.create(
+            name="Berlin Bridal", country="DE",
+            canonical_url="https://instagram.com/berlinbridal",
+            website_url="http://www.berlin-bridal.example.com/contact",
+        )
+        fake.return_value = [{"title": "Berlin Bridal Boutique",
+                               "link": "https://berlin-bridal.example.com/dresses"}]
+        result = run_next_page(self._create_search(), self.user)
+        self.assertEqual(result["duplicates"], 1)
+        self.assertEqual(result["new"], 0)
+        self.assertEqual(Prospect.objects.count(), 1)
 
     def test_workspace_explains_twenty_new_not_twenty_results(self):
         response = self.client.get(reverse("prospect_list"))
