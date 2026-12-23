@@ -3,7 +3,8 @@ from zoneinfo import ZoneInfo
 
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Q, TextField
+from django.db.models.functions import Cast
 from django.http import HttpResponseForbidden
 from django.shortcuts import render
 from django.utils import timezone
@@ -37,7 +38,7 @@ def business_history(request):
     if category in categories:
         entries = entries.filter(category=category)
     if query:
-        entries = entries.filter(Q(actor__icontains=query) | Q(preview_actor__icontains=query) |
+        entries = entries.annotate(history_fields_text=Cast("fields", TextField())).filter(Q(history_fields_text__icontains=query) | Q(category__icontains=query) | Q(actor__icontains=query) | Q(preview_actor__icontains=query) |
                                  Q(record_ref__icontains=query) | Q(record_label__icontains=query))
     if action in {"added", "edited", "deleted"}:
         entries = entries.filter(action=action)

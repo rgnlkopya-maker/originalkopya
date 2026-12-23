@@ -9,7 +9,40 @@ from django.utils import timezone
 from app_settings.permission_registry import FEATURE_GROUPS
 
 SPECS = {
-    "ShowroomDraft": ("product_cards.ShowroomDraft", "Sipariş föyü", {"status": "Föy durumu"}),
+    "ShowroomDraft": ("product_cards.ShowroomDraft", "Sipariş föyü", {
+        "status": "Föy durumu", "customer_id": "Müşteri", "delivery_date": "Teslim tarihi",
+        "invoice_shipment_release_on": "Sevkiyat / fatura serbest bırakma tarihi",
+        "order_type": "Sipariş tipi", "currency": "Para birimi", "vat_rate": "KDV oranı",
+        "discount_rate": "İndirim oranı", "overall_discount_amount": "İndirim tutarı",
+        "previous_balance": "Önceki bakiye", "folio_adjustment_target": "Föy toplam hedefi",
+    }),
+    "UrunKod": ("core.UrunKod", "Ürün kodu", {"kod": "Ürün kodu", "urun_tipi": "Ürün tipi", "aktif": "Durum"}),
+    "Renk": ("core.Renk", "Renk kartı", {"ad": "Renk", "aktif": "Durum"}),
+    "Beden": ("core.Beden", "Beden kartı", {"ad": "Beden", "aktif": "Durum"}),
+    "Material": ("product_cards.Material", "Malzeme kartı", {
+        "kod": "Malzeme kodu", "ad": "Malzeme", "kategori": "Kategori",
+        "kullanim_asamasi": "Kullanım aşaması", "birim": "Birim", "kritik_stok": "Kritik stok",
+        "tedarikci": "Tedarikçi", "birim_maliyet": "Birim maliyet",
+        "birim_maliyet_para_birimi": "Para birimi", "son_alis_tarihi": "Son alış tarihi",
+        "aktif": "Durum", "aciklama": "Açıklama", "image_url": "Görsel",
+    }),
+    "ProductCard": ("product_cards.ProductCard", "Ürün kartı / maliyet", {
+        "price_list_active": "Fiyat listesi durumu", "aciklama": "Açıklama", "image_url": "Görsel",
+        "finansman_maliyeti": "Finansman maliyeti", "finansman_para_birimi": "Finansman para birimi",
+        "nakis_maliyeti": "Nakış maliyeti", "nakis_para_birimi": "Nakış para birimi",
+        "genel_gider": "Genel gider", "genel_gider_para_birimi": "Genel gider para birimi",
+        "iscilik_maliyeti": "İşçilik maliyeti", "iscilik_para_birimi": "İşçilik para birimi",
+        "paketleme_maliyeti": "Paketleme maliyeti", "paketleme_para_birimi": "Paketleme para birimi",
+        "diger_maliyet": "Diğer maliyet", "diger_maliyet_para_birimi": "Diğer maliyet para birimi",
+    }),
+    "ProductMaterial": ("product_cards.ProductMaterial", "Ürün reçetesi", {
+        "miktar": "Sarfiyat", "kullanim_asamasi": "Kullanım aşaması", "notlar": "Not",
+    }),
+    "ManualListPrice": ("product_cards.ManualListPrice", "Nakit fiyat listesi", {
+        "try_amount": "TL fiyatı", "usd_amount": "USD fiyatı", "eur_amount": "EUR fiyatı",
+    }),
+    "ShippingBox": ("core.ShippingBox", "Sevkiyat kolisi", {"number": "Koli no", "closed_at": "Kapatılma zamanı"}),
+    "ShippingBoxItem": ("core.ShippingBoxItem", "Koli içeriği", {"box_id": "Koli"}),
     "ShipmentPlan": ("planning.ShipmentPlan", "Sevkiyat planı", {"planned_date": "Planlanan gün"}),
     "User": (settings.AUTH_USER_MODEL, "Personel hesabı", {
         "username": "Kullanıcı adı", "is_active": "Hesap durumu",
@@ -28,16 +61,18 @@ SPECS = {
     "AttendanceDevice": ("attendance.AttendanceDevice", "Personel cihazı", {"status": "Onay durumu"}),
     "InvoiceDraft": ("product_cards.InvoiceDraft", "Fatura taslağı", {
         "invoice_date": "Fatura tarihi", "due_date": "Vade tarihi", "status": "Fatura durumu",
+        "customer_id": "Müşteri", "currency": "Para birimi",
         "official_number": "Resmî fatura numarası", "bizimhesap_display_status": "BizimHesap liste durumu",
         "parasut_display_status": "Paraşüt liste durumu",
     }),
     "StandaloneInvoice": ("product_cards.StandaloneInvoice", "Manuel fatura / proforma", {
         "invoice_date": "Fatura tarihi", "due_date": "Vade tarihi",
+        "customer_id": "Müşteri", "currency": "Para birimi",
         "official_number": "Resmî fatura numarası", "bizimhesap_display_status": "BizimHesap liste durumu",
         "parasut_display_status": "Paraşüt liste durumu",
     }),
-    "InvoiceLine": ("product_cards.InvoiceLine", "Fatura sipariş bağlantısı", {}),
-    "StandaloneInvoiceLine": ("product_cards.StandaloneInvoiceLine", "Fatura sipariş bağlantısı", {}),
+    "InvoiceLine": ("product_cards.InvoiceLine", "Fatura sipariş bağlantısı", {"invoice_id": "Fatura", "price": "Fiyat", "vat_rate": "KDV oranı"}),
+    "StandaloneInvoiceLine": ("product_cards.StandaloneInvoiceLine", "Fatura sipariş bağlantısı", {"invoice_id": "Fatura", "quantity": "Adet", "unit_price": "Birim fiyat", "vat_rate": "KDV oranı"}),
     "BizimHesapInvoiceTransfer": ("product_cards.BizimHesapInvoiceTransfer", "Fatura aktarımı", {}),
     "ParasutInvoiceTransfer": ("product_cards.ParasutInvoiceTransfer", "Fatura aktarımı", {}),
     "StandaloneInvoiceTransfer": ("product_cards.StandaloneInvoiceTransfer", "Fatura aktarımı", {}),
@@ -73,7 +108,13 @@ def route(context):
 def eligible(kind, context):
     url = route(context)
     if kind == "ShowroomDraft":
-        return url in {"showroom_draft_action", "showroom_toggle_approval"}
+        return url in {"showroom_draft_action", "showroom_toggle_approval", "showroom_edit_save"}
+    if kind == "Material":
+        return url == "material_list"  # Stock quantities have their own movement records.
+    if kind == "ManualListPrice":
+        return url == "manual_price_list"
+    if kind == "ProductCard":
+        return url in {"product_card_detail", "toggle_price_list_status", "toggle_product_card_status"}
     if kind == "AttendanceRecord":
         return url == "attendance_edit_record"
     if kind == "AttendanceDevice":
@@ -85,7 +126,23 @@ def eligible(kind, context):
     return True
 
 
+def local_datetime(value):
+    if timezone.is_aware(value):
+        value = timezone.localtime(value, ZONE)
+    return value.strftime("%d.%m.%Y %H:%M:%S")
+
+
 def format_value(obj, field, value):
+    if value is not None and field in {"customer_id", "fasoncu_id", "nakisci_id", "box_id", "invoice_id"}:
+        relation = obj._meta.get_field(field).related_model
+        related = relation._base_manager.filter(pk=value).first()
+        if related is not None:
+            if field == "box_id":
+                return related.display_name[:200]
+            if field == "invoice_id":
+                return label_for(related)[1][:200]
+            return str(related.ad)[:200]
+        return f"#{value}"
     if field in {"check_in", "check_out"} and isinstance(value, datetime):
         return timezone.localtime(value, ZONE).strftime("%d.%m.%Y %H:%M")
     if field == "system_frozen" and type(value) is bool:
@@ -125,6 +182,24 @@ def permission_changes(old, obj):
 
 def label_for(obj):
     kind = type(obj).__name__
+    if kind == "UrunKod":
+        return obj.kod, f"{obj.kod} ürün kodu"
+    if kind in {"Renk", "Beden"}:
+        return f"#{obj.pk}", f"{obj.ad} {SPECS[kind][1].lower()}"
+    if kind == "Material":
+        return obj.kod, f"{obj.kod} — {obj.ad} malzeme kartı"
+    if kind == "ProductCard":
+        return obj.urun.kod, f"{obj.urun.kod} ürün kartı"
+    if kind == "ProductMaterial":
+        code = obj.product_card.urun.kod
+        return code, f"{code} reçetesi — {obj.material.kod} {obj.material.ad}"
+    if kind == "ManualListPrice":
+        return obj.product.kod, f"{obj.product.kod} nakit liste fiyatı"
+    if kind == "ShippingBox":
+        return f"Koli #{obj.pk}", obj.display_name
+    if kind == "ShippingBoxItem":
+        ref = obj.order.siparis_numarasi or f"#{obj.order_id}"
+        return ref, f"{ref} siparişi — {obj.box.display_name}"
     if kind == "ShowroomDraft":
         ref = f"Föy #{obj.pk}"
         return ref, f"{ref} sipariş kaydı"

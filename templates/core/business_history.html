@@ -2,13 +2,13 @@
 {% block page_title %}<title>Değişiklik Geçmişi | MoliApp</title>{% endblock %}
 {% block content %}
 <style>
-.history-page{max-width:1060px;margin:18px auto 42px;padding:0 12px}.history-page h1{font-size:1.4rem;font-weight:800}.history-note{color:#42516a;font-size:.9rem}.history-filters,.history-row{background:var(--bs-body-bg,#fff);border:1px solid #dce4ef;border-radius:14px;padding:14px;margin-bottom:10px}.history-filters{display:flex;align-items:end;flex-wrap:wrap;gap:9px}.history-filters label{font-size:.82rem;font-weight:700;display:grid;gap:4px}.history-filters .lookup{flex:1 1 220px}.history-row summary{cursor:pointer;line-height:1.55;overflow-wrap:anywhere}.history-row time,.history-row small{display:block;font-size:.8rem;color:#46566e;margin:4px 0}.history-row ul{margin:.65rem 0 0;padding-left:1.2rem;overflow-wrap:anywhere}.history-page nav{display:flex;justify-content:center;gap:14px;margin-top:18px}.history-row p{margin:.45rem 0 0}@media(max-width:540px){.history-filters label{flex:1 1 130px}}
+.history-page{max-width:1180px;margin:18px auto 42px;padding:0 12px}.history-page h1{font-size:1.4rem;font-weight:800}.history-note{font-size:.85rem;color:var(--bs-secondary-color,#64748b)}.history-filters,.history-row{background:var(--bs-body-bg,#fff);border:1px solid var(--bs-border-color,#dce4ef);border-radius:12px;padding:12px;margin-bottom:9px}.history-filters{display:flex;align-items:end;flex-wrap:wrap;gap:9px}.history-filters label{font-size:.8rem;font-weight:700;display:grid;gap:4px}.history-filters .lookup{flex:1 1 210px}.history-row summary{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,3fr) auto;align-items:center;gap:12px;cursor:pointer;list-style:none;overflow-wrap:anywhere}.history-row summary::-webkit-details-marker{display:none}.history-row summary::after{content:"▾";font-size:.95rem;justify-self:end;grid-column:4}.history-row[open] summary::after{content:"▴"}.history-meta{display:grid;gap:3px}.history-meta time,.history-muted{font-size:.76rem;color:var(--bs-secondary-color,#64748b)}.history-subject{display:grid;gap:3px;min-width:0}.history-subject strong{font-size:.94rem}.history-badges{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.history-badge{font-size:.73rem;font-weight:700;border-radius:6px;padding:3px 7px;background:var(--bs-secondary-bg,#eef2f7);color:var(--bs-body-color,#334155)}.history-added{color:#15803d;background:#dcfce7}.history-edited{color:#1d4ed8;background:#dbeafe}.history-deleted{color:#b91c1c;background:#fee2e2}.history-details{border-top:1px solid var(--bs-border-color,#dce4ef);margin-top:12px;padding-top:10px}.history-fields{width:100%;table-layout:fixed;font-size:.84rem;margin:0;overflow-wrap:anywhere}.history-fields th:first-child{width:30%}.history-fields th,.history-fields td{padding:8px;vertical-align:top;border-bottom:1px solid var(--bs-border-color,#dce4ef)}.history-fields th{text-align:left;font-weight:700}.history-old{color:#b91c1c}.history-new{color:#15803d}[data-bs-theme=dark] .history-old{color:#fca5a5}[data-bs-theme=dark] .history-new{color:#86efac}.history-page nav{display:flex;justify-content:center;gap:14px;margin-top:18px}.history-row p{margin:.45rem 0 0}.history-count{font-size:.82rem;margin:8px 0;color:var(--bs-secondary-color,#64748b)}.history-preview{font-size:.8rem;overflow-wrap:anywhere}@media(max-width:660px){.history-filters label{flex:1 1 130px}.history-row summary{grid-template-columns:minmax(0,1fr) auto;gap:6px}.history-meta{grid-column:1}.history-subject{grid-column:1/-1;grid-row:2}.history-badges{grid-column:1/-1}.history-row summary::after{grid-column:2;grid-row:1}.history-fields{font-size:.78rem}.history-fields th,.history-fields td{padding:6px}}
 </style>
 <section class="history-page">
 <h1>Değişiklik Geçmişi</h1>
-<p class="history-note">Yalnızca patron ve müdür hesapları görür. Sipariş, üretim, müşteri, kasa ve çek/senet kayıtlarının yanında izlenen personel, puantaj, fatura ve stok işlemlerini de filtreleyebilirsiniz. Her işlem türü, izlemeye alındığı tarihten itibaren görünür.</p>
+<p class="history-note">Yalnızca patron ve müdür hesapları görür. Kayıtlar, ilgili işlemin izlemeye alındığı tarihten itibaren görünür.</p>
 <form class="history-filters" method="get">
-<label class="lookup">Sipariş, kayıt veya hesap<input class="form-control" name="q" value="{{ query }}" type="search"></label>
+<label class="lookup">Kayıt, hesap veya değişen alan<input class="form-control" name="q" value="{{ query }}" type="search"></label>
 <label>İşlem<select class="form-select" name="action">
 <option value="">Tümü</option><option value="added" {% if selected_action == 'added' %}selected{% endif %}>Eklenenler</option><option value="edited" {% if selected_action == 'edited' %}selected{% endif %}>Değiştirilenler</option><option value="deleted" {% if selected_action == 'deleted' %}selected{% endif %}>Silinenler</option>
 </select></label>
@@ -18,16 +18,27 @@
 <label>Başlangıç<input class="form-control" name="start" type="date" value="{{ start|date:'Y-m-d' }}"></label>
 <label>Bitiş<input class="form-control" name="end" type="date" value="{{ end|date:'Y-m-d' }}"></label>
 <button class="btn btn-primary" type="submit">Filtrele</button>
+<a class="btn btn-outline-secondary" href="{% url 'business_history' %}">Temizle</a>
 </form>
+<p class="history-count">{{ entries.paginator.count }} kayıt</p>
 {% for entry in entries %}
 <details class="history-row">
-<summary><time datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:"d.m.Y H:i:s" }}</time><strong>{{ entry.actor }}</strong> hesabıyla <strong>{{ entry.record_label }}</strong> {% if entry.action == 'deleted' %}silindi{% elif entry.action == 'added' %}eklendi{% elif entry.fields|length == 1 %}{% with field=entry.fields.0 %}düzenlendi: {{ field.label }} {% if field.private %}değiştirildi{% else %}“{{ field.before }}” yerine “{{ field.after }}” olarak kaydedildi{% endif %}{% endwith %}{% else %}düzenlendi ({{ entry.fields|length }} alan){% endif %}.</summary>
-{% if entry.preview_actor %}<p>İşlem, {{ entry.preview_actor }} için açılan personel görünümünde yapıldı. İşlemi yapan oturum: <strong>{{ entry.actor }}</strong>.</p>{% endif %}
-{% if entry.fields %}<ul>
+<summary>
+<span class="history-meta"><time datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:"d.m.Y H:i:s" }}</time><strong>{{ entry.actor }}</strong>{% if entry.preview_actor %}<span class="history-muted">{{ entry.preview_actor }} görünümünde</span>{% endif %}</span>
+<span class="history-subject"><strong>{{ entry.record_label }}</strong><span class="history-muted">Kayıt: {{ entry.record_ref }} · Geçmiş no: #{{ entry.pk }}</span>
+{% if entry.fields %}{% with field=entry.fields.0 %}<span class="history-preview">{{ field.label }}{% if field.private %}: değiştirildi{% elif entry.action == 'edited' %}: <span class="history-old">{{ field.before }}</span> → <span class="history-new">{{ field.after }}</span>{% else %}: {{ field.after }}{% endif %}{% if entry.fields|length > 1 %} · +{{ entry.fields|length|add:'-1' }} alan{% endif %}</span>{% endwith %}{% endif %}</span>
+<span class="history-badges"><span class="history-badge">{{ entry.category }}</span><span class="history-badge history-{{ entry.action }}">{{ entry.get_action_display }}</span></span>
+</summary>
+<div class="history-details">
+{% if entry.preview_actor %}<p>İşlemi yapan oturum: <strong>{{ entry.actor }}</strong>. Personel görünümü: <strong>{{ entry.preview_actor }}</strong>.</p>{% endif %}
+{% if entry.fields %}
+<table class="history-fields"><thead><tr><th>Alan</th><th>Önceki değer</th><th>Yeni değer</th></tr></thead><tbody>
 {% for field in entry.fields %}
-<li>{% if field.private %}{{ field.label }} değiştirildi; içeriği kayda alınmadı.{% elif entry.action == 'edited' %}{{ field.label }} “{{ field.before }}” yerine “{{ field.after }}” olarak kaydedildi.{% else %}{{ field.label }}: {{ field.after }}{% endif %}</li>
+<tr><th scope="row">{{ field.label }}</th>{% if field.private %}<td colspan="2" class="history-muted">Değiştirildi; içeriği kayda alınmadı.</td>{% elif entry.action == 'deleted' %}<td class="history-old">{{ field.after }}</td><td class="history-muted">—</td>{% elif entry.action == 'added' %}<td class="history-muted">—</td><td class="history-new">{{ field.after }}</td>{% else %}<td class="history-old">{{ field.before }}</td><td class="history-new">{{ field.after }}</td>{% endif %}</tr>
 {% endfor %}
-</ul>{% else %}<p>Bu işlem için ek alan bilgisi yok.</p>{% endif %}
+</tbody></table>
+{% else %}<p class="history-muted">Bu işlem için ek alan bilgisi kaydedilmedi.</p>{% endif %}
+</div>
 </details>
 {% empty %}
 <p class="history-row">Bu filtrelere uyan bir işlem kaydı bulunamadı.</p>

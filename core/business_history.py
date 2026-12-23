@@ -18,6 +18,7 @@ SPECS = {
     "Order": ("Sipariş", {
         "siparis_numarasi": "Sipariş no", "musteri_id": "Müşteri",
         "musteri_referans": "Müşteri referansı", "siparis_tarihi": "Sipariş tarihi",
+        "invoice_shipment_release_on": "Sevkiyat / fatura serbest bırakma tarihi",
         "siparis_tipi": "Sipariş tipi", "urun_kodu": "Ürün kodu", "urun_tipi": "Ürün tipi",
         "adet": "Adet", "renk": "Renk", "beden": "Beden", "teslim_tarihi": "Teslim tarihi",
         "satis_fiyati": "Satış fiyatı",
@@ -42,16 +43,18 @@ SPECS = {
         "transaction_date": "İşlem tarihi", "given_date": "Verilme tarihi",
         "due_date": "Vade tarihi", "status": "Evrak durumu",
         "received_from": "Alınan taraf", "given_to": "Verilen taraf", "note": "Evrak notu",
+        "customer_id": "Bağlı müşteri", "issuer_name": "Keşideci / borçlu", "bank": "Banka", "branch": "Şube",
     }),
     "OrderEvent": ("Üretim geçmişi kaydı", {
         "stage": "Aşama", "value": "İşlem", "adet": "Adet", "parca": "Parça",
+        "gorev": "Görev", "fasoncu_id": "Fasoncu", "nakisci_id": "Nakışçı",
         "aciklama": "Açıklama",
     }),
     "OrderImage": ("Sipariş görseli", {}),
     "OrderVideo": ("Sipariş videosu", {}),
 }
 SPECS.update({name: (category, fields) for name, (_, category, fields) in extra.SPECS.items()})
-_PRIVATE_FIELDS = {"aciklama", "description", "note", "resim", "password"}
+_PRIVATE_FIELDS = {"aciklama", "description", "note", "notlar", "resim", "image_url", "password"}
 _STAGE = {
     "kesim_durum": "Kesim", "dikim_durum": "Dikim", "susleme_durum": "Süsleme",
     "hazir_durum": "Hazır", "sevkiyat_durum": "Sevkiyat", "malzeme_durum": "Malzeme",
@@ -132,16 +135,31 @@ def _display(instance, field, value, reveal=True):
         return "Boş"
     if field in _PRIVATE_FIELDS:
         return "Dolu" if reveal else "İçeriği kaydedilmedi"
-    if field == "stage":
-        return _STAGE.get(str(value), "Diğer aşama")
-    if field == "value" and instance.__class__.__name__ == "OrderEvent":
+    if instance.__class__.__name__ == "OrderEvent" and field in {"stage", "value"}:
+        # Use the same known labels as the production-history buttons.
+        from .services.sewing_rules import SEWING_SUBSTAGES, sewing_substage_label
+        from .services.embellishment import EMBELLISHMENT_SUBSTAGES, embellishment_label
+        from .services.order_status import STATUS_LABELS, status_label
+        if field == "stage":
+            return (SEWING_SUBSTAGES.get(value)
+                    or (EMBELLISHMENT_SUBSTAGES[value][0] if value in EMBELLISHMENT_SUBSTAGES else None)
+                    or _STAGE.get(value)
+                    or (value.replace("_", " ").capitalize() if any(stage == value for stage, _ in STATUS_LABELS) else "Diğer aşama"))
+        label = (sewing_substage_label(instance.stage, value, instance.aciklama)
+                 or embellishment_label(instance.stage, value, instance.aciklama))
+        if label:
+            return label
+        if (instance.stage, value) in STATUS_LABELS:
+            return status_label(instance)
         return _VALUE.get(str(value), "Diğer üretim işlemi")
     if field == "musteri_id":
         name = apps.get_model("core", "Musteri")._base_manager.filter(pk=value).values_list("ad", flat=True).first()
         return str(name or f"Müşteri #{value}")[:200]
     if type(value) is bool:
         return "Aktif" if value else "Pasif"
-    if isinstance(value, (datetime, date)):
+    if isinstance(value, datetime):
+        return extra.local_datetime(value)
+    if isinstance(value, date):
         return value.strftime("%d.%m.%Y")
     if isinstance(value, list):
         return ", ".join(_iso_day(x) for x in value)[:500]
@@ -252,6 +270,8 @@ def update_shipment_plan_dates(queryset, planned_date):
 
 def _extra_after_save(kind, obj, old, using, created, context):
     if kind == "ShowroomDraft":
+        if extra.route(context) == "showroom_edit_save":
+            return False  # Explicit saved folio header edits use real old/new fields.
         if not created and old is not None and old.status != obj.status and (
             obj.status == "APPROVED" or obj.status == "PENDING" and old.status in {"APPROVED", "TRANSFERRED"}
         ):
@@ -278,7 +298,7 @@ def _extra_after_save(kind, obj, old, using, created, context):
     if kind == "AttendanceRecord" and created and not obj.check_in and not obj.check_out and obj.status == "worked":
         # The edit endpoint creates a placeholder before saving the requested times.
         return True
-    if created and kind in {"UserAccess", "UserProfile"}:
+    if created and kind in {"UserAccess", "UserProfile", "ProductCard"}:
         return True  # Default rows are provisioned while opening certain screens.
     if kind == "UserAccess":
         fields = extra.permission_changes(old, obj) if old is not None else []
