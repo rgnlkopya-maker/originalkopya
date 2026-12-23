@@ -10,11 +10,12 @@ MAIN_TO_HELP = {
     "ust_etek_dikimi": "ust_etek_dikimi_yardim",
 }
 HELP_TO_MAIN = {v: k for k, v in MAIN_TO_HELP.items()}
-SEWING_SUBSTAGES = {"beden_dikimi": "Beden Dikimi", "aparat_dikimi": "Aparat"}
+SEWING_SUBSTAGES = {"beden_dikimi": "Beden Dikimi", "cikma_etek_dikimi": "Çıkma Etek Dikimi", "aparat_dikimi": "Aparat"}
 SEWING_PANELS = {
     "dikim_durum": ("Komple Dikim", "Dikim", "Dikim", "sıraya_alındı"),
     "beden_dikimi": ("Beden Dikimi", "Beden Dikimi", "Beden Dikimi", "siraya_alindi"),
     "ust_etek_dikimi": ("Üst Etek Dikimi", "Üst Etek Dikim", "Üst Etek Dikimi", "siraya_alindi"),
+    "cikma_etek_dikimi": ("Çıkma Etek Dikimi", "Çıkma Etek Dikimi", "Çıkma Etek Dikimi", "siraya_alindi"),
     "aparat_dikimi": ("Aparat", "Aparat", "Aparat", "siraya_alindi"),
 }
 SEWING_STAGES = MAIN_TO_HELP.keys() | HELP_TO_MAIN.keys() | SEWING_SUBSTAGES.keys()
@@ -23,6 +24,10 @@ LABELS = {"dikim_durum": "Dikim", "ust_etek_dikimi": "Üst Etek Dikimi", **SEWIN
 
 def sewing_panel_labels(stage):
     heading, queue_name, name, queue_value = SEWING_PANELS[stage]
+    if stage == "cikma_etek_dikimi":
+        return (heading, f"{queue_name} Sırasına Alındı", "Çıkma Etek Dikmeye Başlandı",
+                f"{name} Beklemeye Alındı", "Çıkma Etek Dikimine Tekrar Başladım",
+                f"{name} Bitti", queue_value)
     return (heading, f"{queue_name} Sırasına Alındı", f"{name} Başladı",
             f"{name} Beklemeye Alındı", f"Tekrar {name} Başladı", f"{name} Bitti", queue_value)
 

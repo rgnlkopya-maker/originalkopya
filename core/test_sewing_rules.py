@@ -77,6 +77,24 @@ class SewingRulesTests(TestCase):
         self.a.refresh_from_db()
         self.assertEqual(self.a.dikim_durum, "basladi")
 
+
+    def test_detachable_skirt_sewing_records_all_five_actions(self):
+        from core.services.order_status import status_label
+        stage = "cikma_etek_dikimi"
+        self.assertEqual(self.go(MAIN, "basladi").status_code, 200)
+        for value, note, label in (
+            ("siraya_alindi", "", "Çıkma Etek Dikimi Sırasına Alındı"),
+            ("basladi", "", "Çıkma Etek Dikmeye Başlandı"),
+            ("beklemede", "Malzeme", "Çıkma Etek Dikimi Beklemeye Alındı"),
+            ("basladi", "Tekrar Başladım", "Çıkma Etek Dikimine Tekrar Başladım"),
+            ("bitti", "", "Çıkma Etek Dikimi Bitti"),
+        ):
+            with self.subTest(value=value, note=note):
+                self.assertEqual(self.go(stage, value, note=note, hx=True).status_code, 200)
+                self.assertEqual(status_label(self.a.events.filter(stage=stage).latest("id")), label)
+        self.a.refresh_from_db()
+        self.assertEqual(self.a.dikim_durum, "basladi")
+
     def test_pause_requires_reason_and_resume(self):
         self.assertEqual(self.go(TOP, "beklemede", note="Malzeme").status_code, 409)
         self.assertEqual(self.go(TOP, "basladi", note="Tekrar Başladım").status_code, 409)

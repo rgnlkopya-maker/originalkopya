@@ -12,8 +12,14 @@ from datetime import timedelta
 from .models import Order, OrderEvent, OrderFlag, ShippingBoxItem, URUN_TIPI_CHOICES
 
 from .services.embellishment import EMBELLISHMENT_SUBSTAGES, SUBSTAGE_VALUES, embellishment_label
+from .services.sewing_rules import sewing_substage_label
+
+CIKMA_STAGE = "cikma_etek_dikimi"
+CIKMA_RESTART = sewing_substage_label(CIKMA_STAGE, "basladi", "Tekrar Başladım")
 
 STAGE_TRANSLATIONS = {
+    **{(CIKMA_STAGE, value): sewing_substage_label(CIKMA_STAGE, value)
+       for value in ("siraya_alindi", "basladi", "beklemede", "bitti")},
     **{
         (stage, value): embellishment_label(stage, value)
         for stage in EMBELLISHMENT_SUBSTAGES for value in SUBSTAGE_VALUES
@@ -130,7 +136,7 @@ def order_list(request, missing_material_only=False):
     if not background_refresh and hasattr(request.user,"userprofile"):
         request.user.userprofile.last_seen_orders=timezone.now(); request.user.userprofile.save(update_fields=["last_seen_orders"])
     latest_event=(OrderEvent.objects.filter(order=OuterRef("pk")).exclude(event_type="order_update").exclude(stage__in=["satis_fiyati","ekstra_maliyet","maliyet_indirimi","maliyet_override","maliyet_uygulanan"]).order_by("-timestamp","-id")[:1])
-    base_qs=(Order.objects.select_related("musteri").annotate(latest_stage=Subquery(latest_event.values("stage")),latest_value=Subquery(latest_event.values("value")),latest_parca=Subquery(latest_event.values("parca")),last_status_date=Subquery(latest_event.values("timestamp"),output_field=DateTimeField())).order_by("-id"))
+    base_qs=(Order.objects.select_related("musteri").annotate(latest_stage=Subquery(latest_event.values("stage")),latest_value=Subquery(latest_event.values("value")),latest_parca=Subquery(latest_event.values("parca")),latest_aciklama=Subquery(latest_event.values("aciklama")),last_status_date=Subquery(latest_event.values("timestamp"),output_field=DateTimeField())).order_by("-id"))
     if scope_orders == "active_only":
         base_qs = base_qs.filter(is_active=True)
     if missing_material_only:
@@ -173,7 +179,13 @@ def order_list(request, missing_material_only=False):
     if status_filter and not missing_material_only:
         status_q=Q()
         for pair,label in STAGE_TRANSLATIONS.items():
-            if label in status_filter: status_q|=Q(latest_stage=pair[0],latest_value=pair[1])
+            if label in status_filter:
+                match = Q(latest_stage=pair[0], latest_value=pair[1])
+                if pair == (CIKMA_STAGE, "basladi"):
+                    match &= ~Q(latest_aciklama="Tekrar Başladım")
+                status_q |= match
+        if CIKMA_RESTART in status_filter:
+            status_q |= Q(latest_stage=CIKMA_STAGE, latest_value="basladi", latest_aciklama="Tekrar Başladım")
         qs=qs.filter(status_q)
     sb=request.GET.get("siparis_tarihi_baslangic","").strip(); se=request.GET.get("siparis_tarihi_bitis","").strip(); tb=request.GET.get("teslim_tarihi_baslangic","").strip(); te=request.GET.get("teslim_tarihi_bitis","").strip(); db=request.GET.get("son_durum_tarihi_baslangic","").strip(); de=request.GET.get("son_durum_tarihi_bitis","").strip()
     if sb: qs=qs.filter(siparis_tarihi__gte=sb)
@@ -261,7 +273,7 @@ def order_list(request, missing_material_only=False):
         ("no_action", "İşlem Yok", set()),
         ("material", "Malzeme", {"malzeme_durum"}),
         ("cutting", "Kesim", {"kesim_durum"}),
-        ("sewing", "Dikim", {"dikim_durum"}),
+        ("sewing", "Dikim", {"dikim_durum", CIKMA_STAGE}),
         ("embroidery_outsource", "Nakış / Fason", {"nakis_durum", "dikim_fason_durumu", "susleme_fason_durumu"}),
         ("embellishment", "Süsleme", {"susleme_durum", *EMBELLISHMENT_SUBSTAGES}),
         ("warehouse", "Hazır ve Sevkiyat", {"sevkiyat_durum", "konsinye_durum", "konsinye"}),
@@ -271,7 +283,7 @@ def order_list(request, missing_material_only=False):
 
     graph = {key: {"key": key, "label": label, "count": 0, "orders": [], "details": {}} for key, label, _ in graph_groups}
     graph_total = qs.count() if graph_requested else 0
-    graph_rows = qs.values("id","siparis_numarasi","musteri__ad","urun_kodu","renk","beden","latest_stage","latest_value","latest_parca")
+    graph_rows = qs.values("id","siparis_numarasi","musteri__ad","urun_kodu","renk","beden","latest_stage","latest_value","latest_parca","latest_aciklama")
     for row in (graph_rows if graph_requested else []):
         stage = row["latest_stage"] or ""
         value = row["latest_value"] or ""
@@ -280,7 +292,7 @@ def order_list(request, missing_material_only=False):
             detail = "Hiç işlem yapılmadı"
         else:
             key = next((k for k, _, stages in graph_groups if stage in stages), "no_action")
-            detail = STAGE_TRANSLATIONS.get((stage, value)) or _transfer_status(stage, value, row["latest_parca"]) or value.replace("_"," ").title()
+            detail = (sewing_substage_label(stage, value, row["latest_aciklama"]) if stage == CIKMA_STAGE else None) or STAGE_TRANSLATIONS.get((stage, value)) or _transfer_status(stage, value, row["latest_parca"]) or value.replace("_"," ").title()
         item = {
             "id": row["id"], "no": row["siparis_numarasi"] or "-", "customer": row["musteri__ad"] or "-",
             "product": row["urun_kodu"] or "-", "color": row["renk"] or "-", "size": row["beden"] or "-",
@@ -341,12 +353,14 @@ def order_list(request, missing_material_only=False):
         transfer_status=_transfer_status(order.latest_stage,order.latest_value,order.latest_parca)
         if transfer_status: order.formatted_status=transfer_status; continue
         key=(_normalize(order.latest_stage),_normalize(order.latest_value))
-        if key in STAGE_TRANSLATIONS: order.formatted_status=STAGE_TRANSLATIONS[key]
+        if order.latest_stage == CIKMA_STAGE:
+            order.formatted_status = sewing_substage_label(order.latest_stage, order.latest_value, order.latest_aciklama) or "-"
+        elif key in STAGE_TRANSLATIONS: order.formatted_status=STAGE_TRANSLATIONS[key]
         else:
             nice_stage=(order.latest_stage.replace("_durum","").replace("_fason_durumu"," Fason").replace("_"," ").title()); order.formatted_status=f"{nice_stage} → {order.latest_value.replace('_',' ').title()}"
     selected_order_types=_multi(request,"siparis_tipi")
     quick_order_type=selected_order_types[0] if len(selected_order_types)==1 and selected_order_types[0] in {"OZEL","SERI","TEKLI","STOK","KONSINYE"} else "ALL"
     quick_flag_filter=request.GET.get("bayrak","").strip()=="1"
-    context={"orders":page_obj,"siparis_options":Order.objects.values_list("siparis_numarasi",flat=True).distinct().order_by("siparis_numarasi"),"musteri_options":Order.objects.values_list("musteri__ad",flat=True).distinct().order_by("musteri__ad"),"urun_options":Order.objects.values_list("urun_kodu",flat=True).distinct().order_by("urun_kodu"),"urun_tipi_options":URUN_TIPI_CHOICES,"renk_options":Order.objects.values_list("renk",flat=True).distinct().order_by("renk"),"beden_options":Order.objects.values_list("beden",flat=True).distinct().order_by("beden"),"musteri_referans_options":Order.objects.exclude(musteri_referans__isnull=True).exclude(musteri_referans__exact="").values_list("musteri_referans",flat=True).distinct().order_by("musteri_referans"),"status_options":sorted(set(STAGE_TRANSLATIONS.values())),"siparis_tipi_options":Order.SIPARIS_TIPLERI,"quick_order_type":quick_order_type,"quick_flag_filter":quick_flag_filter,"total_count":total_count,"filtered_count":filtered_count,"aktif_count":aktif_count,"pasif_count":pasif_count,"sevke_count":sevke_count,"is_manager":request.user.is_superuser or request.user.groups.filter(name__in=["patron","mudur"]).exists(),"graph_requested":graph_requested,"graph_data":graph_data,"graph_detail_data":graph_detail_data,"graph_stage":graph_stage,"graph_stage_label":graph_stage_label,"graph_status":graph_status,"graph_total":graph_total,"request":request}
+    context={"orders":page_obj,"siparis_options":Order.objects.values_list("siparis_numarasi",flat=True).distinct().order_by("siparis_numarasi"),"musteri_options":Order.objects.values_list("musteri__ad",flat=True).distinct().order_by("musteri__ad"),"urun_options":Order.objects.values_list("urun_kodu",flat=True).distinct().order_by("urun_kodu"),"urun_tipi_options":URUN_TIPI_CHOICES,"renk_options":Order.objects.values_list("renk",flat=True).distinct().order_by("renk"),"beden_options":Order.objects.values_list("beden",flat=True).distinct().order_by("beden"),"musteri_referans_options":Order.objects.exclude(musteri_referans__isnull=True).exclude(musteri_referans__exact="").values_list("musteri_referans",flat=True).distinct().order_by("musteri_referans"),"status_options":sorted(set(STAGE_TRANSLATIONS.values()) | {CIKMA_RESTART}),"siparis_tipi_options":Order.SIPARIS_TIPLERI,"quick_order_type":quick_order_type,"quick_flag_filter":quick_flag_filter,"total_count":total_count,"filtered_count":filtered_count,"aktif_count":aktif_count,"pasif_count":pasif_count,"sevke_count":sevke_count,"is_manager":request.user.is_superuser or request.user.groups.filter(name__in=["patron","mudur"]).exists(),"graph_requested":graph_requested,"graph_data":graph_data,"graph_detail_data":graph_detail_data,"graph_stage":graph_stage,"graph_stage_label":graph_stage_label,"graph_status":graph_status,"graph_total":graph_total,"request":request}
     context["missing_material_only"] = missing_material_only
     response=render(request,"core/order_list.html",context); response["Cache-Control"]="no-cache, no-store, must-revalidate"; response["Pragma"]="no-cache"; response["Expires"]="0"; return response

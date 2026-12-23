@@ -71,10 +71,15 @@ class EmbellishmentPanelTests(TestCase):
         self.assertNotContains(self.client.get(url), "data-sewing-section=")
         self.client.force_login(self.sewing)
         page = self.client.get(url)
-        for stage in ("dikim_durum", "beden_dikimi", "ust_etek_dikimi", "aparat_dikimi", "dikim_yardim"):
+        for stage in ("dikim_durum", "beden_dikimi", "ust_etek_dikimi", "cikma_etek_dikimi", "aparat_dikimi", "dikim_yardim"):
             with self.subTest(stage=stage):
                 self.assertContains(page, f'<details class="embellish-section" data-sewing-section="{stage}">')
         self.assertContains(page, ">Komple Dikim</summary>")
+        self.assertContains(page, ">Çıkma Etek Dikimi</summary>")
+        for label in ("Çıkma Etek Dikimi Sırasına Alındı", "Çıkma Etek Dikmeye Başlandı",
+                      "Çıkma Etek Dikimi Bitti", "Çıkma Etek Dikimi Beklemeye Alındı",
+                      "Çıkma Etek Dikimine Tekrar Başladım"):
+            self.assertContains(page, f">{label}</button>")
         self.assertContains(page, ">Yardım Etme</summary>")
         self.assertContains(page, ">Yardım Etmeye Başladım</button>")
         self.assertContains(page, ">Yardım Etmek Bitti</button>")
@@ -84,6 +89,24 @@ class EmbellishmentPanelTests(TestCase):
         self.assertContains(response, 'data-sewing-section="dikim_durum"')
         self.assertContains(response, "htmx:beforeSwap")
         self.assertContains(response, "htmx:afterSwap")
+
+
+    def test_detachable_skirt_latest_status_and_filter_match_production_history(self):
+        self.client.force_login(self.sewing)
+        stage = "cikma_etek_dikimi"
+        self.assertEqual(self.apply(stage, "basladi").status_code, 200)
+        self.assertEqual(self.apply(stage, "beklemede", aciklama="Malzeme").status_code, 200)
+        self.assertEqual(self.apply(stage, "basladi", aciklama="Tekrar Başladım").status_code, 200)
+        self.client.force_login(self.manager)
+        label = "Çıkma Etek Dikimine Tekrar Başladım"
+        response = self.client.get(reverse("order_list"), {"status": label})
+        self.assertEqual(response.status_code, 200)
+        rows = list(response.context["orders"])
+        self.assertEqual([o.pk for o in rows], [self.order.pk])
+        self.assertEqual(rows[0].formatted_status, label)
+        self.assertIn(label, response.context["status_options"])
+        initial = self.client.get(reverse("order_list"), {"status": "Çıkma Etek Dikmeye Başlandı"})
+        self.assertNotIn(self.order.pk, [o.pk for o in initial.context["orders"]])
 
     def test_other_accordions_keep_existing_role_visibility(self):
         url = reverse("order_detail", args=[self.order.pk])
