@@ -179,60 +179,7 @@ function bedenPasifYap() {
     });
 }
 
-/* ----------------- ÜRÜN KODU ----------------- */
-function urunKodKaydet() {
-    const kod = document.getElementById("modal_urun_kod").value.trim();
-    const urunTipi = document.getElementById("modal_urun_tipi").value;
-    if (!kod) { alert("Ürün kodu boş olamaz!"); return; }
-    if (!urunTipi) { alert("Lütfen ürün tipi seçin!"); return; }
-
-    fetch("/ajax/urun-kod/ekle/", {
-        method: "POST",
-        headers: { "X-CSRFToken": getCSRFToken() },
-        body: new URLSearchParams({ "kod": kod, "urun_tipi": urunTipi })
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) {
-            const select = document.getElementById("urun_kodu_select");
-            if (select) {
-                const opt = new Option(data.kod, data.kod, true, true);
-                opt.dataset.urunTipi = data.urun_tipi;
-                select.add(opt);
-                $("#urun_kodu_select").trigger("change");
-            }
-
-            const showroomInput = document.getElementById("showroomProductCode");
-            if (showroomInput && document.body.classList.contains("showroom-manual-product")) showroomInput.value = data.kod;
-
-            const modalSelect = document.getElementById("modal_urun_kod_listesi");
-            if (modalSelect && !Array.from(modalSelect.options).some(opt => String(opt.value) === String(data.id))) modalSelect.add(new Option(data.kod, data.id));
-
-            document.getElementById("modal_urun_kod").value = "";
-            document.getElementById("modal_urun_tipi").value = "";
-            bootstrap.Modal.getInstance(document.getElementById("urunKodModal")).hide();
-        } else { alert(data.message || "Hata oluştu."); }
-    });
-}
-
-function urunKodPasifYap() {
-    const urunId = document.getElementById("modal_urun_kod_listesi").value;
-    if (!urunId) { alert("Lütfen ürün kodu seçin."); return; }
-    if (!confirm("Seçili ürün kodunu pasif yapmak istediğinize emin misiniz?")) return;
-
-    fetch("/ajax/urun-kod/pasif-yap/", {
-        method: "POST",
-        headers: { "X-CSRFToken": getCSRFToken() },
-        body: new URLSearchParams({ "id": urunId })
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) {
-            alert("Ürün kodu pasif yapıldı.");
-            $("#modal_urun_kod_listesi option[value='" + urunId + "']").remove();
-        } else { alert(data.message || "Hata oluştu."); }
-    });
-}
+{% include "multi_order/_product_code_actions.html" %}
 
 /* ----------------- SİPARİŞ FÖYÜ: MANUEL ÜRÜN EKLE ----------------- */
 document.addEventListener("DOMContentLoaded", function () {

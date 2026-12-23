@@ -15,7 +15,7 @@
             {% if is_manager %}<div class="mt-2">{% include "product_cards/_customer_folios_button.html" with folio_button_popup=True folio_button_id="orderCustomerFoliosBtn" folio_button_class="manage-btn" folio_button_select="#musteri_select" %}</div>{% endif %}
         </div>
         <div class="col-md-4">
-            <div class="field-label-row"><label class="form-label">Ürün Kodu</label><button type="button" class="field-add-btn" data-bs-toggle="modal" data-bs-target="#urunKodModal" title="Ürün kodu ekle / yönet" aria-label="Ürün kodu ekle / yönet"><i class="bi bi-plus-lg" aria-hidden="true"></i></button></div>
+            <div class="field-label-row"><label class="form-label">Ürün Kodu</label>{% include "multi_order/_product_code_button.html" %}</div>
             <select id="urun_kodu_select" name="urun_kodu" class="form-select select2" required><option></option>{% for u in urun_kodlari %}<option value="{{ u.kod }}" data-urun-tipi="{{ u.urun_tipi }}">{{ u.kod }}</option>{% endfor %}</select>
         </div>
         <div class="col-md-4 mt-3">

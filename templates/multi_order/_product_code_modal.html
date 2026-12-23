@@ -1,4 +1,4 @@
-<div class="modal fade" id="urunKodModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="urunKodModal"{% if gallery_return %} data-gallery-return="{% url 'product_gallery' %}"{% endif %} tabindex="-1" aria-hidden="true">
   <div class="modal-dialog">
     <div class="modal-content">
 
@@ -8,6 +8,7 @@
       </div>
 
       <div class="modal-body">
+        {% csrf_token %}
         <h6 class="fw-bold mb-2">➕ Yeni Ürün Kodu Ekle</h6>
         <input type="text" id="modal_urun_kod" class="form-control mb-3" placeholder="Örn: 7058 / VS01">
         <select id="modal_urun_tipi" class="form-select mb-3">

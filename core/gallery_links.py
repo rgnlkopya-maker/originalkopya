@@ -15,7 +15,7 @@ from django.http import Http404, HttpResponse, HttpResponseForbidden, HttpRespon
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from PIL import Image, ImageOps
-from core.models import GalleryAlbum, GalleryGroup, GalleryProductionNote, Musteri
+from core.models import GalleryAlbum, GalleryGroup, GalleryProductionNote, Musteri, UrunKod, URUN_TIPI_CHOICES
 
 STANDARD_NAMES = ("Standart Model", "Standart")
 
@@ -155,6 +155,8 @@ def gallery_links(request):
         "albums": page.object_list, "page_obj": page,
         "selected": selected, "groups": groups, "active_group": active,
         "notes": notes, "edit_mode": edit, "can_edit_album": can_edit, "search_query": q,
+        "aktif_urun_kodlari": UrunKod.objects.filter(aktif=True).order_by("kod") if can_edit and not selected else UrunKod.objects.none(),
+        "urun_tipi_secenekleri": URUN_TIPI_CHOICES,
         "customer_options": customer_options,
     })
 
