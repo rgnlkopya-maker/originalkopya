@@ -38,6 +38,7 @@ class Prospect(models.Model):
     source_url = models.URLField(max_length=500, blank=True)
     canonical_url = models.CharField(max_length=500, unique=True)
     source_snippet = models.TextField(blank=True, default="")
+    store_verification = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=12, choices=STATUS, default="NEW", db_index=True)
     note = models.TextField(blank=True, default="")
     message_draft = models.TextField(blank=True, default="")

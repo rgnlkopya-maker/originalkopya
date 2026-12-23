@@ -110,7 +110,7 @@ def automatic_next_batch(request):
     query = form.cleaned_data["query"]
     country = form.cleaned_data["country"]
     city = form.cleaned_data["city"]
-    search = find_or_start(request.user, country, city, query)
+    search = find_or_start(request.user, country, city, query, mode=form.cleaned_data.get("mode") or "WEB")
     request.session["active_guided_search_id"] = search.pk
     try:
         result = run_next_page(

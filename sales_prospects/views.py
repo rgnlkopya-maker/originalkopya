@@ -50,6 +50,13 @@ def prospect_list(request, history_id=None):
     else:
         scope = "all"
 
+    verification = request.GET.get("verification", "")
+    if verification in ("website", "instagram"):
+        base = base.filter(store_verification__kind=verification)
+    elif verification == "unverified":
+        base = base.filter(Q(store_verification={}) | Q(store_verification__kind__isnull=True))
+    else:
+        verification = ""
     status = request.GET.get("status", "")
     country = request.GET.get("country", "")
     term = request.GET.get("q", "").strip()[:80]
@@ -97,6 +104,7 @@ def prospect_list(request, history_id=None):
         "page": page, "counts": counts, "countries": COUNTRIES,
         "statuses": Prospect.STATUS, "selected_status": status,
         "selected_country": country, "term": term, "scope": scope,
+        "selected_verification": verification,
         "active_search": active_search, "recent_searches": history_page,
         "history_page": history_page,
         "search_provider_configured": is_configured(),

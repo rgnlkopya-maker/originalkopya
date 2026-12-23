@@ -80,6 +80,8 @@ class ProspectForm(forms.ModelForm):
         ):
             if key in self.changed_data:
                 setattr(instance, evidence, "")
+        if {"website_url", "instagram_url", "city", "country"}.intersection(self.changed_data):
+            instance.store_verification = {}
         if "website_url" in self.changed_data:
             instance.contact_scan_at = None
             instance.contact_scan_note = ""
@@ -94,6 +96,7 @@ class ProspectForm(forms.ModelForm):
 
 class GuidedSearchForm(forms.Form):
     """Choose Google search words; never launch automated scraping."""
+    mode = forms.ChoiceField(choices=(("WEB", "Google mağaza araması"), ("INSTAGRAM", "Instagram aday araması")), required=False)
     country = forms.ChoiceField(choices=COUNTRIES)
     city = forms.CharField(required=False, max_length=100, strip=True)
     query = forms.CharField(min_length=3, max_length=200, strip=True)

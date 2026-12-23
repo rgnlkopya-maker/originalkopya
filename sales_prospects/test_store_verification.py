@@ -1,0 +1,106 @@
+from unittest.mock import patch
+import os
+
+from django.contrib.auth.models import Group,User
+from django.test import SimpleTestCase,TestCase
+from django.urls import reverse
+
+from .automatic_search import OCCASIONWEAR_TERMS, find_or_start, run_next_page, INSTAGRAM_PROVIDER, SEARCH_PROVIDER
+from .store_verification import verify_site, effective_scope
+from .models import Prospect, GuidedSearch
+
+
+class PublicStoreVerificationTests(SimpleTestCase):
+    def check_site(self, pages, city="Berlin", country="DE", country_block=False):
+        def get(host,ip,path,*args):
+            if path=="/robots.txt":
+                return (200,"User-agent: *\nDisallow: /\n" if country_block else "User-agent: *\nAllow: /\n","text/plain")
+            return (200,pages[path],"text/html") if path in pages else (404,"","")
+        with patch("sales_prospects.store_verification.public_address",return_value="93.184.216.34"), patch("sales_prospects.store_verification.safe_get",side_effect=get) as f:
+            result=verify_site("https://shop.example-shop.de/",country,city,OCCASIONWEAR_TERMS)
+        return result,f
+
+    def test_real_shop_from_address_and_product_page(self):
+        result,_=self.check_site({"/":'<h1>Evening dresses and bridal boutique</h1><a href="/impressum">Kontakt</a><a href="https://www.instagram.com/retailshop/">Instagram</a>',"/impressum":"<address>Friedrichstraße 123<br>10117 Berlin<br>Deutschland</address>"})
+        self.assertEqual(result["city"],"Berlin")
+        self.assertEqual(result["country"],"DE")
+        self.assertEqual(result["instagram"],"https://instagram.com/retailshop")
+        self.assertEqual(result["address_url"],"https://shop.example-shop.de/impressum")
+
+    def test_wrong_city_mention_is_not_address(self):
+        result,_=self.check_site({"/":"<h1>Bridal and evening dresses boutique</h1>We ship to Berlin.<a href='/contact'>Contact</a>","/contact":"<address>Fasanenstraße 5<br>47051 Duisburg</address>"})
+        self.assertIsNone(result)
+
+    def test_alteration_only_without_products_rejected(self):
+        result,_=self.check_site({"/":"<h1>Schneiderei</h1><address>Friedrichstraße 10 10117 Berlin</address><p>Alterations only</p>"})
+        self.assertIsNone(result)
+
+    def test_structured_store_address(self):
+        html='''<h1>Abendkleider</h1><script type="application/ld+json">{"@type":"ClothingStore","address":{"@type":"PostalAddress","streetAddress":"Kurfürstendamm 10","postalCode":"10719","addressLocality":"Berlin","addressCountry":"DE"}}</script>'''
+        result,_=self.check_site({"/":html})
+        self.assertEqual(result["city"],"Berlin")
+        result,_=self.check_site({"/":html},city="Hamburg")
+        self.assertIsNone(result)
+
+    def test_robots_and_unreachable_are_not_verified(self):
+        result,get=self.check_site({"/":"<h1>Bridal boutique</h1>"},country_block=True)
+        self.assertIsNone(result)
+        self.assertEqual(get.call_count,1)
+        result,_=self.check_site({})
+        self.assertIsNone(result)
+
+    def test_known_city_in_free_text(self):
+        self.assertEqual(effective_scope("OTHER","","berlin evening dress"),("DE","Berlin"))
+        self.assertEqual(effective_scope("OTHER","","evening dress"),("OTHER",""))
+
+
+class SearchModeTests(TestCase):
+    def setUp(self):
+        user=User.objects.create_user("research-patron")
+        user.groups.add(Group.objects.get_or_create(name="patron")[0])
+        self.user=user
+        self.client.force_login(user)
+
+    @patch.dict(os.environ, {"SERPER_API_KEY":"dummy"})
+    @patch("sales_prospects.automatic_search._fetch_serper_page")
+    @patch("sales_prospects.automatic_search.verify_many")
+    def test_real_entrypoint_mode_source_and_cross_mode_dedupe(self, verify, fetch):
+        website={"title":"Berlin evening dresses boutique", "link":"https://berlin-store.example.com/"}
+        instagram={"title":"Berlin bridal boutique", "link":"https://instagram.com/berlin_store/","snippet":"Evening gowns and dress boutique Berlin"}
+        ig2={"title":"Berlin bridal boutique", "link":"https://instagram.com/second_store/","snippet":"Evening gowns and dress boutique Berlin"}
+        wrong={"title":"Vienna evening dress boutique","link":"https://instagram.com/vienna_shop/","snippet":"Bridal store in Vienna"}
+        fetch.side_effect=[[website,instagram],[instagram,ig2,wrong]]
+        verify.return_value={website["link"]:{"kind":"website","country":"DE","city":"Berlin","address":"10117 Berlin","address_url":website["link"],"retail_url":website["link"],"product_url":website["link"],"instagram":"https://instagram.com/berlin_store","instagram_source":website["link"]}}
+        url=reverse("prospect_automatic_batch")
+        params={"country":"DE","city":"Berlin","query":"evening dress boutique"}
+        r=self.client.post(url,{**params,"mode":"WEB"},HTTP_X_REQUESTED_WITH="XMLHttpRequest",secure=True)
+        self.assertEqual(r.status_code,200,r.content)
+        self.assertEqual(r.json()["new"],1)
+        r=self.client.post(url,{**params,"mode":"INSTAGRAM"},HTTP_X_REQUESTED_WITH="XMLHttpRequest",secure=True)
+        self.assertEqual(r.status_code,200,r.content)
+        self.assertEqual((r.json()["new"],r.json()["duplicates"],r.json()["skipped"]),(1,1,1))
+        self.assertEqual(GuidedSearch.objects.count(),2)
+        self.assertEqual(Prospect.objects.count(),2)
+        self.assertEqual(Prospect.objects.get(instagram_url="https://instagram.com/second_store").store_verification["kind"],"instagram")
+        fetch.assert_any_call("dummy","evening dress boutique Instagram","DE","Berlin",1)
+        self.assertEqual(verify.call_count,1)
+        page=self.client.get(reverse("prospect_list"),{"verification":"instagram"},secure=True)
+        self.assertContains(page,"Instagram adayı · doğrulanmadı")
+        self.assertNotContains(page,"Adres ve mağaza kaynağı")
+        self.assertContains(page,"Google Mağaza Araması")
+
+    @patch.dict(os.environ, {"SERPER_API_KEY":"dummy"})
+    @patch("sales_prospects.automatic_search._fetch_serper_page")
+    @patch("sales_prospects.automatic_search.verify_many")
+    def test_page_budget_preserves_pending_and_unverified_is_not_saved(self, verify, fetch):
+        fetch.return_value=[{"title":f"Evening dress boutique {i}","link":f"https://shop{i}.example.com"} for i in range(13)]
+        verify.return_value={}
+        search=find_or_start(self.user,"DE","Berlin","evening dress")
+        a=run_next_page(search,self.user)
+        self.assertEqual((a["seen"],a["new"],a["pending"]),(6,0,7))
+        b=run_next_page(search,self.user)
+        self.assertEqual((b["seen"],b["pending"],b["pages_fetched"]),(6,1,0))
+        c=run_next_page(search,self.user)
+        self.assertEqual((c["seen"],c["pending"]),(1,0))
+        self.assertEqual(fetch.call_count,1)
+        self.assertEqual(Prospect.objects.count(),0)

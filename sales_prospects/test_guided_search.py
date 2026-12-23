@@ -42,8 +42,18 @@ class SequentialResearchUnitTests(SimpleTestCase):
                          "https://example-boutique.com")
 
 
+def synthetic_verification(links, country, city, terms):
+    return {link: {"kind":"website", "country":country, "city":city,
+                   "address":"Synthetic Street 12, 10000 "+city,
+                   "address_url":link, "product_url":link, "retail_url":link}
+            for link in links}
+
+
 class SequentialResearchTests(TestCase):
     def setUp(self):
+        self.addCleanup(patch.stopall)
+        patch("sales_prospects.automatic_search.verify_many", side_effect=synthetic_verification).start()
+        patch("sales_prospects.automatic_search.SITE_CHECK_LIMIT",20).start()
         self.manager = get_user_model().objects.create_user(
             username="auto_export_manager", password="test-password"
         )
@@ -147,13 +157,19 @@ class SequentialResearchTests(TestCase):
             username="auto_export_staff", password="test-password"
         )
         self.client.force_login(staff)
-        self.assertEqual(self._post().status_code, 403)
+        result=self.client.post(reverse("prospect_automatic_batch"), {"country":"DE","city":"Berlin","query":"evening dress boutique"}, secure=True)
+        self.assertIn(result.status_code,(302,403))
+        self.assertEqual(GuidedSearch.objects.count(),0)
+        self.assertEqual(Prospect.objects.count(),0)
 
 
 class UniqueTwentyProspectTests(TestCase):
     """Same click skips previously saved shops and keeps pagination exact."""
 
     def setUp(self):
+        self.addCleanup(patch.stopall)
+        patch("sales_prospects.automatic_search.verify_many", side_effect=synthetic_verification).start()
+        patch("sales_prospects.automatic_search.SITE_CHECK_LIMIT",20).start()
         self.user = get_user_model().objects.create_user(
             username="unique_search_manager", password="unique-test-password"
         )
@@ -277,7 +293,7 @@ class UniqueTwentyProspectTests(TestCase):
              "link": "https://instagram.com/berlin_boutique/",
              "snippet": "Evening dress shop boutique"}
         ]
-        search = self._create_search()
+        search = find_or_start(self.user, "DE", "Berlin", "evening gown boutique", mode="INSTAGRAM")
         result = run_next_page(search, self.user)
         self.assertEqual(result["new"], 0)
         self.assertEqual(result["duplicates"], 1)
@@ -346,3 +362,4 @@ class UniqueTwentyProspectTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "20 yeni mağaza bul")
         self.assertContains(response, "MAX_PAGES_PER_CLICK = 8")
+
