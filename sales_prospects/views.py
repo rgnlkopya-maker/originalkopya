@@ -50,6 +50,13 @@ def prospect_list(request, history_id=None):
     else:
         scope = "all"
 
+    batch_ids = request.GET.get("batch_ids")
+    if scope == "search" and active_search and batch_ids is not None:
+        ids = [int(x) for x in batch_ids[:150].split(",")[:5] if x.isdecimal() and len(x)<=10]
+        base=base.filter(pk__in=ids)
+    else:
+        batch_ids=None
+
     verification = request.GET.get("verification", "")
     if verification in ("website", "instagram", "instagram_linked"):
         base = base.filter(store_verification__kind=verification)
@@ -106,7 +113,7 @@ def prospect_list(request, history_id=None):
         "page": page, "counts": counts, "countries": COUNTRIES,
         "statuses": Prospect.STATUS, "selected_status": status,
         "selected_country": country, "term": term, "scope": scope,
-        "selected_verification": verification,
+        "selected_verification": verification, "batch_ids": batch_ids,
         "active_search": active_search, "recent_searches": history_page,
         "search_query": search_phrase(active_search.query, active_search.country, active_search.city) if active_search and (active_search.city or active_search.country != "OTHER") else (active_search.query if active_search else ""),
         "history_page": history_page,

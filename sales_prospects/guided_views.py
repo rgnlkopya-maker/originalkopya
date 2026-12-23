@@ -3,13 +3,15 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect
+from django.urls import reverse
+from urllib.parse import urlencode
 from django.views.decorators.http import require_POST
 
 from app_settings.access import has_full_access
 from .forms import GuidedSearchForm
 from .guided_search import google_url_for, import_selected_results
 from .models import GuidedSearch
-from .automatic_search import find_or_start, run_next_page, SearchUnavailable, is_configured
+from .automatic_search import find_or_start, run_next_page, SearchUnavailable, is_configured, BATCH_SIZE
 
 
 def _allowed(request):
@@ -113,9 +115,11 @@ def automatic_next_batch(request):
     search = find_or_start(request.user, country, city, query, mode=form.cleaned_data.get("mode") or "WEB")
     request.session["active_guided_search_id"] = search.pk
     try:
-        result = run_next_page(
-            search, request.user, target_new=request.POST.get("target_new", "20")
-        )
+        try:
+            target = min(BATCH_SIZE, max(1, int(request.POST.get("target_new", BATCH_SIZE))))
+        except (ValueError, TypeError):
+            target = BATCH_SIZE
+        result = run_next_page(search, request.user, target_new=target)
     except SearchUnavailable as exc:
         if ajax:
             return JsonResponse(
@@ -151,4 +155,10 @@ def automatic_next_batch(request):
                 result["new"], result["duplicates"], result["skipped"]
             ),
         )
-    return redirect("prospect_list_with_history", history_id=search.pk)
+    return redirect(reverse("prospect_list") + "?" + urlencode({
+        "history_id":search.pk, "scope":"search",
+        "batch_ids":",".join(map(str,result.get("new_ids",[]))),
+        "batch_new":result["new"], "batch_duplicates":result["duplicates"],
+        "batch_skipped":result["skipped"], "batch_pages":result["pages_fetched"],
+    }))
+

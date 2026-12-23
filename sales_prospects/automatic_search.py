@@ -2,7 +2,7 @@
 
 No Google HTML scraping, no Instagram login or DM. Each request processes at
 most one provider page and saves the unconsumed results for the next request.
-The UI continues requests until 20 NEW prospects or its safety cap is reached.
+The UI continues requests until 5 NEW prospects or its safety cap is reached.
 """
 import json
 import logging
@@ -25,6 +25,7 @@ from .store_verification import effective_scope, word, city_matches, verify_many
 LOGGER = logging.getLogger(__name__)
 SERPER_ENDPOINT = "https://google.serper.dev/search"
 PAGE_SIZE = 20
+BATCH_SIZE = 5
 # Search results are not all potential wholesale buyers. Ignore known
 # directories, aggregators and mass-market marketplaces, not boutiques.
 NON_RETAILER_HOSTS = {
@@ -201,7 +202,11 @@ def _duplicate(canonical):
     return False
 
 
-def _store_one(search, item, user, proof=None):
+CONTACT_FIELDS = (("email","email_source_url"),("phone_number","phone_source_url"),
+                  ("whatsapp_number","whatsapp_source_url"))
+
+
+def _store_one(search, item, user, proof=None, new_ids=None):
     info=_precheck(search,item)
     if not info:
         return "skipped"
@@ -239,7 +244,18 @@ def _store_one(search, item, user, proof=None):
                     existing.city=city
                     existing.store_verification={**proof,"instagram_discovery":previous.get("source_url",existing.source_url)}
                     existing.instagram_source_url=proof.get("instagram_source",existing.instagram_source_url)
-                    existing.save(update_fields=["website_url","country","city","store_verification","instagram_source_url"])
+                    contact_updates=[]
+                    for field, source in CONTACT_FIELDS:
+                        if proof.get(field) and not getattr(existing,field):
+                            setattr(existing,field,proof[field])
+                            setattr(existing,source,proof.get(source,""))
+                            contact_updates.extend((field,source))
+                    if all(getattr(existing,field) for field in ("email","phone_number","whatsapp_number","instagram_url")):
+                        existing.contact_scan_at=timezone.now()
+                        existing.contact_scan_attempts=max(existing.contact_scan_attempts,1)
+                        existing.contact_scan_note="E-posta, Telefon, WhatsApp, Instagram mevcut."
+                        contact_updates.extend(("contact_scan_at","contact_scan_attempts","contact_scan_note"))
+                    existing.save(update_fields=["website_url","country","city","store_verification","instagram_source_url",*contact_updates])
                     GuidedSearchHit.objects.get_or_create(search=search,prospect=existing,defaults={
                         "original_url":link[:500],"original_title":title,"was_new":False})
             return "duplicate"
@@ -259,6 +275,14 @@ def _store_one(search, item, user, proof=None):
         "message_draft": draft_for(title, country),
         "created_by": user,
     }
+    if not is_instagram:
+        for field, source in CONTACT_FIELDS:
+            if proof.get(field):
+                defaults[field]=proof[field]
+                defaults[source]=proof.get(source,"")
+        if all(defaults.get(field) for field in ("email","phone_number","whatsapp_number","instagram_url")):
+            defaults.update(contact_scan_at=timezone.now(),contact_scan_attempts=1,
+                            contact_scan_note="E-posta, Telefon, WhatsApp, Instagram bulundu.")
     lead, added = Prospect.objects.get_or_create(
         canonical_url=canonical, defaults=defaults,
     )
@@ -274,6 +298,8 @@ def _store_one(search, item, user, proof=None):
             "was_new": True,
         },
     )
+    if new_ids is not None:
+        new_ids.append(lead.pk)
     return "new"
 
 
@@ -283,7 +309,7 @@ def run_next_page(search, user, target_new=PAGE_SIZE):
     Never repeat stored candidates, even if the same Google query is recreated
     months later. Unconsumed provider rows stay in pending_results so a click
     that needs 2 fresh shops does not save an extra 18 shops by accident.
-    The UI repeats this bounded request to fill a 20-new-lead batch.
+    The UI repeats this bounded request to fill a five-new-lead batch.
     """
     key = os.environ.get("SERPER_API_KEY", "").strip()
     if not key:
@@ -323,7 +349,7 @@ def _run_locked_page(search, user, key, target_new):
             return {
                 "status": "EXHAUSTED", "seen": 0, "new": 0,
                 "duplicates": 0, "skipped": 0, "page": locked.next_page,
-                "pages_fetched": 0, "exhausted": True,
+                "pages_fetched": 0, "exhausted": True, "new_ids": [],
             }
         page_number = locked.next_page
         pages_fetched = 0
@@ -367,9 +393,10 @@ def _run_locked_page(search, user, key, target_new):
         lock_discovery()
         counts = {"new": 0, "duplicates": 0, "skipped": 0}
         examined = 0
+        new_ids = []
         while pending and examined < take and counts["new"] < target_new:
             candidate = pending.pop(0)
-            kind = _store_one(locked, candidate, user, checked.get(candidate.get("link")))
+            kind = _store_one(locked, candidate, user, checked.get(candidate.get("link")), new_ids)
             counts["duplicates" if kind == "duplicate" else kind] += 1
             examined += 1
 
@@ -391,7 +418,7 @@ def _run_locked_page(search, user, key, target_new):
         "status": "DONE", "seen": examined, "page": page_number,
         "pages_fetched": pages_fetched,
         "exhausted": locked.exhausted and not locked.pending_results,
-        "pending": len(locked.pending_results), **counts,
+        "pending": len(locked.pending_results), "new_ids": new_ids, **counts,
     }
 
 
@@ -419,4 +446,3 @@ def find_or_start(user, country, city, query, mode="WEB"):
         google_url="https://www.google.com/search?" + urlencode({"q": search_phrase(query + (" Instagram" if provider == INSTAGRAM_PROVIDER else ""), country, city), "num": PAGE_SIZE}),
         search_provider=provider,
     )
-

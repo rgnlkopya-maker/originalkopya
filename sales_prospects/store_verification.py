@@ -5,6 +5,8 @@ alone never certifies a website or a location. Existing contact scanner's
 DNS-pinned HTTPS, robots and byte limits apply.
 """
 import json
+import http.client
+import ssl
 import re
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor, wait
@@ -12,6 +14,7 @@ from html.parser import HTMLParser
 from urllib.parse import urlsplit, urljoin, unquote
 from urllib.robotparser import RobotFileParser
 
+from .published_contacts import VisibleContacts, CONTACT_PATH
 from .contact_enrichment import (
     business_host, public_address, safe_get, USER_AGENT, MAX_ROBOTS_BYTES, ContactLinks,
 )
@@ -231,14 +234,18 @@ def verify_site(link, country, city, terms):
         landing=urlsplit(link).path or "/"
         paths = list(dict.fromkeys([landing,"/"]))
         seen=set()
-        address = product_url = retail_url = instagram = instagram_source = None
+        address = product_url = retail_url = None
+        found = {}
         excluded = False
         while paths and len(seen)<3:
             path=paths.pop(0)
             if path in seen or not policy.can_fetch(USER_AGENT,base+path):
                 continue
             seen.add(path)
-            status,html,media=safe_get(host,ip,path)
+            try:
+                status,html,media=safe_get(host,ip,path)
+            except (ValueError,OSError,TimeoutError,UnicodeError,ssl.SSLError,http.client.HTTPException):
+                continue  # A broken optional contact page must not discard a verified shop.
             if status!=200 or "text/html" not in media:
                 continue
             p=PublicPage();p.feed(html)
@@ -256,8 +263,20 @@ def verify_site(link, country, city, terms):
                 if addr:
                     address=dict(addr,address_url=url)
             contacts=ContactLinks(url,host);contacts.feed(html)
-            if contacts.instagram and not instagram:
-                instagram,instagram_source=contacts.instagram,url
+            visible=VisibleContacts(is_contact_page=bool(CONTACT_PATH.search(path)))
+            visible.feed(html)
+            published=visible.get_contacts()
+            for field,value in (
+                ("email",contacts.email or published.get("email","")),
+                ("phone_number",contacts.phone or published.get("phone_number","")),
+                ("whatsapp_number",contacts.whatsapp),
+                ("instagram",contacts.instagram),
+            ):
+                if value and not found.get(field):
+                    found[field]=value
+                    found["instagram_source" if field=="instagram" else {
+                        "email":"email_source_url","phone_number":"phone_source_url",
+                        "whatsapp_number":"whatsapp_source_url"}[field]]=url
             # Prefer explicit links; no arbitrary cross-site crawl or redirect.
             opts=[]
             for href,label in p.links:
@@ -269,12 +288,12 @@ def verify_site(link, country, city, terms):
             for target in sorted(set(opts),key=lambda x: (not any(t in fold(x) for t in ("kontakt","contact","impressum","standort","location")),len(x))):
                 if target not in paths:
                     paths.append(target)
-            if address and product_url and retail_url:
+            if address and product_url and retail_url and all(found.get(x) for x in ("email","phone_number","whatsapp_number","instagram")):
                 break
         if excluded or not (address and product_url and retail_url):
             return None
         return {**address,"kind":"website","product_url":product_url,"retail_url":retail_url,
-                "instagram":instagram or "", "instagram_source":instagram_source or ""}
+                **found}
     except (ValueError,OSError,TimeoutError,UnicodeError,TypeError,AttributeError):
         return None
 

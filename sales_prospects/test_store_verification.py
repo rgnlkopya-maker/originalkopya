@@ -27,6 +27,16 @@ class PublicStoreVerificationTests(SimpleTestCase):
         self.assertEqual(result["instagram"],"https://instagram.com/retailshop")
         self.assertEqual(result["address_url"],"https://shop.example-shop.de/impressum")
 
+    def test_immediate_business_contacts_from_same_verified_pages(self):
+        pages={"/":'<h1>Evening dress boutique</h1><address>Friedrichstraße 123 10117 Berlin</address><a href="/kontakt">Kontakt</a>',
+               "/kontakt":'<a href="tel:+49301234567">Telefon</a><a href="mailto:shop@example-shop.de">E-Mail</a><a href="https://wa.me/49301234567">WhatsApp</a><a href="https://instagram.com/verified_shop/">Instagram</a>'}
+        proof,_=self.check_site(pages)
+        self.assertEqual(proof["phone_number"],"+49301234567")
+        self.assertEqual(proof["whatsapp_number"],"49301234567")
+        self.assertEqual(proof["email"],"shop@example-shop.de")
+        self.assertEqual(proof["instagram"],"https://instagram.com/verified_shop")
+        self.assertEqual(proof["phone_source_url"],"https://shop.example-shop.de/kontakt")
+
     def test_wrong_city_mention_is_not_address(self):
         result,_=self.check_site({"/":"<h1>Bridal and evening dresses boutique</h1>We ship to Berlin.<a href='/contact'>Contact</a>","/contact":"<address>Fasanenstraße 5<br>47051 Duisburg</address>"})
         self.assertIsNone(result)
@@ -88,12 +98,21 @@ class SearchModeTests(TestCase):
         ig2={"title":"Berlin bridal boutique", "link":"https://instagram.com/second_store/","snippet":"Evening gowns and dress boutique Berlin"}
         wrong={"title":"Vienna evening dress boutique","link":"https://instagram.com/vienna_shop/","snippet":"Bridal store in Vienna"}
         fetch.side_effect=[[website,instagram],[instagram,ig2,wrong]]
-        verify.return_value={website["link"]:{"kind":"website","country":"DE","city":"Berlin","address":"10117 Berlin","address_url":website["link"],"retail_url":website["link"],"product_url":website["link"],"instagram":"https://instagram.com/berlin_store","instagram_source":website["link"]}}
+        verify.return_value={website["link"]:{"kind":"website","country":"DE","city":"Berlin","address":"10117 Berlin","address_url":website["link"],"retail_url":website["link"],"product_url":website["link"],"instagram":"https://instagram.com/berlin_store","instagram_source":website["link"],"phone_number":"+49301234567","phone_source_url":website["link"],"email":"shop@example.com","email_source_url":website["link"],"whatsapp_number":"49301234567","whatsapp_source_url":website["link"]}}
         url=reverse("prospect_automatic_batch")
         params={"country":"DE","city":"Berlin","query":"evening dress boutique"}
         r=self.client.post(url,{**params,"mode":"WEB"},HTTP_X_REQUESTED_WITH="XMLHttpRequest",secure=True)
         self.assertEqual(r.status_code,200,r.content)
         self.assertEqual(r.json()["new"],1)
+        lead=Prospect.objects.get(pk=r.json()["new_ids"][0])
+        self.assertEqual(lead.phone_number,"+49301234567")
+        self.assertEqual(lead.email,"shop@example.com")
+        self.assertEqual(lead.whatsapp_number,"49301234567")
+        self.assertFalse(lead.email_checked)
+        page=self.client.get(reverse("prospect_list"),{"scope":"search","history_id":r.json()["search_id"],"batch_ids":str(lead.pk)},secure=True)
+        self.assertContains(page,"+49301234567")
+        self.assertContains(page,"shop@example.com")
+        self.assertContains(page,"wa.me/49301234567")
         r=self.client.post(url,{**params,"mode":"INSTAGRAM"},HTTP_X_REQUESTED_WITH="XMLHttpRequest",secure=True)
         self.assertEqual(r.status_code,200,r.content)
         self.assertEqual((r.json()["new"],r.json()["duplicates"],r.json()["skipped"]),(1,1,1))

@@ -76,23 +76,22 @@ class SequentialResearchTests(TestCase):
 
     @patch.dict(os.environ, {"SERPER_API_KEY": "dummy-test"})
     @patch("sales_prospects.automatic_search._fetch_serper_page")
-    def test_first_and_second_click_continue_next_twenty(self, fake):
+    def test_first_and_second_click_continue_next_five(self, fake):
         fake.side_effect = [self._result(1), self._result(2)]
         self.assertEqual(self._post().status_code, 302)
         self.assertEqual(self._post().status_code, 302)
         fake.assert_any_call("dummy-test", "evening dress boutique", "DE", "Berlin", 1)
-        fake.assert_any_call("dummy-test", "evening dress boutique", "DE", "Berlin", 2)
         self.assertEqual(GuidedSearch.objects.count(), 1)
         session = GuidedSearch.objects.get()
-        self.assertEqual(session.next_page, 3)
-        self.assertEqual(session.captured_count, 40)
-        self.assertEqual(session.added_count, 40)
-        self.assertEqual(GuidedSearchHit.objects.count(), 40)
-        self.assertEqual(Prospect.objects.count(), 40)
-        self.assertEqual(fake.call_count, 2)
+        self.assertEqual(session.next_page, 2)
+        self.assertEqual(session.captured_count, 10)
+        self.assertEqual(session.added_count, 10)
+        self.assertEqual(GuidedSearchHit.objects.count(), 10)
+        self.assertEqual(Prospect.objects.count(), 10)
+        self.assertEqual(fake.call_count, 1)
         screen = self.client.get(reverse("prospect_list_with_history", args=[session.pk]))
         self.assertContains(screen, "Arama geçmişi")
-        self.assertContains(screen, "20 yeni mağaza bul")
+        self.assertContains(screen, "5 yeni mağaza bul")
 
     @patch.dict(os.environ, {"SERPER_API_KEY": "dummy-test"})
     @patch("sales_prospects.automatic_search._fetch_serper_page")
@@ -115,6 +114,7 @@ class SequentialResearchTests(TestCase):
     @patch("sales_prospects.automatic_search._fetch_serper_page")
     def test_short_page_marks_search_exhausted(self, fake):
         fake.side_effect = [self._result(1, 7), []]
+        self._post()
         self._post()
         self._post()
         session = GuidedSearch.objects.get()
@@ -194,7 +194,7 @@ class UniqueTwentyProspectTests(TestCase):
 
     @patch.dict(os.environ, {"SERPER_API_KEY": "dummy-test"})
     @patch("sales_prospects.automatic_search._fetch_serper_page")
-    def test_skips_20_existing_leads_then_fills_next_20_on_same_click(self, fake):
+    def test_skips_20_existing_leads_then_caps_user_batch_at_five(self, fake):
         fake.side_effect = [self._results(1), self._results(2)]
         for item in self._results(1):
             canonical = item["link"].rstrip("/")
@@ -212,16 +212,23 @@ class UniqueTwentyProspectTests(TestCase):
         self.assertEqual(first.json()["pages_fetched"], 1)
         second = self.client.post(url, payload, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
         self.assertEqual(second.status_code, 200)
-        self.assertEqual(second.json()["new"], 20)
+        self.assertEqual(second.json()["new"], 5)
+        self.assertEqual(len(second.json()["new_ids"]), 5)
         self.assertEqual(second.json()["duplicates"], 0)
-        self.assertEqual(Prospect.objects.count(), 40)
+        self.assertEqual(Prospect.objects.count(), 25)
         search.refresh_from_db()
-        self.assertEqual(search.captured_count, 40)
+        self.assertEqual(search.captured_count, 25)
         self.assertEqual(search.duplicate_count, 20)
-        self.assertEqual(search.added_count, 20)
+        self.assertEqual(search.added_count, 5)
         self.assertEqual(search.next_page, 3)
-        # Old prospects are never surfaced in the new search results.
-        self.assertEqual(GuidedSearchHit.objects.filter(search=search).count(), 20)
+        self.assertEqual(GuidedSearchHit.objects.filter(search=search).count(), 5)
+        third=self.client.post(url,payload,HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(third.json()["new"],5)
+        result_page=self.client.get(reverse("prospect_list"),{"scope":"search","history_id":search.pk,"batch_ids":",".join(map(str,third.json()["new_ids"]))})
+        self.assertEqual(result_page.status_code,200)
+        self.assertEqual({x.pk for x in result_page.context["page"].object_list},set(third.json()["new_ids"]))
+        history=self.client.get(reverse("prospect_list_with_history",args=[search.pk]))
+        self.assertEqual(len(history.context["page"].object_list),10)
 
     @patch.dict(os.environ, {"SERPER_API_KEY": "dummy-test"})
     @patch("sales_prospects.automatic_search._fetch_serper_page")
@@ -360,6 +367,5 @@ class UniqueTwentyProspectTests(TestCase):
     def test_workspace_explains_twenty_new_not_twenty_results(self):
         response = self.client.get(reverse("prospect_list"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "20 yeni mağaza bul")
+        self.assertContains(response, "5 yeni mağaza bul")
         self.assertContains(response, "MAX_PAGES_PER_CLICK = 8")
-
