@@ -97,6 +97,9 @@ class ProspectForm(forms.ModelForm):
 class GuidedSearchForm(forms.Form):
     """Choose Google search words; never launch automated scraping."""
     mode = forms.ChoiceField(choices=(("WEB", "Google mağaza araması"), ("INSTAGRAM", "Instagram aday araması")), required=False)
-    country = forms.ChoiceField(choices=COUNTRIES)
+    country = forms.ChoiceField(choices=COUNTRIES, required=False)
     city = forms.CharField(required=False, max_length=100, strip=True)
     query = forms.CharField(min_length=3, max_length=200, strip=True)
+
+    def clean_country(self):
+        return self.cleaned_data.get('country') or 'OTHER'

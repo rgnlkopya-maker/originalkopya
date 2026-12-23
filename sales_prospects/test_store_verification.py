@@ -52,6 +52,7 @@ class PublicStoreVerificationTests(SimpleTestCase):
     def test_known_city_in_free_text(self):
         self.assertEqual(effective_scope("OTHER","","berlin evening dress"),("DE","Berlin"))
         self.assertEqual(effective_scope("OTHER","","evening dress"),("OTHER",""))
+        self.assertEqual(effective_scope("OTHER","","Germany bridal boutique"),("DE",""))
 
 
 class SearchModeTests(TestCase):
@@ -60,6 +61,23 @@ class SearchModeTests(TestCase):
         user.groups.add(Group.objects.get_or_create(name="patron")[0])
         self.user=user
         self.client.force_login(user)
+
+    @patch.dict(os.environ, {"SERPER_API_KEY":"dummy"})
+    @patch("sales_prospects.automatic_search._fetch_serper_page", return_value=[])
+    def test_query_only_form_sends_inferred_location_for_both_modes(self, fetch):
+        page=self.client.get(reverse("prospect_list"),secure=True)
+        self.assertNotContains(page, 'id="xt-country"')
+        self.assertNotContains(page, 'id="xt-city"')
+        self.assertContains(page, 'id="xt-mode"')
+        self.assertContains(page, 'id="xt-query"')
+        for mode in ("WEB","INSTAGRAM"):
+            result=self.client.post(reverse("prospect_automatic_batch"),
+                {"query":"Berlin Abendkleider","mode":mode},
+                HTTP_X_REQUESTED_WITH="XMLHttpRequest",secure=True)
+            self.assertEqual(result.status_code,200,result.content)
+        fetch.assert_any_call("dummy","Berlin Abendkleider","DE","Berlin",1)
+        fetch.assert_any_call("dummy","Berlin Abendkleider Instagram","DE","Berlin",1)
+        self.assertEqual(GuidedSearch.objects.count(),2)
 
     @patch.dict(os.environ, {"SERPER_API_KEY":"dummy"})
     @patch("sales_prospects.automatic_search._fetch_serper_page")

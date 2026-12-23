@@ -111,15 +111,13 @@
           {% csrf_token %}
           <div class="xt-fields mb-2">
             <div class="xt-input xt-wide"><label for="xt-mode">Arama türü</label><select name="mode" id="xt-mode"><option value="WEB" {% if active_search.search_provider != "SERPER_IG_WEB" %}selected{% endif %}>Google Mağaza Araması</option><option value="INSTAGRAM" {% if active_search.search_provider == "SERPER_IG_WEB" %}selected{% endif %}>Instagram Aday Araması</option></select></div>
-            <div class="xt-input"><label for="xt-country">Ülke</label><select name="country" id="xt-country"><option value="OTHER" {% if not active_search or active_search.country == "OTHER" %}selected{% endif %}>Belirtme</option>{% for code,label in countries %}{% if code != "OTHER" %}<option value="{{ code }}" {% if active_search.country == code %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}</select></div>
-            <div class="xt-input"><label for="xt-city">Şehir (isteğe bağlı)</label><input name="city" id="xt-city" value="{{ active_search.city|default:'' }}" placeholder="Berlin"></div>
           </div>
-          <label for="xt-query" class="visually-hidden">Google mağaza araması</label>
+          <label for="xt-query" class="visually-hidden">Mağaza araması</label>
           <div class="xt-google-search">
             <i class="bi bi-search" aria-hidden="true"></i>
-            <input name="query" id="xt-query" type="search" required minlength="3" maxlength="200" value="{{ active_search.query|default:'' }}" placeholder="evening dress boutique" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+            <input name="query" id="xt-query" type="search" required minlength="3" maxlength="200" value="{{ search_query }}" placeholder="Berlin Abendkleider" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
           </div>
-          <div class="xt-text mt-2">Aradığın konumu seçersen sadece o bölgeye uyan sonuçlar değerlendirilir. Instagram adayları ayrıca doğrulama ister.</div>
+          <div class="xt-text mt-2">Şehir veya ülkeyi arama metnine yazabilirsin.</div>
           <div class="xt-actions">
             <button id="xt-search-button" class="xt-btn primary full" type="submit" {% if not search_provider_configured %}disabled title="Serper API bağlantısı gerekli"{% endif %}>
               <i class="bi bi-search"></i> <span id="xt-search-label">{% if active_search.search_provider == "SERPER_IG_WEB" %}20 Instagram adayı bul{% else %}20 yeni mağaza bul{% endif %}</span>

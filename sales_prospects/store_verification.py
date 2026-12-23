@@ -81,6 +81,11 @@ def effective_scope(country, city, query):
                    if word(query, name) and country in ("OTHER", value[0]))
     if len(possible) == 1:
         return next(iter(possible))
+    if country == "OTHER":
+        explicit = {code for code, names in COUNTRY_NAMES.items()
+                    if any(len(name) > 3 and word(query, name) for name in names)}
+        if len(explicit) == 1:
+            return next(iter(explicit)), ""
     return country, ""
 
 

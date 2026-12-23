@@ -16,7 +16,7 @@ from django.core.exceptions import ValidationError
 
 from app_settings.access import has_full_access
 from .forms import ProspectForm, GuidedSearchForm
-from .automatic_search import is_configured
+from .automatic_search import is_configured, search_phrase
 from .models import COUNTRIES, Prospect, SearchRun, OutreachEmail, GuidedSearch
 from .research import DAILY_LIMIT, SEARCHES, process_daily_search, canonical_url, draft_for
 from .outreach import eligible, queue_initial, queue_followup, config_status, email_from_token, suppress
@@ -108,6 +108,7 @@ def prospect_list(request, history_id=None):
         "selected_country": country, "term": term, "scope": scope,
         "selected_verification": verification,
         "active_search": active_search, "recent_searches": history_page,
+        "search_query": search_phrase(active_search.query, active_search.country, active_search.city) if active_search and (active_search.city or active_search.country != "OTHER") else (active_search.query if active_search else ""),
         "history_page": history_page,
         "search_provider_configured": is_configured(),
         "batch_summary": batch_summary,
