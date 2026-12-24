@@ -43,6 +43,19 @@ class CustomerCariTests(TestCase):
         self.post("customer_list", {"ad":"QA new","currency":"GBP"})
         self.assertEqual(Musteri.objects.get(ad="QA new").currency,"GBP")
 
+    def test_all_customer_creation_routes_require_explicit_currency(self):
+        for route in ("customer_list", "musteri_create", "ajax_musteri_ekle"):
+            for value in ("", "INVALID"):
+                name = f"QA reject {route} {value}"
+                self.post(route, {"ad": name, "currency": value})
+                self.assertFalse(Musteri.objects.filter(ad=name).exists())
+            for currency in ("TRY", "USD", "EUR", "GBP"):
+                name = f"QA valid {route} {currency}"
+                self.post(route, {"ad": name, "currency": currency})
+                self.assertEqual(Musteri.objects.get(ad=name).currency, currency)
+        self.old.refresh_from_db()
+        self.assertEqual(self.old.currency, "")
+
     def test_manual_cari_independent_of_external_and_draft_status(self):
         f=self.draft()
         external=BizimHesapInvoiceTransfer.objects.create(invoice=f,status="SENT",external_invoice_id="qa-existing")

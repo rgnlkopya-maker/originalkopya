@@ -195,7 +195,7 @@
         <!-- 🟦 YENİ MÜŞTERİ EKLE -->
         <h6 class="fw-bold mb-2">➕ Yeni Müşteri Ekle</h6>
 
-        <input type="text" id="modal_musteri_ad" class="form-control mb-3" placeholder="Örn: Ahmet Tekstil"><select class="form-select mb-3" id="modal_musteri_currency"><option value="">Para birimi seçin</option><option value="TRY">TL</option><option>USD</option><option>EUR</option><option>GBP</option></select>
+        <input type="text" id="modal_musteri_ad" class="form-control mb-3" placeholder="Örn: Ahmet Tekstil"><select class="form-select mb-3" id="modal_musteri_currency" required><option value="">Para birimi seçin</option><option value="TRY">TL</option><option>USD</option><option>EUR</option><option>GBP</option></select>
 
         <button class="btn btn-primary w-100 mb-4" onclick="musteriKaydet()">
             ➕ Kaydet
@@ -240,6 +240,13 @@ function musteriKaydet() {
         return;
     }
 
+    const currencySelect = document.getElementById("modal_musteri_currency");
+    if (!currencySelect.value) {
+        alert("Müşteri oluşturmak için para birimi seçin.");
+        currencySelect.focus();
+        return;
+    }
+
     fetch("/ajax/musteri/ekle/", {
         method: "POST",
         headers: { "X-CSRFToken": "{{ csrf_token }}" },
@@ -258,6 +265,7 @@ function musteriKaydet() {
             bootstrap.Modal.getInstance(document.getElementById("musteriModal")).hide();
 
             document.getElementById("modal_musteri_ad").value = "";
+            currencySelect.value = "";
         } else {
             alert(data.message);
         }

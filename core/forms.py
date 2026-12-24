@@ -175,6 +175,11 @@ class OrderForm(forms.ModelForm):
 
 # 👤 MÜŞTERİ FORMU
 class MusteriForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["currency"].required = True
+        self.fields["currency"].error_messages["required"] = "Müşteri oluşturmak için para birimi seçin."
+
     class Meta:
         model = Musteri
         fields = ["ad", "currency"]

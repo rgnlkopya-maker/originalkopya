@@ -37,6 +37,13 @@ function musteriKaydet() {
     const ad = document.getElementById("modal_musteri_ad").value.trim();
     if (!ad) { alert("Müşteri adı boş olamaz!"); return; }
 
+    const currencySelect = document.getElementById("modal_musteri_currency");
+    if (!currencySelect.value) {
+        alert("Müşteri oluşturmak için para birimi seçin.");
+        currencySelect.focus();
+        return;
+    }
+
     fetch("/ajax/musteri/ekle/", {
         method: "POST",
         headers: { "X-CSRFToken": getCSRFToken() },
@@ -56,6 +63,7 @@ function musteriKaydet() {
             if (modalSelect) modalSelect.add(new Option(data.ad, data.id));
 
             document.getElementById("modal_musteri_ad").value = "";
+            currencySelect.value = "";
             bootstrap.Modal.getInstance(document.getElementById("musteriModal")).hide();
         } else { alert(data.message || "Hata oluştu."); }
     });
