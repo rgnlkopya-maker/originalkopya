@@ -126,6 +126,24 @@ class SupplierPhaseOneTests(TestCase):
         self.assertEqual(resp.status_code,200)
         self.assertEqual(load_workbook(BytesIO(resp.content)).active.max_row,4)
         self.assertEqual(self.get("supplier_account",self.supplier.pk,format="excel",start="2028-01-01",end="2027-01-01").status_code,400)
+    def test_quick_purchase_checks_gross_description_only_invoice(self):
+        response = self.invoice(**{"lines-0-material": "", "lines-0-description": "Material purchase",
+                                  "lines-0-quantity": "1", "lines-0-unit_price": "100", "lines-0-vat_rate": "20"})
+        self.assertEqual(response.status_code, 302)
+        ft = PurchaseInvoice.objects.get()
+        self.assertIsNone(ft.lines.get().material)
+        self.assertEqual(ft.total, Decimal("120"))
+        self.post("purchase_invoice_cari_action", ft.pk, action="post", confirm="1")
+        ft.refresh_from_db()
+        self.assertTrue(ft.cari_posted)
+        fields = dict(material=self.material, date=self.day, quantity=Decimal("1"), unit_price=Decimal("120"),
+                      currency="EUR", total=Decimal("120"), description="", submission_key=uuid4())
+        with self.assertRaises(ValueError):
+            _write_purchase(self.supplier, self.manager, fields)
+        self.assertFalse(SupplierPurchase.objects.exists())
+        self.assertEqual(_write_purchase(self.supplier, self.manager, {**fields, "separate_purchase": True}), "created")
+        self.assertEqual(len(_account_rows(self.supplier)), 2)
+
     def test_inactive_material_supplier_and_stale_currency(self):
         self.material.aktif=False;self.material.save()
         self.assertEqual(self.invoice().status_code,200)

@@ -6,7 +6,7 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -88,7 +88,7 @@ def _write_purchase(supplier, user, data):
                 deleted_at__isnull=True, invoice_date__range=(data["date"]-timedelta(days=min(7,data["date"].toordinal()-1)),
                     data["date"]+timedelta(days=min(7,date.max.toordinal()-data["date"].toordinal()))))
             similar = candidate.filter(lines__material=material, lines__quantity=data["quantity"]).exists() or candidate.filter(
-                invoice_date=data["date"], subtotal=data["total"]).exists()
+                Q(subtotal=data["total"]) | Q(subtotal=data["total"] - F("vat")), invoice_date=data["date"]).exists()
             if similar and not data.get("separate_purchase"):
                 raise ValueError("Benzer kayıtlı alış faturası var. Aynı alışsa tekrar kaydetmeyin; ayrı bir işlemse onay kutusunu işaretleyin.")
             SupplierPurchase.objects.create(**fields)
