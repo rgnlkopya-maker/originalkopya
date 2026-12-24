@@ -11,7 +11,7 @@
         </div>
         <div class="col-md-4">
             <div class="field-label-row"><label class="form-label">Müşteri</label><button type="button" class="field-add-btn" data-bs-toggle="modal" data-bs-target="#musteriModal" title="Müşteri ekle / yönet" aria-label="Müşteri ekle / yönet"><i class="bi bi-plus-lg" aria-hidden="true"></i></button></div>
-            <select id="musteri_select" name="musteri" class="form-select select2" required><option></option>{% for m in musteriler %}<option value="{{ m.id }}">{{ m.ad }}</option>{% endfor %}</select>
+            <select id="musteri_select" name="musteri" class="form-select select2" required><option></option>{% for m in musteriler %}<option value="{{ m.id }}" data-currency="{{ m.currency }}">{{ m.ad }}</option>{% endfor %}</select>
             {% if is_manager %}<div class="mt-2">{% include "product_cards/_customer_folios_button.html" with folio_button_popup=True folio_button_id="orderCustomerFoliosBtn" folio_button_class="manage-btn" folio_button_select="#musteri_select" %}</div>{% endif %}
         </div>
         <div class="col-md-4">

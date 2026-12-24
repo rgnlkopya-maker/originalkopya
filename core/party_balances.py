@@ -43,3 +43,17 @@ def supplier_balances(ids):
     _aggregate(totals, SupplierPurchase.objects.filter(supplier_id__in=ids),
                "supplier_id", "currency", "total", 1)
     return _display(totals, "", None)
+
+def customer_balances(ids):
+    from product_cards.invoice_models import CustomerInvoiceDebit
+    from core.models import Musteri
+    totals = defaultdict(lambda: defaultdict(Decimal))
+    for customer in Musteri.objects.filter(pk__in=ids).exclude(currency=""):
+        totals[customer.pk][customer.currency] = Decimal(0)
+    _aggregate(totals, CustomerInvoiceDebit.objects.filter(customer_id__in=ids, active=True),
+               "customer_id", "currency", "amount", 1)
+    balances = _display(totals, "", None)
+    for entries in balances.values():
+        for entry in entries:
+            entry["state"] = ""
+    return balances

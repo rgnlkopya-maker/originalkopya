@@ -9,6 +9,7 @@ from django.utils import timezone
 from app_settings.permission_registry import FEATURE_GROUPS
 
 SPECS = {
+    "CustomerInvoiceDebit": ("product_cards.CustomerInvoiceDebit", "Müşteri cari kaydı", {"customer_id":"Müşteri","ft_number":"FT No","currency":"Para birimi","amount":"Tutar","active":"Cari kayıt aktif"}),
     "Supplier": ("suppliers.Supplier", "Tedarikçi", {"ad":"Tedarikçi adı","aktif":"Durum","currency":"Para birimi"}),
     "SupplierPurchase": ("suppliers.SupplierPurchase", "Mal alış hareketi", {
         "supplier_id":"Tedarikçi","material_code":"Malzeme kodu","material_name":"Malzeme adı","unit":"Birim",
@@ -279,6 +280,8 @@ def label_for(obj):
         return obj.kod, f"{obj.kod} ürün kodu"
     if kind in {"Renk", "Beden"}:
         return f"#{obj.pk}", f"{obj.ad} {SPECS[kind][1].lower()}"
+    if kind == "CustomerInvoiceDebit":
+        return f"FT-{obj.ft_number}", f"{obj.customer.ad} — müşteri cari kaydı"
     if kind == "Supplier":
         return f"Tedarikçi #{obj.pk}", f"{obj.ad} tedarikçi kartı"
     if kind == "SupplierPurchase":

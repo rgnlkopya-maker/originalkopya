@@ -448,7 +448,14 @@ def showroom_draft_autosave(request):
         return JsonResponse({"ok": False, "message": "Geçersiz para birimi."}, status=400)
     with transaction.atomic():
         _lock_showroom_user(request.user)
-        draft=_active_draft(request.user) or _create_draft(request.user,customer)
+        prior=_active_draft(request.user)
+        if customer and (not prior or prior.customer_id != customer.pk or prior.currency != currency):
+            from core.customer_currency import card_currency
+            try:
+                card_currency(customer, currency)
+            except ValueError as exc:
+                return JsonResponse({"ok":False,"message":str(exc)},status=400)
+        draft=prior or _create_draft(request.user,customer)
         rates = {}
         for code, field in (("USD", "usd_try"), ("EUR", "eur_try"), ("GBP", "gbp_try")):
             raw_rate = payload.get(field)
@@ -564,6 +571,12 @@ def showroom_draft_action(request):
                 if action=="delete":
                     _delete_draft_safely(draft, explicit=True)
                     return JsonResponse({"ok":True,"message":"Taslak silindi."})
+                if action=="approve":
+                    from core.customer_currency import card_currency
+                    try:
+                        card_currency(draft.customer,draft.currency)
+                    except ValueError as exc:
+                        return JsonResponse({"ok":False,"message":str(exc)},status=400)
                 old_status=draft.status
                 draft.status="PENDING" if action=="save_draft" else "APPROVED"; draft.save(update_fields=["status","updated_at"])
                 logger.info("Folio status changed: draft_id=%s user_id=%s action=%s from=%s to=%s", draft.pk, request.user.pk, action, old_status, draft.status)
@@ -755,6 +768,11 @@ def showroom_toggle_approval(request, draft_id):
         if draft.status == "PENDING":
             if not draft.items.exists() and not draft.import_pending_items:
                 return HttpResponseBadRequest("Boş Föy onaylanamaz.")
+            from core.customer_currency import card_currency
+            try:
+                card_currency(draft.customer, draft.currency)
+            except ValueError as exc:
+                return HttpResponseBadRequest(str(exc))
             draft.status = "APPROVED"
         else:
             draft.status = "PENDING"
@@ -841,6 +859,12 @@ def showroom_edit_save(request,draft_id):
             ShowroomDraft.objects.select_for_update(),
             id=draft_id, created_by=request.user, status__in=["PENDING", "APPROVED", "TRANSFERRED"],
         )
+        if customer and customer.pk != draft.customer_id:
+            from core.customer_currency import card_currency
+            try:
+                card_currency(customer, draft.currency)
+            except ValueError as exc:
+                return JsonResponse({"ok":False,"message":str(exc)},status=400)
         old_delivery_date = draft.delivery_date
         if "delivery_date" not in payload:
             delivery_date = old_delivery_date
@@ -962,6 +986,10 @@ def showroom_edit_save(request,draft_id):
                         order.vat_rate = vat_rate_for_order
                         changed.append("vat_rate")
                     if changed:
+                        from product_cards.invoice_models import CustomerInvoiceDebit
+                        if CustomerInvoiceDebit.objects.filter(active=True,draft__lines__order_id=order.pk).exists() or CustomerInvoiceDebit.objects.filter(active=True,standalone__lines__order_id=order.pk).exists():
+                            transaction.set_rollback(True)
+                            return JsonResponse({"ok":False,"message":"Cariye kayıtlı faturaya bağlı siparişin fiyatı değiştirilemez. Önce cari kaydı geri alın."},status=409)
                         order.save(update_fields=changed + ["last_updated"])
                     if final_price is None:
                         # The post_save financial signal already records price as unknown.

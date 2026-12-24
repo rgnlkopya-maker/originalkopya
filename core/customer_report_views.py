@@ -307,6 +307,7 @@ def customer_detail_report(request, customer_id):
         "period_counts": period_counts,
         "period_revenue": period_revenue,
         "period_profit": period_profit,
+        "can_view_cari": __import__("app_settings.access", fromlist=["has_full_access"]).has_full_access(request.user),
         "can_view_showroom_folios": request.user.is_superuser or request.user.groups.filter(name__in=["patron", "mudur"]).exists(),
         "can_view_consignment": has_feature_access(request.user, "consignment.view"),
     })

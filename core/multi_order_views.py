@@ -78,6 +78,13 @@ def order_multi_create(request):
         ekstra_maliyet = _to_decimal(request.POST.get("ekstra_maliyet")) or Decimal("0")
         maliyet_indirimi = _to_decimal(request.POST.get("maliyet_indirimi")) or Decimal("0")
         para_birimi = request.POST.get("para_birimi") or "TRY"
+        if musteri and siparis_tipi != "STOK":
+            from .customer_currency import card_currency
+            try:
+                para_birimi = card_currency(musteri, request.POST.get("para_birimi"))
+            except ValueError as exc:
+                messages.error(request, str(exc))
+                return redirect("order_multi_create")
         maliyet_para_birimi = request.POST.get("maliyet_para_birimi") or "TRY"
         pricing_rule = CustomerPricingRule.objects.filter(customer=musteri, active=True).first() if musteri and siparis_tipi == "OZEL" else None
 

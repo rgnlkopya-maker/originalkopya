@@ -31,6 +31,8 @@ def target_for(obj):
         return "User", obj.record.user_id
     if kind == "CustomerPricingRule":
         return "Musteri", obj.customer_id
+    if kind == "CustomerInvoiceDebit":
+        return "Musteri", obj.customer_id
     if kind == "Supplier":
         return "Supplier", obj.pk
     if kind == "SupplierPurchase":

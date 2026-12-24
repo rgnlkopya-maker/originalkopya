@@ -3,6 +3,13 @@ from django import forms
 from .models import Order, Musteri
 
 
+class CustomerSelect(forms.Select):
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        if hasattr(value, "instance"):
+            option["attrs"]["data-currency"] = value.instance.currency
+        return option
+
 # 🧾 SİPARİŞ FORMU
 class OrderForm(forms.ModelForm):
     class Meta:
@@ -46,7 +53,7 @@ class OrderForm(forms.ModelForm):
             "beden": forms.TextInput(attrs={"class": "form-control"}),
             "adet": forms.NumberInput(attrs={"class": "form-control"}),
             "siparis_tipi": forms.Select(attrs={"class": "form-control"}),
-            "musteri": forms.Select(attrs={"class": "form-control"}),
+            "musteri": CustomerSelect(attrs={"class": "form-control"}),
             "satis_fiyati": forms.NumberInput(attrs={"class": "form-control", "step": "0.01"}),
             "vat_rate": forms.NumberInput(attrs={"class": "form-control", "step": "0.01", "min": "0"}),
             "para_birimi": forms.Select(attrs={"class": "form-control"}),
@@ -114,6 +121,27 @@ class OrderForm(forms.ModelForm):
                     if field_name in self.fields and not has_feature_access(user, feature_key):
                         self.fields[field_name].disabled = True
 
+    def clean(self):
+        data = super().clean()
+        customer = data.get("musteri")
+        if customer and data.get("siparis_tipi") != "STOK":
+            editing = bool(self.instance.pk)
+            currency_changed = "para_birimi" in self.changed_data
+            customer_changed = "musteri" in self.changed_data
+            if editing and currency_changed and self.instance.satis_fiyati:
+                self.add_error("para_birimi", "Mevcut fiyatın para birimi değiştirilmez.")
+            if not editing or currency_changed or customer_changed:
+                from .customer_currency import card_currency
+                try:
+                    data["para_birimi"] = card_currency(customer, data.get("para_birimi") if not self.fields["para_birimi"].disabled else None)
+                except ValueError as exc:
+                    self.add_error("para_birimi" if not self.fields["para_birimi"].disabled else None, str(exc))
+            if editing and (currency_changed or customer_changed or "satis_fiyati" in self.changed_data or "vat_rate" in self.changed_data):
+                from product_cards.invoice_models import CustomerInvoiceDebit
+                if CustomerInvoiceDebit.objects.filter(active=True, draft__lines__order_id=self.instance.pk).exists() or CustomerInvoiceDebit.objects.filter(active=True, standalone__lines__order_id=self.instance.pk).exists():
+                    self.add_error(None, "Cariye kayıtlı faturayı önce cariden geri alın; fiyat veya müşteri değiştirilemez.")
+        return data
+
     def save(self, commit=True):
         instance = super().save(commit=False)
 
@@ -149,10 +177,17 @@ class OrderForm(forms.ModelForm):
 class MusteriForm(forms.ModelForm):
     class Meta:
         model = Musteri
-        fields = ["ad"]
+        fields = ["ad", "currency"]
         widgets = {
             "ad": forms.TextInput(attrs={
                 "class": "form-control",
                 "placeholder": "Müşteri adı giriniz"
             }),
         }
+
+    def clean_currency(self):
+        from .customer_currency import choose_currency
+        try:
+            return choose_currency(self.instance, self.cleaned_data.get("currency"))
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))

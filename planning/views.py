@@ -114,13 +114,13 @@ def remove_shipment_plan(request, plan_id):
         plan = get_object_or_404(ShipmentPlan.objects.select_for_update(), pk=plan_id)
         planned_date = plan.planned_date
         line = InvoiceLine.objects.select_related("invoice").filter(order_id=plan.order_id).first()
-        if line and (line.invoice.status != "DRAFT" or BizimHesapInvoiceTransfer.objects.filter(invoice=line.invoice, status__in=("SENDING", "SENT", "UNKNOWN")).exists() or ParasutInvoiceTransfer.objects.filter(invoice=line.invoice, status__in=("SENDING", "UNKNOWN")).exists()):
+        if line and (getattr(getattr(line.invoice, "customer_debit", None), "active", False) or line.invoice.status != "DRAFT" or BizimHesapInvoiceTransfer.objects.filter(invoice=line.invoice, status__in=("SENDING", "SENT", "UNKNOWN")).exists() or ParasutInvoiceTransfer.objects.filter(invoice=line.invoice, status__in=("SENDING", "UNKNOWN")).exists()):
             messages.error(request, "Tamamlanmış veya muhasebe aktarımı kilitli faturaya bağlı sipariş kaldırılamaz.")
             return redirect(f"{reverse('shipment_planning_page')}?date={planned_date.isoformat()}")
         manual_line = StandaloneInvoiceLine.objects.select_related("invoice").filter(order_id=plan.order_id).first()
         if manual_line:
             inv = manual_line.invoice
-            if inv.transfers.filter(status__in=("SENDING", "SENT", "UNKNOWN")).exists():
+            if getattr(getattr(inv, "customer_debit", None), "active", False) or inv.transfers.filter(status__in=("SENDING", "SENT", "UNKNOWN")).exists():
                 messages.error(request, "Muhasebeye aktarılmış manuel faturadan sipariş çıkarılamaz.")
                 return redirect(f"{reverse('shipment_planning_page')}?date={planned_date.isoformat()}")
         if line:

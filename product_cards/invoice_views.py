@@ -41,6 +41,10 @@ def _assign_shared_ft_number(*, draft=None, manual=None):
     SharedInvoiceNumber.objects.create(number=seq.last_number, **number_owner)
 
 
+def _cari_locked(invoice):
+    return bool(getattr(getattr(invoice, "customer_debit", None), "active", False))
+
+
 def _allowed(user):
     from app_settings.access import has_full_access
     return has_full_access(user)
@@ -86,7 +90,7 @@ def _invoice_list_sort_key(invoice):
 def _invoice_list_impl(request):
     if not _allowed(request.user):
         return HttpResponseForbidden("Yetkiniz yok.")
-    invoices = list(InvoiceDraft.objects.select_related("customer", "shared_number").prefetch_related("lines", "manual_lines", "bizimhesap_transfer", "parasut_transfer").order_by("-invoice_date", "-id"))
+    invoices = list(InvoiceDraft.objects.select_related("customer", "shared_number", "customer_debit").prefetch_related("lines", "manual_lines", "bizimhesap_transfer", "parasut_transfer").order_by("-invoice_date", "-id"))
     pending = _pending_shipments_by_invoice()
     for invoice in invoices:
         invoice.has_pending_shipment = pending.get(invoice.id, False)
@@ -100,7 +104,7 @@ def _invoice_list_impl(request):
         invoice.list_total = sum((line.price * (Decimal("1") + line.vat_rate / Decimal("100")) for line in invoice.lines.all()), Decimal("0")) + sum((line.quantity * line.unit_price * (Decimal("1") + line.vat_rate / Decimal("100")) for line in invoice.manual_lines.all()), Decimal("0"))
         invoice.visible_official_number = invoice.official_number
     from .invoice_models import StandaloneInvoice
-    standalone_invoices = list(StandaloneInvoice.objects.filter(is_proforma=False).select_related("customer", "shared_number").prefetch_related("lines").order_by("-invoice_date", "-id")[:200])
+    standalone_invoices = list(StandaloneInvoice.objects.filter(is_proforma=False).select_related("customer", "shared_number", "customer_debit").prefetch_related("lines").order_by("-invoice_date", "-id")[:200])
     proforma_invoices = list(StandaloneInvoice.objects.filter(is_proforma=True).select_related("customer").prefetch_related("lines").order_by("-invoice_date", "-id")[:200])
     for draft in standalone_invoices:
         draft.has_locked_transfer = any(t.status != "NOT_SENT" or bool(t.external_invoice_id) for t in draft.transfers.all())
@@ -378,6 +382,8 @@ def invoice_delete_empty(request, invoice_id):
         return HttpResponseForbidden("Yetkiniz yok.")
     with transaction.atomic():
         invoice = get_object_or_404(InvoiceDraft.objects.select_for_update(), pk=invoice_id)
+        if getattr(invoice, "customer_debit", None):
+            return HttpResponseForbidden("Cari geçmişi bulunan fatura silinemez.")
         if invoice.status != "DRAFT" or invoice.lines.exists() or invoice.manual_lines.exists():
             messages.error(request, "Yalnızca boş taslak faturalar silinebilir.")
             return redirect("invoice_list")
@@ -435,10 +441,13 @@ def invoice_detail(request, invoice_id):
 
 @login_required
 @require_POST
+@transaction.atomic
 def invoice_manual_line_add(request, invoice_id):
     if not _allowed(request.user):
         return HttpResponseForbidden("Yetkiniz yok.")
-    invoice = get_object_or_404(InvoiceDraft, pk=invoice_id)
+    invoice = get_object_or_404(InvoiceDraft.objects.select_for_update(), pk=invoice_id)
+    if _cari_locked(invoice):
+        return HttpResponseForbidden("Önce faturayı cariden geri alın.")
     if invoice.status != "DRAFT":
         messages.error(request, "Sadece taslak FT'ye satır eklenebilir.")
         return redirect("invoice_detail", invoice_id=invoice_id)
@@ -461,10 +470,13 @@ def invoice_manual_line_add(request, invoice_id):
 
 @login_required
 @require_POST
+@transaction.atomic
 def invoice_manual_line_remove(request, invoice_id, line_id):
     if not _allowed(request.user):
         return HttpResponseForbidden("Yetkiniz yok.")
-    invoice = get_object_or_404(InvoiceDraft, pk=invoice_id)
+    invoice = get_object_or_404(InvoiceDraft.objects.select_for_update(), pk=invoice_id)
+    if _cari_locked(invoice):
+        return HttpResponseForbidden("Önce faturayı cariden geri alın.")
     if invoice.status != "DRAFT" or BizimHesapInvoiceTransfer.objects.filter(invoice=invoice).exclude(status="NOT_SENT").exists() or ParasutInvoiceTransfer.objects.filter(invoice=invoice).exclude(status="NOT_SENT").exists():
         messages.error(request, "Bu faturanın satırları değiştirilemez.")
     else:
@@ -734,7 +746,7 @@ def invoice_add(request, order_id):
             return redirect("order_detail", pk=order.pk)
         currency = order.para_birimi or "TRY"
         invoice = (InvoiceDraft.objects.select_for_update().filter(
-            customer=order.musteri, invoice_date=planned_date, currency=currency, status="DRAFT"
+            customer=order.musteri, invoice_date=planned_date, currency=currency, status="DRAFT", cari_separated=False
         ).first())
         if invoice and (_transfer_locked(invoice) or invoice.bizimhesap_manual_recorded or invoice.parasut_manual_recorded
                         or invoice.official_number and (invoice.bizimhesap_display_status in ("yes", "api") or invoice.parasut_display_status in ("yes", "api"))):
@@ -766,6 +778,8 @@ def invoice_remove(request, invoice_id, line_id):
         return HttpResponseForbidden("Yetkiniz yok.")
     with transaction.atomic():
         invoice = get_object_or_404(InvoiceDraft.objects.select_for_update(), pk=invoice_id)
+        if _cari_locked(invoice):
+            return HttpResponseForbidden("Önce faturayı cariden geri alın.")
         if request.POST.get("split_late_order") == "yes":
             line = get_object_or_404(InvoiceLine.objects.select_for_update(), pk=line_id, invoice=invoice)
             bh = BizimHesapInvoiceTransfer.objects.filter(invoice=invoice, status="SENT").first()
@@ -812,6 +826,8 @@ def invoice_vat_update(request, invoice_id, line_id):
         return redirect("invoice_detail", invoice_id=invoice_id)
     with transaction.atomic():
         invoice = get_object_or_404(InvoiceDraft.objects.select_for_update(), pk=invoice_id)
+        if _cari_locked(invoice):
+            return HttpResponseForbidden("Önce faturayı cariden geri alın.")
         if invoice.status != "DRAFT" or BizimHesapInvoiceTransfer.objects.filter(invoice=invoice, status__in=("SENDING","SENT","UNKNOWN")).exists() or ParasutInvoiceTransfer.objects.filter(invoice=invoice, status__in=("SENDING","UNKNOWN")).exists():
             return HttpResponseForbidden("Aktarılmış veya tamamlanmış faturanın KDV'si değiştirilemez.")
         line = get_object_or_404(InvoiceLine.objects.select_for_update().select_related("order"), pk=line_id, invoice=invoice)
@@ -833,6 +849,8 @@ def invoice_price(request, invoice_id, line_id):
         return HttpResponseForbidden("Yetkiniz yok.")
     with transaction.atomic():
         invoice = get_object_or_404(InvoiceDraft.objects.select_for_update(), pk=invoice_id)
+        if _cari_locked(invoice):
+            return HttpResponseForbidden("Önce faturayı cariden geri alın.")
         if _transfer_locked(invoice):
             return HttpResponseForbidden("Aktarım sürecindeki fatura değiştirilemez.")
         if invoice.status != "DRAFT":
@@ -887,6 +905,8 @@ def invoice_unfinalize(request, invoice_id):
         return HttpResponseForbidden("Yetkiniz yok.")
     with transaction.atomic():
         invoice = get_object_or_404(InvoiceDraft.objects.select_for_update(), pk=invoice_id)
+        if _cari_locked(invoice):
+            return HttpResponseForbidden("Önce faturayı cariden geri alın.")
         if invoice.status != "FINAL":
             messages.error(request, "Yalnızca faturalandırılmış kayıt geri alınabilir.")
         elif _transfer_locked(invoice) or invoice.bizimhesap_manual_recorded or invoice.parasut_manual_recorded:
@@ -894,7 +914,7 @@ def invoice_unfinalize(request, invoice_id):
         elif request.POST.get("confirm") != "yes":
             messages.error(request, "Geri alma onayı gerekli.")
         elif InvoiceDraft.objects.filter(customer=invoice.customer, invoice_date=invoice.invoice_date,
-                                         currency=invoice.currency, status="DRAFT").exclude(pk=invoice.pk).exists():
+                                         currency=invoice.currency, status="DRAFT", cari_separated=False).exclude(pk=invoice.pk).exists():
             messages.error(request, "Aynı müşteri, tarih ve para birimi için zaten taslak mevcut.")
         else:
             previous_number = invoice.official_number
@@ -1180,8 +1200,13 @@ def standalone_invoice_edit(request, invoice_id=None, proforma=False):
         try:
             customer = Musteri.objects.get(pk=int(request.POST.get("customer", "")))
             currency = request.POST.get("currency", "")
-            if currency not in ("TRY", "EUR", "USD"):
+            if currency not in ("TRY", "EUR", "USD", "GBP"):
                 raise ValueError("Geçersiz para birimi.")
+            if invoice and invoice.currency != currency:
+                raise ValueError("Mevcut faturanın para birimi değiştirilemez.")
+            if not invoice or invoice.customer_id != customer.pk:
+                from core.customer_currency import card_currency
+                card_currency(customer, currency)
             invoice_date = date.fromisoformat(request.POST.get("invoice_date", ""))
             due_date = date.fromisoformat(request.POST.get("due_date", "")) if request.POST.get("due_date") else None
             descriptions = request.POST.getlist("description")
@@ -1218,6 +1243,8 @@ def standalone_invoice_edit(request, invoice_id=None, proforma=False):
                         audit_before = invoice_snapshot(invoice)
                     else:
                         invoice = StandaloneInvoice.objects.select_for_update().get(pk=invoice.pk)
+                        if _cari_locked(invoice):
+                            raise ValueError("Önce faturayı cariden geri alın.")
                         if invoice.transfers.filter(status__in=("SENDING", "SENT", "UNKNOWN")).exists():
                             raise ValueError("Muhasebeye aktarılmış fatura değiştirilemez.")
                         audit_before = invoice_snapshot(invoice)
@@ -1503,6 +1530,8 @@ def standalone_invoice_delete_empty(request, invoice_id):
         return HttpResponseForbidden("Yetkiniz yok.")
     with transaction.atomic():
         invoice = get_object_or_404(StandaloneInvoice.objects.select_for_update(), pk=invoice_id, is_proforma=False)
+        if getattr(invoice, "customer_debit", None):
+            return HttpResponseForbidden("Cari geçmişi bulunan fatura silinemez.")
         if invoice.lines.exists():
             messages.error(request, "Yalnızca boş taslak faturalar silinebilir.")
             return redirect("invoice_list")

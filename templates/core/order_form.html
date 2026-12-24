@@ -195,7 +195,7 @@
         <!-- 🟦 YENİ MÜŞTERİ EKLE -->
         <h6 class="fw-bold mb-2">➕ Yeni Müşteri Ekle</h6>
 
-        <input type="text" id="modal_musteri_ad" class="form-control mb-3" placeholder="Örn: Ahmet Tekstil">
+        <input type="text" id="modal_musteri_ad" class="form-control mb-3" placeholder="Örn: Ahmet Tekstil"><select class="form-select mb-3" id="modal_musteri_currency"><option value="">Para birimi seçin</option><option value="TRY">TL</option><option>USD</option><option>EUR</option><option>GBP</option></select>
 
         <button class="btn btn-primary w-100 mb-4" onclick="musteriKaydet()">
             ➕ Kaydet
@@ -243,7 +243,7 @@ function musteriKaydet() {
     fetch("/ajax/musteri/ekle/", {
         method: "POST",
         headers: { "X-CSRFToken": "{{ csrf_token }}" },
-        body: new URLSearchParams({ "ad": ad })
+        body: new URLSearchParams({ "ad": ad, "currency": document.getElementById("modal_musteri_currency").value })
     })
     .then(res => res.json())
     .then(data => {
@@ -252,7 +252,7 @@ function musteriKaydet() {
             // Dropdown'a ekle
             const select = document.getElementById("id_musteri");
             const option = new Option(data.ad, data.id, true, true);
-            select.add(option);
+            option.dataset.currency = data.currency || ""; select.add(option); select.dispatchEvent(new Event("change",{bubbles:true}));
 
             // Modalı kapat
             bootstrap.Modal.getInstance(document.getElementById("musteriModal")).hide();
@@ -337,5 +337,15 @@ window.OperationBusy?.bindForm(document.getElementById('guarded-order-form'), {
     uploadLabel: 'Sipariş kaydediliyor, dosyalar yükleniyor…',
 });
 </script>
+
+<script>
+document.addEventListener("DOMContentLoaded",function(){
+ const customer=document.getElementById("id_musteri"), currency=document.getElementById("id_para_birimi");
+ if(!customer||!currency)return;
+ customer.addEventListener("change",function(){let c=customer.selectedOptions[0]?.dataset.currency;if(c)currency.value=c;else if(customer.value)alert("Müşteri kartından para birimini seçin.");});
+ {% if not edit_mode %}if(customer.value&&customer.selectedOptions[0]?.dataset.currency)currency.value=customer.selectedOptions[0].dataset.currency;{% endif %}
+});
+</script>
+
 </body>
 </html>

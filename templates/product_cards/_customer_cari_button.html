@@ -1,0 +1,6 @@
+<div class="d-flex align-items-center gap-1 flex-wrap">
+{% if invoice.customer_debit.active %}<span class="small text-success fw-semibold">Cariye Aktarıldı</span>{% endif %}
+<form method="post" action="{% if manual %}{% url 'standalone_cari_action' invoice.pk %}{% else %}{% url 'invoice_cari_action' invoice.pk %}{% endif %}" class="m-0" onsubmit="return confirm('{% if invoice.customer_debit.active %}Cari borç kaydı geri alınsın mı?{% else %}Bu faturanın tutarı müşterinin carisine işlensin mi?{% endif %}');">
+{% csrf_token %}<input type="hidden" name="confirm" value="1"><input type="hidden" name="action" value="{% if invoice.customer_debit.active %}unpost{% else %}post{% endif %}">{% if from_list %}<input type="hidden" name="from_list" value="1">{% endif %}
+<button type="submit" class="btn btn-sm {% if invoice.customer_debit.active %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}">{% if invoice.customer_debit.active %}Geri Al{% else %}Cariye Kaydet{% endif %}</button>
+</form></div>

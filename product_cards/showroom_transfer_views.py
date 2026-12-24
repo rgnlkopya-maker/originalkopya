@@ -302,6 +302,12 @@ def _showroom_transfer_create_impl(request, draft_id):
         if not draft.customer_id:
             return failure("Föyde müşteri seçilmiş olmalıdır.")
 
+        from core.customer_currency import card_currency
+        try:
+            card_currency(draft.customer, draft.currency)
+        except ValueError as exc:
+            return failure(str(exc))
+
         original_rows, _, _, _ = _draft_rows(draft)
         priced_rows, _, vat_rate_for_order = _transfer_pricing(draft, original_rows)
         rows = _pending_transfer_rows(draft, priced_rows)

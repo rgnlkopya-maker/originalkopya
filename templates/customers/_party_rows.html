@@ -15,7 +15,7 @@
         <span class="party-mobile-label">Cari bakiye</span>
         {% for balance in record.directory_balances %}
           <span class="party-amount {{ balance.tone }}"><b>{{ balance.amount|floatformat:"2g" }} {{ balance.currency }}</b>{% if balance.state %}<span>{{ balance.state }}</span>{% endif %}</span>
-        {% empty %}<span class="party-none">Hareket yok</span>{% endfor %}
+        {% empty %}<span class="party-none">{% if party_label == "Müşteri" and not record.currency %}Para birimi seçilmedi{% else %}Hareket yok{% endif %}</span>{% endfor %}
       </span>
     {% endif %}
     <i class="bi bi-chevron-right party-arrow" aria-hidden="true"></i>

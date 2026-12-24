@@ -25,6 +25,11 @@ function refreshBedenSelects() {
 
 $(document).ready(function () {
     refreshBedenSelects();
+    $("#musteri_select").on("change.customerCurrency",function(){
+      const c=this.selectedOptions[0]?.dataset.currency;const field=document.querySelector('[name="para_birimi"]');
+      if(field){field.value=c|| (this.value?"":"TRY");field.readOnly=!!this.value;}
+      if(this.value&&!c)alert("Müşteri kartından para birimini seçin.");
+    });
 });
 
 /* ----------------- MÜŞTERİ ----------------- */
@@ -35,7 +40,7 @@ function musteriKaydet() {
     fetch("/ajax/musteri/ekle/", {
         method: "POST",
         headers: { "X-CSRFToken": getCSRFToken() },
-        body: new URLSearchParams({ "ad": ad })
+        body: new URLSearchParams({ "ad": ad, "currency": document.getElementById("modal_musteri_currency").value })
     })
     .then(res => res.json())
     .then(data => {
@@ -43,7 +48,7 @@ function musteriKaydet() {
             const select = document.getElementById("musteri_select");
             if (select) {
                 const opt = new Option(data.ad, data.id, true, true);
-                select.add(opt);
+                opt.dataset.currency = data.currency || ""; select.add(opt);
                 $("#musteri_select").trigger("change");
             }
 

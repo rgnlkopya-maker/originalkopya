@@ -30,7 +30,7 @@ SPECS = {
         "maliyet_indirimi": "Maliyet indirimi", "is_active": "Sipariş durumu",
         "aciklama": "Sipariş açıklaması", "resim": "Ana sipariş görseli",
     }),
-    "Musteri": ("Müşteri", {"ad": "Müşteri adı", "aktif": "Müşteri durumu"}),
+    "Musteri": ("Müşteri", {"ad": "Müşteri adı", "aktif": "Müşteri durumu", "currency": "Para birimi"}),
     "ShowroomPayment": ("Föy tahsilatı / ödeme sözü", {
         "entry_type": "Kayıt türü", "amount": "Tutar", "payment_date": "Tahsilat tarihi",
         "due_date": "Vade tarihi", "method": "Ödeme şekli", "note": "Tahsilat notu",

@@ -105,9 +105,8 @@ def render_account(request, rows, *, template, name, is_supplier=False, **extra)
     from collections import defaultdict
     from decimal import Decimal
     totals = defaultdict(Decimal)
-    if is_supplier:
-        for row in rows:
-            totals[row["currency"]] += (row.get("debt") or Decimal(0)) - (row.get("paid") or Decimal(0))
+    for row in rows:
+        totals[row["currency"]] += ((row.get("debt") or Decimal(0)) - (row.get("paid") or Decimal(0))) if is_supplier else (row.get("amount") or Decimal(0))
     context = {
         "period_balances": [{"currency":"TL" if key=="TRY" else key,"amount":value} for key,value in sorted(totals.items())],
         **extra, "party_name": name, "is_supplier": is_supplier, "period": period,

@@ -163,7 +163,7 @@ def sync_unexported_invoice_line_from_order(sender, instance, created, update_fi
     blocked_ps = ParasutInvoiceTransfer.objects.filter(
         invoice_id=OuterRef("invoice_id"), status__in=("SENDING", "UNKNOWN")
     )
-    line = (InvoiceLine.objects.filter(order_id=instance.pk, invoice__status="DRAFT")
+    line = (InvoiceLine.objects.filter(order_id=instance.pk, invoice__status="DRAFT").exclude(invoice__customer_debit__active=True)
             .annotate(bh_blocked=Exists(blocked_bh), ps_blocked=Exists(blocked_ps))
             .filter(bh_blocked=False, ps_blocked=False))
     changed_invoice_ids = list(line.filter(invoice__parasut_transfer__status="SENT").values_list("invoice_id", flat=True))
@@ -182,10 +182,10 @@ def sync_invoice_currency_from_order(sender, instance, created, update_fields=No
     if created or (update_fields is not None and "para_birimi" not in update_fields):
         return
     from django.db import transaction
-    from .invoice_models import InvoiceDraft, InvoiceLine
+    from .invoice_models import InvoiceDraft, InvoiceLine, CustomerInvoiceDebit
     new_currency = instance.para_birimi or "TRY"
     with transaction.atomic():
-        for line in InvoiceLine.objects.select_for_update().filter(order_id=instance.pk, invoice__status="DRAFT").select_related("invoice"):
+        for line in InvoiceLine.objects.select_for_update().filter(order_id=instance.pk, invoice__status="DRAFT").exclude(invoice_id__in=CustomerInvoiceDebit.objects.filter(active=True,draft_id__isnull=False).values("draft_id")).select_related("invoice"):
             invoice = InvoiceDraft.objects.select_for_update().get(pk=line.invoice_id)
             if invoice.currency == new_currency:
                 continue
@@ -193,7 +193,7 @@ def sync_invoice_currency_from_order(sender, instance, created, update_fields=No
             if not other_lines.exists():
                 existing = InvoiceDraft.objects.filter(
                     customer_id=invoice.customer_id, invoice_date=invoice.invoice_date,
-                    currency=new_currency, status="DRAFT"
+                    currency=new_currency, status="DRAFT", cari_separated=False
                 ).exclude(pk=invoice.pk).first()
                 if existing:
                     line.invoice_id = existing.pk
@@ -204,7 +204,7 @@ def sync_invoice_currency_from_order(sender, instance, created, update_fields=No
             else:
                 target, _ = InvoiceDraft.objects.get_or_create(
                     customer_id=invoice.customer_id, invoice_date=invoice.invoice_date,
-                    currency=new_currency, status="DRAFT",
+                    currency=new_currency, status="DRAFT", cari_separated=False,
                     defaults={"created_by_id": invoice.created_by_id},
                 )
                 line.invoice_id = target.pk

@@ -25,7 +25,7 @@ class ShowroomDeliveryDateTests(TestCase):
         self.user = get_user_model().objects.create_user(username="folio-date-owner")
         self.user.groups.add(self.patron)
         self.client.force_login(self.user)
-        self.customer = Musteri.objects.create(ad="Teslim Tarihi Test")
+        self.customer = Musteri.objects.create(ad="Teslim Tarihi Test", currency="TRY")
         self.product = UrunKod.objects.create(kod="DELIVERY-TEST", urun_tipi="DIGER")
         self.card, _ = ProductCard.objects.get_or_create(urun=self.product)
         self.folio = ShowroomDraft.objects.create(

@@ -1,5 +1,7 @@
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
+from django.db import transaction
+from .customer_currency import choose_currency
 from django.views.decorators.http import require_POST
 
 from .customer_models import CustomerDetail
@@ -44,18 +46,25 @@ def _save_customer_detail_from_post(customer, post):
 
 @require_POST
 @login_required
+@transaction.atomic
 def musteri_ekle_veya_aktif_et(request):
     ad = (request.POST.get("ad") or "").strip()
     if not ad:
         return JsonResponse({"success": False, "message": "Müşteri adı boş olamaz."})
 
-    musteri, created, reactivated = _reactivate_or_create(Musteri, "ad", ad)
+    existing = Musteri.objects.select_for_update().filter(ad__iexact=ad).first()
+    try:
+        currency = choose_currency(existing or Musteri(), request.POST.get("currency"))
+    except ValueError as exc:
+        return JsonResponse({"success": False, "message": str(exc)})
+    musteri, created, reactivated = _reactivate_or_create(Musteri, "ad", ad, {"currency": currency})
     if not created and not reactivated:
         return JsonResponse({
             "success": False,
             "message": "Bu müşteri zaten aktif.",
             "id": musteri.id,
             "ad": musteri.ad,
+            "currency": musteri.currency,
         })
 
     _save_customer_detail_from_post(musteri, request.POST)
@@ -65,6 +74,7 @@ def musteri_ekle_veya_aktif_et(request):
         "id": musteri.id,
         "ad": musteri.ad,
         "reactivated": reactivated,
+        "currency": musteri.currency,
     })
 
 

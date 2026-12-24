@@ -75,6 +75,8 @@ class ProductCost(models.Model):
 
 
 class Musteri(models.Model):
+    CURRENCIES = [("TRY", "TL"), ("USD", "USD"), ("EUR", "EUR"), ("GBP", "GBP")]
+    currency = models.CharField("Para birimi", max_length=3, choices=CURRENCIES, blank=True, default="")
     ad = models.CharField(max_length=200, db_index=True)
     aktif = models.BooleanField(default=True)   # 👈 EKLENDİ!
 

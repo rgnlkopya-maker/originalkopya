@@ -5,7 +5,7 @@
 {% endif %}
 <div class="cari-heading">
   <div><h1>Cari Hesap Hareketleri</h1><div class="cari-party">{{ party_name }}</div></div>
-  {% if not is_supplier %}
+  {% if not is_supplier and show_customer_payment_actions %}
   <div class="cari-header-actions">
     <a class="btn btn-outline-primary" href="{% url 'instrument_new' %}?musteri={{ customer.pk }}">Çek / Senet Ekle</a>
     {% if customer.aktif and not print_mode %}<button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#customerReceipt" aria-controls="customerReceipt" aria-expanded="false">+ Tahsilat Ekle</button>{% endif %}

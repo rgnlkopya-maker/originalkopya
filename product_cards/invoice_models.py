@@ -11,6 +11,7 @@ class InvoiceDraft(models.Model):
     status = models.CharField(max_length=8, choices=STATUS, default="DRAFT")
     currency = models.CharField(max_length=3, default="TRY")
     official_number = models.CharField(max_length=80, blank=True, default="")
+    cari_separated = models.BooleanField(default=False, editable=False)
     show_open_account_in_list = models.BooleanField(default=False)
     bizimhesap_manual_recorded = models.BooleanField(default=False)
     parasut_manual_recorded = models.BooleanField(default=False)
@@ -23,7 +24,7 @@ class InvoiceDraft(models.Model):
     class Meta:
         ordering = ["-invoice_date", "-id"]
         constraints = [
-            models.UniqueConstraint(fields=["customer", "invoice_date", "currency"], condition=models.Q(status="DRAFT"), name="one_open_invoice_per_customer_day_currency")
+            models.UniqueConstraint(fields=["customer", "invoice_date", "currency"], condition=models.Q(status="DRAFT", cari_separated=False), name="one_open_invoice_per_customer_day_currency")
         ]
 
 
@@ -194,3 +195,34 @@ class SharedInvoiceNumber(models.Model):
 class InvoiceNumberSequence(models.Model):
     """Singleton, transactionally locked to allocate invoice numbers."""
     last_number = models.PositiveIntegerField(default=0)
+
+class CustomerInvoiceDebit(models.Model):
+    """Local financial snapshot; never an external invoice transfer."""
+    draft = models.OneToOneField(InvoiceDraft, null=True, blank=True, on_delete=models.PROTECT, related_name="customer_debit")
+    standalone = models.OneToOneField(StandaloneInvoice, null=True, blank=True, on_delete=models.PROTECT, related_name="customer_debit")
+    customer = models.ForeignKey("core.Musteri", on_delete=models.PROTECT, related_name="invoice_debits")
+    invoice_date = models.DateField()
+    ft_number = models.PositiveIntegerField()
+    currency = models.CharField(max_length=3)
+    amount = models.DecimalField(max_digits=26, decimal_places=2)
+    items = models.JSONField(default=list)
+    active = models.BooleanField(default=True)
+    posted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    posted_at = models.DateTimeField()
+    revoked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["customer", "active", "-invoice_date"], name="customer_ft_debit_idx")]
+        constraints = [
+            models.CheckConstraint(condition=(models.Q(draft__isnull=False, standalone__isnull=True) | models.Q(draft__isnull=True, standalone__isnull=False)), name="customer_ft_debit_source"),
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="customer_ft_debit_positive"),
+        ]
+
+class CustomerInvoiceCariEvent(models.Model):
+    debit = models.ForeignKey(CustomerInvoiceDebit, on_delete=models.PROTECT, related_name="events")
+    action = models.CharField(max_length=7, choices=[("POST", "Cariye Kaydet"), ("UNPOST", "Geri Al")])
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    amount = models.DecimalField(max_digits=26, decimal_places=2)
+    currency = models.CharField(max_length=3)

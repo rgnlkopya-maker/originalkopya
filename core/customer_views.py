@@ -1,5 +1,9 @@
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.db import transaction
+from app_settings.access import has_full_access
+from .customer_currency import choose_currency
+from .party_balances import customer_balances
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from app_settings.access import data_scope_value, customer_scope_allows
@@ -27,6 +31,7 @@ def _save_customer_detail(detail, post):
 
 
 @login_required
+@transaction.atomic
 def customer_list(request):
     if not _can_view(request.user):
         return HttpResponseForbidden("Müşterileri görme yetkiniz yok.")
@@ -37,7 +42,12 @@ def customer_list(request):
             messages.error(request, "Müşteri / firma adı boş olamaz.")
             return redirect("customer_list")
 
-        customer = _find_customer_by_name(ad)
+        customer = Musteri.objects.select_for_update().filter(ad__iexact=ad).order_by("id").first()
+        try:
+            currency = choose_currency(customer or Musteri(), request.POST.get("currency"))
+        except ValueError as exc:
+            messages.error(request, str(exc))
+            return redirect("customer_list")
         created = False
         reactivated = False
 
@@ -50,10 +60,11 @@ def customer_list(request):
                 return redirect("customer_detail_report", customer_id=customer.id)
             customer.aktif = True
             customer.ad = ad
-            customer.save(update_fields=["aktif", "ad"])
+            customer.currency = currency
+            customer.save(update_fields=["aktif", "ad", "currency"])
             reactivated = True
         else:
-            customer = Musteri.objects.create(ad=ad, aktif=True)
+            customer = Musteri.objects.create(ad=ad, aktif=True, currency=currency)
             created = True
 
         detail, _ = CustomerDetail.objects.get_or_create(customer=customer)
@@ -80,7 +91,14 @@ def customer_list(request):
     elif status == "pasif":
         customers = customers.filter(aktif=False)
 
+    customers = list(customers)
+    show_balances = has_full_access(request.user)
+    if show_balances:
+        balances = customer_balances([r.pk for r in customers])
+        for r in customers:
+            r.directory_balances = balances.get(r.pk, [])
     return render(request, "customers/customer_list.html", {
+        "show_balances": show_balances,
         "customers": customers,
         "q": q,
         "status": status,
@@ -90,11 +108,12 @@ def customer_list(request):
 
 
 @login_required
+@transaction.atomic
 def customer_edit(request, customer_id):
     if not _can_view(request.user):
         return HttpResponseForbidden("Müşteri bilgilerini düzenleme yetkiniz yok.")
 
-    customer = get_object_or_404(Musteri, pk=customer_id)
+    customer = get_object_or_404(Musteri.objects.select_for_update(), pk=customer_id)
     if not customer_scope_allows(request.user, customer):
         return HttpResponseForbidden("Bu müşteriyi görme yetkiniz yok.")
     detail, _ = CustomerDetail.objects.get_or_create(customer=customer)
@@ -106,9 +125,15 @@ def customer_edit(request, customer_id):
             messages.error(request, "Bu isimde başka bir müşteri zaten kayıtlı.")
             return redirect("customer_edit", customer_id=customer.id)
 
+        if has_full_access(request.user):
+            try:
+                customer.currency = choose_currency(customer, request.POST.get("currency")) if (request.POST.get("currency") or customer.currency) else ""
+            except ValueError as exc:
+                messages.error(request, str(exc))
+                return redirect("customer_edit", customer_id=customer.id)
         customer.ad = new_name
         customer.aktif = request.POST.get("aktif") == "on"
-        customer.save(update_fields=["ad", "aktif"])
+        customer.save(update_fields=["ad", "aktif", "currency"])
 
         _save_customer_detail(detail, request.POST)
         messages.success(request, "Müşteri bilgileri kaydedildi.")
@@ -117,4 +142,5 @@ def customer_edit(request, customer_id):
     return render(request, "customers/customer_edit.html", {
         "customer": customer,
         "detail": detail,
+        "can_set_currency": has_full_access(request.user),
     })

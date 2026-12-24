@@ -1,8 +1,10 @@
 from django.urls import path
-from . import manual_price_views, purchase_invoice_views
+from . import manual_price_views, purchase_invoice_views, invoice_cari_views
 from . import views, status_views, finance_views, price_list_views, showroom_views, showroom_print_views, showroom_transfer_views, public_product_views, public_qr_views, invoice_views, smart_pattern_views, showroom_photo_views, showroom_backup_views, folio_reader_views
 
 urlpatterns = [
+    path("faturalar/<int:invoice_id>/cari/", invoice_cari_views.invoice_cari_action, name="invoice_cari_action"),
+    path("faturalar/manuel/<int:invoice_id>/cari/", invoice_cari_views.standalone_cari_action, name="standalone_cari_action"),
     path("faturalar/merkez/", purchase_invoice_views.invoice_hub, name="invoice_hub"),
     path("faturalar/alis/", purchase_invoice_views.purchase_list, name="purchase_invoice_list"),
     path("faturalar/alis/yeni/", purchase_invoice_views.purchase_create, name="purchase_invoice_create"),
