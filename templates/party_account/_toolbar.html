@@ -1,22 +1,32 @@
-<div class="cari-toolbar">
-  <form method="get" class="cari-period" aria-label="Tarih aralığı">
-    {% if not is_supplier %}<input type="hidden" name="gorunum" value="cari">{% endif %}
-    <label>Başlangıç<input class="form-control" type="date" name="start" value="{{ period.start.value|default_if_none:'' }}"></label>
-    <label>Bitiş<input class="form-control" type="date" name="end" value="{{ period.end.value|default_if_none:'' }}"></label>
-    <button class="btn btn-primary" type="submit">Filtrele</button>
-    {% if period.start.value or period.end.value %}
-    <a class="btn btn-outline-secondary" href="{% if is_supplier %}{% url 'supplier_account' supplier.pk %}{% else %}?gorunum=cari{% endif %}">Temizle</a>
+<div class="cari-toolbar cari-compact-toolbar" aria-label="Hareket listesi araçları">
+  <div class="cari-tool-group" role="group" aria-label="Tarih filtresi, yazdırma ve Excel">
+    <details class="cari-filter-dropdown"{% if period.errors %} open{% endif %}>
+      <summary class="cari-tool{% if period.start.value or period.end.value %} cari-tool-active{% endif %}" title="{% if start or end %}{{ start|date:'d.m.Y'|default:'Başlangıç' }} – {{ end|date:'d.m.Y'|default:'Bugün' }}{% else %}Tarih aralığını filtrele{% endif %}">
+        <i class="bi bi-calendar3" aria-hidden="true"></i> <span>Tarih</span> <i class="bi bi-chevron-down cari-tool-chevron" aria-hidden="true"></i>
+      </summary>
+      <div class="cari-filter-panel">
+        <form method="get" class="cari-period" aria-label="Tarih aralığı">
+          {% if not is_supplier %}<input type="hidden" name="gorunum" value="cari">{% endif %}
+          <label>Başlangıç<input class="form-control" type="date" name="start" value="{{ period.start.value|default_if_none:'' }}"></label>
+          <label>Bitiş<input class="form-control" type="date" name="end" value="{{ period.end.value|default_if_none:'' }}"></label>
+          <div class="cari-filter-panel-buttons">
+            {% if period.start.value or period.end.value %}<a class="btn btn-sm btn-outline-secondary" href="{% if is_supplier %}{% url 'supplier_account' supplier.pk %}{% else %}?gorunum=cari{% endif %}">Temizle</a>{% endif %}
+            <button class="btn btn-sm btn-primary" type="submit">Filtrele</button>
+          </div>
+        </form>
+        {% if period.errors %}
+        <div class="text-danger small mt-2" role="alert">
+          {% if period.start.errors or period.end.errors %}Geçerli bir tarih girin.{% else %}{% for error in period.non_field_errors %}{{ error }}{% endfor %}{% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </details>
+    {% if not period.errors %}
+    <a class="cari-tool" target="_blank" rel="noopener" href="?{{ account_query_prefix }}format=print"><i class="bi bi-printer" aria-hidden="true"></i> <span>Yazdır</span></a>
+    <a class="cari-tool" href="?{{ account_query_prefix }}format=excel"><i class="bi bi-download" aria-hidden="true"></i> <span>Excel İndir</span></a>
+    {% else %}
+    <span class="cari-tool cari-tool-disabled" aria-disabled="true"><i class="bi bi-printer" aria-hidden="true"></i> Yazdır</span>
+    <span class="cari-tool cari-tool-disabled" aria-disabled="true"><i class="bi bi-download" aria-hidden="true"></i> Excel İndir</span>
     {% endif %}
-  </form>
-  {% if not period.errors %}
-  <div class="cari-actions">
-    <a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="?{{ account_query_prefix }}format=print"><i class="bi bi-printer" aria-hidden="true"></i> Yazdır</a>
-    <a class="btn btn-outline-secondary" href="?{{ account_query_prefix }}format=excel"><i class="bi bi-download" aria-hidden="true"></i> Excel İndir</a>
   </div>
-  {% endif %}
 </div>
-{% if period.errors %}
-<div class="alert alert-danger mt-2" role="alert">
-  {% if period.start.errors or period.end.errors %}Geçerli bir tarih girin.{% else %}{% for error in period.non_field_errors %}{{ error }}{% endfor %}{% endif %}
-</div>
-{% endif %}

@@ -28,7 +28,9 @@ class CariHeaderLayoutTests(TestCase):
         for item in ("cari-main-name",name,"Güncel bakiye","cari-main-amount","Başlangıç","Bitiş","Filtrele","Yazdır","Excel İndir","format=print","format=excel"):
             self.assertIn(item,card)
         self.assertEqual(html.count('<section class="cari-top-card"'),1)
-        self.assertEqual(html.count('class="cari-toolbar"'),1)
+        self.assertEqual(html.count('class="cari-toolbar cari-compact-toolbar"'),1)
+        self.assertIn('<details class="cari-filter-dropdown"',card)
+        self.assertIn('class="cari-tool-group"',card)
         self.assertNotIn("Yalnızca açıkça cariye",html)
         self.assertNotIn("Yeni cari alış ve ödemeler gösterilir",html)
         self.assertContains(response,"cari-list-title")

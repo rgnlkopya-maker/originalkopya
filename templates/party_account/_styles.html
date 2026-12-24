@@ -71,4 +71,26 @@
 @media(max-width:980px){.cari-top-card{grid-template-columns:1fr;gap:10px}.cari-top-card .cari-toolbar{justify-content:space-between}.cari-identity{justify-content:flex-start}}
 @media(max-width:600px){.cari-top-card{padding:10px;gap:9px}.cari-identity{gap:10px;justify-content:space-between;flex-wrap:nowrap;align-items:flex-start}.cari-name-block{flex:1 1 0}.cari-balance-block{padding-left:10px;max-width:57%;text-align:right}.cari-main-amount small{display:block;margin:2px 0 0}.cari-top-card .cari-main-amount{white-space:normal;overflow-wrap:anywhere}.cari-top-card .cari-toolbar{width:100%;gap:7px}.cari-top-card .cari-period,.cari-top-card .cari-actions{width:100%;flex-wrap:wrap}.cari-top-card .cari-period label{flex:1 1 40%;max-width:none;min-width:0}.cari-top-card .cari-period input{width:100%;font-size:16px;height:34px}.cari-top-card .cari-period button,.cari-top-card .cari-period a{flex:1 1 auto}.cari-top-card .cari-actions>*{flex:1}.cari-operation-row{justify-content:flex-start}}
 
+
+/* Three tools are one unit; dates no longer consume space while closed. */
+.cari-top-card .cari-compact-toolbar{display:flex;justify-content:flex-end!important;width:auto;position:relative;gap:0}
+.cari-tool-group{display:inline-flex;align-items:stretch;position:relative;border:1px solid #cfdbe9;border-radius:9px;background:#fff;white-space:nowrap;max-width:100%;box-shadow:0 1px 4px #223b5510}
+.cari-filter-dropdown{position:static;display:block;min-width:0;margin:0}
+.cari-tool-group .cari-tool{display:flex;gap:5px;align-items:center;justify-content:center;color:#29415f;background:#fff;text-decoration:none;font-size:12px;font-weight:650;min-height:36px;padding:5px 10px;border:0;line-height:1.1;cursor:pointer}
+.cari-tool-group>a,.cari-tool-group>span{border-left:1px solid #dce5ef}
+.cari-filter-dropdown>summary{list-style:none;border-radius:8px 0 0 8px}
+.cari-filter-dropdown>summary::-webkit-details-marker{display:none}
+.cari-tool-group>.cari-tool:last-child{border-radius:0 8px 8px 0}
+.cari-tool-group .cari-tool:hover,.cari-tool-group .cari-tool:focus-visible{background:#edf4fb;color:#204b82}
+.cari-tool-group .cari-tool.cari-tool-active,.cari-filter-dropdown[open]>summary{background:#e9f2fb;color:#1c4d85}
+.cari-tool-group .cari-tool-disabled{opacity:.5;cursor:default}
+.cari-tool-chevron{font-size:9px}.cari-filter-dropdown[open] .cari-tool-chevron{transform:rotate(180deg)}
+.cari-filter-panel{position:absolute;right:0;top:calc(100% + 7px);z-index:1050;width:290px;max-width:min(290px,calc(100vw - 40px));background:#fff;border:1px solid #d3dfeb;border-radius:12px;padding:12px;box-shadow:0 10px 25px rgba(28,50,79,.17);white-space:normal}
+.cari-top-card .cari-filter-panel .cari-period{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.cari-top-card .cari-filter-panel .cari-period label{max-width:none;min-width:0;width:100%;font-size:11px}
+.cari-top-card .cari-filter-panel .cari-period input{max-width:100%;width:100%;font-size:16px;height:34px;min-width:0}
+.cari-filter-panel-buttons{grid-column:1/-1;display:flex;justify-content:flex-end;gap:6px}
+.cari-top-card .cari-filter-panel .cari-filter-panel-buttons>*{flex:0 0 auto}
+@media(max-width:980px){.cari-top-card .cari-compact-toolbar{width:100%}}
+@media(max-width:600px){.cari-top-card .cari-compact-toolbar{justify-content:flex-end!important}.cari-tool-group{width:max-content;max-width:100%}.cari-tool-group .cari-tool{padding:5px 8px;min-height:36px;font-size:11px;gap:4px}.cari-tool-group .cari-tool span{white-space:nowrap}.cari-filter-panel{width:290px}}
 </style>
