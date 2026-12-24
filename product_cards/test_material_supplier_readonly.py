@@ -33,6 +33,15 @@ class MaterialSupplierReadonlyTests(TestCase):
         self.assertContains(response, '<option value="TRY">TL</option>', html=True)
         self.assertContains(response, '<option value="USD">USD</option>', html=True)
         self.assertNotContains(response, 'name="tedarikci"')
+        self.assertContains(response, '<legend>Malzeme Bilgileri</legend>', html=True)
+        self.assertContains(response, '<legend>Depo ve Stok</legend>', html=True)
+        self.assertContains(response, '<legend>Maliyet ve Alış Bilgileri</legend>', html=True)
+        for field in ("kod", "ad", "kategori", "kullanim_asamasi", "birim", "warehouse", "renk",
+                      "stok_miktari", "kritik_stok", "birim_maliyet", "birim_maliyet_para_birimi",
+                      "son_alis_tarihi", "material_image", "aciklama"):
+            self.assertContains(response, f'id="new-material-{field}"', count=1)
+            self.assertContains(response, f'for="new-material-{field}"', count=1)
+
 
     def test_new_card_accepts_currency_independent_of_supplier_and_keeps_opening_stock(self):
         self.assertEqual(self._create("QA-NEW-USD", stok_miktari="5", tedarikci="IGNORED").status_code, 302)
