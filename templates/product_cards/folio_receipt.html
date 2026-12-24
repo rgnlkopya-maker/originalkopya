@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% load static %}
+{% block content %}
+<script src="{% static 'js/operation_busy.js' %}"></script>
+<main class="container py-3" style="max-width:560px">
+ <a href="{% url 'showroom_detail_page' draft.pk %}" class="btn btn-outline-secondary btn-sm mb-3">← Föye dön</a>
+ <section class="card rounded-4 shadow-sm p-3 p-md-4">
+ <h4>Föy #{{ draft.pk }} · Tahsilat</h4>
+ <p class="text-muted">{{ draft.customer.ad }} · {{ draft.get_currency_display }}</p>
+ <p>{% if instrument %}Çek/senet portföyüne kaydolur ve müşteri alacağından düşer. Nakit kasasına yazılmaz.{% else %}Tahsilat seçilen kasaya ve müşterinin cari hareketlerine tek işlem olarak kaydolur.{% endif %}</p>
+ <form method="post" id="folioReceiptForm">{% csrf_token %}
+ {{ form.non_field_errors }}
+ {% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+ {% for field in form.visible_fields %}<div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+ <button class="btn btn-primary w-100" type="submit">Tahsilatı Kaydet</button>
+ </form>
+ </section>
+</main>
+<script>window.OperationBusy?.bindForm(document.querySelector("#folioReceiptForm"),{label:"Tahsilat kaydediliyor…"});</script>
+{% endblock %}

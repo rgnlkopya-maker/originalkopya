@@ -10,6 +10,7 @@ from core.gallery_google_photos import photos_picker_start, photos_picker_callba
 from core.product_gallery_views import gallery_new_product, product_gallery, create_album, create_group as gallery_create_group_view, upload_media, media_view, cover_media, reorder_media, delete_media
 from core.notification_center_views import notification_center
 from core.notification_inbox import notification_list as manager_notification_list, notification_unread_status, notification_delete, notification_delete_all
+from product_cards.folio_receipts import folio_receipt
 from core.instrument_views import instrument_list, instrument_edit, instrument_detail, instrument_endorser_add, instrument_mapping_save, instrument_inline_add, instrument_inline_status_update, instrument_bookkeeping_mark
 from core.instrument_attachment_views import attachment_upload, attachment_view, attachment_delete
 from core.instrument_backup_views import instrument_backup
@@ -97,6 +98,7 @@ urlpatterns = [
     path("yonetim/evrak-arsivi/evrak/<uuid:document_id>/", document_archive_views.archive_file, name="document_archive_file"),
     path("yonetim/yedekleme-merkezi/ayar/", backup_policy_update, name="backup_policy_update"),
     path("gizlilik-politikasi/", privacy_policy, name="privacy_policy"),
+    path("muhasebe/cek-senet/foy/<int:draft_id>/tahsilat/", folio_receipt, {"instrument":True}, name="folio_instrument_receipt"),
     path("muhasebe/cek-senet/", instrument_list, name="instrument_list"),
     path("muhasebe/cek-senet/sifre/", instrument_password_gate_view, name="instrument_password_gate"),
     path("muhasebe/cek-senet/yedekle/", instrument_backup, name="instrument_backup"),

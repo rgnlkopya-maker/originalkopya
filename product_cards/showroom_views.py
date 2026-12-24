@@ -13,12 +13,13 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from app_settings.access import has_access
+from app_settings.access import has_access, has_full_access
 from core.models import Beden, CustomerPricingRule, Musteri, Order, OrderEvent, Renk, URUN_TIPI_CHOICES, UrunKod
 from core.order_list_enhanced import STAGE_TRANSLATIONS
 from .price_list_views import _ensure_price_rates
 from .models import PriceListSettings, ProductCard, ShowroomDraft, ShowroomDraftItem, ShowroomOrderLink
 from .payment_models import ShowroomPayment
+from .folio_receipts import receipt_rows, receipt_total
 from .price_list_views import _can_manage, _ensure_price_rates, _price_rows, _real_profit_rate
 from .drive_folio_backup import queue_folio_drive_sync
 
@@ -178,7 +179,7 @@ def _serialize_draft(draft):
         group["satirlar"][row_maps[group_key][row_key]]["bedenler"].append(db_item.size)
     if draft.import_pending_items:
         groups = draft.import_pending_items
-    return {"ok":True,"draft":draft.id,"customer_id":str(draft.customer_id or ""),"currency":draft.currency,"usd_try":str(draft.usd_try),"eur_try":str(draft.eur_try),"gbp_try":str(draft.gbp_try),"order_taken_by":draft.order_taken_by or "","delivery_date":draft.delivery_date.isoformat() if draft.delivery_date else "","invoice_shipment_release_on":draft.invoice_shipment_release_on.isoformat() if draft.invoice_shipment_release_on else "","order_type":draft.order_type or "SERI","items":groups,"smart_import_active":bool(draft.import_pending_items),"payments":_payment_data(draft),"pricing_operations":draft.pricing_operations or [],"folio_adjustment_target":str(draft.folio_adjustment_target) if draft.folio_adjustment_target is not None else "","discount_rate":str(draft.discount_rate or 0),"discount_amount":str(draft.overall_discount_amount or 0),"vat_rate":str(draft.vat_rate or 0),"previous_balance":str(draft.previous_balance or 0),"updated_at":draft.updated_at.isoformat() if draft.updated_at else None}
+    return {"ok":True,"draft":draft.id,"customer_id":str(draft.customer_id or ""),"currency":draft.currency,"usd_try":str(draft.usd_try),"eur_try":str(draft.eur_try),"gbp_try":str(draft.gbp_try),"order_taken_by":draft.order_taken_by or "","delivery_date":draft.delivery_date.isoformat() if draft.delivery_date else "","invoice_shipment_release_on":draft.invoice_shipment_release_on.isoformat() if draft.invoice_shipment_release_on else "","order_type":draft.order_type or "SERI","items":groups,"smart_import_active":bool(draft.import_pending_items),"payments":_payment_data(draft),"posted_collected":str(receipt_total(draft)),"pricing_operations":draft.pricing_operations or [],"folio_adjustment_target":str(draft.folio_adjustment_target) if draft.folio_adjustment_target is not None else "","discount_rate":str(draft.discount_rate or 0),"discount_amount":str(draft.overall_discount_amount or 0),"vat_rate":str(draft.vat_rate or 0),"previous_balance":str(draft.previous_balance or 0),"updated_at":draft.updated_at.isoformat() if draft.updated_at else None}
 
 
 def _draft_summary(draft):
@@ -231,7 +232,7 @@ def _draft_summary(draft):
         folio_adjustment = target - folio_total
         folio_total = target
     previous_balance=max(Decimal("0"),draft.previous_balance or Decimal("0")); total=folio_total+previous_balance
-    collected=draft.payments.filter(entry_type="COLLECTION").aggregate(v=Sum("amount"))["v"] or Decimal("0"); promised=draft.payments.filter(entry_type="PROMISE").aggregate(v=Sum("amount"))["v"] or Decimal("0"); remaining=max(Decimal("0"),total-collected)
+    collected=draft.payments.filter(entry_type="COLLECTION").aggregate(v=Sum("amount"))["v"] or Decimal("0"); collected+=receipt_total(draft); promised=draft.payments.filter(entry_type="PROMISE").aggregate(v=Sum("amount"))["v"] or Decimal("0"); remaining=max(Decimal("0"),total-collected)
     return {"currency":draft.currency or "TRY","id":draft.id,"customer":draft.customer.ad if draft.customer else "Müşteri seçilmedi","product_count":items["product_count"] or 0,"total_qty":items["total_qty"] or 0,"subtotal":str(subtotal.quantize(Decimal("0.01"))),"discount":str(discount.quantize(Decimal("0.01"))),"vat_rate":str(vat_rate.quantize(Decimal("0.01"))),"vat":str(vat.quantize(Decimal("0.01"))),"pricing_steps":pricing_steps,"folio_adjustment":str(folio_adjustment.quantize(Decimal("0.01"))),"folio_adjustment_applied":folio_adjustment_applied,"folio_total":str(folio_total.quantize(Decimal("0.01"))),"previous_balance":str(previous_balance.quantize(Decimal("0.01"))),"total":str(total.quantize(Decimal("0.01"))),"collected":str(collected.quantize(Decimal("0.01"))),"promised":str(promised.quantize(Decimal("0.01"))),"remaining":str(remaining.quantize(Decimal("0.01"))),"updated_at":timezone.localtime(draft.updated_at).strftime("%d.%m.%Y %H:%M"),"status":draft.status,"requires_review":bool(draft.import_pending_items),"review_issues":(_smart_import_issues(draft.import_pending_items,draft.customer) if draft.import_pending_items else [])}
 
 
@@ -360,7 +361,7 @@ def _attach_live_order_statuses(draft, serialized_items):
     return serialized_items
 
 
-def _payment_rows(draft): return list(draft.payments.all().order_by("due_date","payment_date","id"))
+def _payment_rows(draft): return list(draft.payments.all().order_by("due_date","payment_date","id")) + receipt_rows(draft)
 
 
 def _customer_folios(user, customer):
@@ -389,7 +390,26 @@ def _build_payment_rows(draft, raw_payments):
     return rows
 
 
+def _validate_historical_payments(draft, rows):
+    def key(p):
+        return (p.method, p.amount, str(p.payment_date or ""), str(p.due_date or ""), p.note)
+    old = Counter(key(p) for p in draft.payments.filter(entry_type="COLLECTION"))
+    submitted = Counter(key(p) for p in rows if p.entry_type=="COLLECTION")
+    if old != submitted:
+        return "Eski tahsilat satırları korunur. Yeni tahsilat için föyü kaydedip Tahsilat Ekle butonunu kullanın."
+    return None
+
+
+def _replace_promises(draft, rows):
+    draft.payments.filter(entry_type="PROMISE").delete()
+    promises = [row for row in rows if row.entry_type=="PROMISE"]
+    if promises:
+        ShowroomPayment.objects.bulk_create(promises)
+
+
 def _delete_draft_safely(draft, *, explicit=False):
+    if draft.cari_receipts.exists():
+        raise ValueError("Cari tahsilatı bulunan föy silinemez. Tahsilat geçmişi korunmalıdır.")
     from core.business_history_operations import folio_snapshot, record_folio_snapshot
     audit_before = folio_snapshot(draft) if explicit else None
     ShowroomPayment.objects.filter(draft=draft).delete()
@@ -456,6 +476,11 @@ def showroom_draft_autosave(request):
             except ValueError as exc:
                 return JsonResponse({"ok":False,"message":str(exc)},status=400)
         draft=prior or _create_draft(request.user,customer)
+        payment_rows=_build_payment_rows(draft,raw_payments)
+        payment_error=_validate_historical_payments(draft,payment_rows)
+        if payment_error: return JsonResponse({"ok":False,"message":payment_error},status=400)
+        if draft.cari_receipts.exists() and (draft.customer_id != getattr(customer,"pk",None) or draft.currency != currency):
+            return JsonResponse({"ok":False,"message":"Cari tahsilat bulunan föyün müşterisi veya para birimi değiştirilemez."},status=400)
         rates = {}
         for code, field in (("USD", "usd_try"), ("EUR", "eur_try"), ("GBP", "gbp_try")):
             raw_rate = payload.get(field)
@@ -489,8 +514,7 @@ def showroom_draft_autosave(request):
                 if not isinstance(sizes,list): sizes=[]
                 for size in sizes: create_rows.append(ShowroomDraftItem(draft=draft,product_card=product_card,color=color,size=str(size or "")[:120],description=description,quantity=quantity,unit_price=unit_price))
         if create_rows: ShowroomDraftItem.objects.bulk_create(create_rows)
-        draft.payments.all().delete(); payment_rows=_build_payment_rows(draft,raw_payments)
-        if payment_rows: ShowroomPayment.objects.bulk_create(payment_rows)
+        _replace_promises(draft,payment_rows)
         record_folio_snapshot(draft, audit_before)
     return JsonResponse({"ok":True,"draft":draft.id,"requires_review":bool(pending_issues),"review_count":len(pending_issues),"updated_at":draft.updated_at.isoformat() if draft.updated_at else None})
 
@@ -569,6 +593,7 @@ def showroom_draft_action(request):
                 if not draft: return JsonResponse({"ok":False,"message":"Açık bir Föy bulunmuyor."},status=400)
                 if action!="delete" and not draft.items.exists() and not draft.import_pending_items: return JsonResponse({"ok":False,"message":"Boş Föy kaydedilemez."},status=400)
                 if action=="delete":
+                    if draft.cari_receipts.exists(): return JsonResponse({"ok":False,"message":"Cari tahsilatı bulunan föy silinemez."},status=409)
                     _delete_draft_safely(draft, explicit=True)
                     return JsonResponse({"ok":True,"message":"Taslak silindi."})
                 if action=="approve":
@@ -593,6 +618,7 @@ def showroom_draft_action(request):
             if action=="delete_saved":
                 draft_id=payload.get("draft_id"); target=ShowroomDraft.objects.filter(id=draft_id,created_by=request.user,status__in=["PENDING","APPROVED","TRANSFERRED"]).first()
                 if not target: return JsonResponse({"ok":False,"message":"Föy bulunamadı."},status=404)
+                if target.cari_receipts.exists(): return JsonResponse({"ok":False,"message":"Cari tahsilatı bulunan föy silinemez."},status=409)
                 _delete_draft_safely(target, explicit=True)
                 return JsonResponse({"ok":True,"message":"Föy silindi."})
         return JsonResponse({"ok":False,"message":"İşlem geçersiz."},status=400)
@@ -741,6 +767,13 @@ def showroom_customer_product_base_price(request):
         "folio_updated_at": timezone.localtime(item.draft.updated_at).strftime("%d.%m.%Y %H:%M"),
     })
 
+def _receipt_allowed(user,draft):
+    from app_settings.access import has_full_access, customer_scope_allows
+    return (has_full_access(user) and draft.status in ("PENDING","APPROVED","TRANSFERRED")
+            and draft.customer_id and draft.customer.aktif
+            and draft.customer.currency == draft.currency and customer_scope_allows(user,draft.customer))
+
+
 @login_required
 def showroom_detail_page(request,draft_id):
     if not _can_manage(request.user): return HttpResponseForbidden("Bu sayfaya erişim yetkiniz yok.")
@@ -750,7 +783,7 @@ def showroom_detail_page(request,draft_id):
     draft=get_object_or_404(draft_qs,id=draft_id,status__in=["PENDING","APPROVED","TRANSFERRED"])
     items=_attach_live_order_statuses(draft,_effective_serialized_items(draft))
     summary=_draft_summary(draft); status_label={"PENDING":"Taslak","APPROVED":"Onaylanan","TRANSFERRED":"Siparişe Aktarıldı"}[draft.status]; back_url_name="showroom_drafts_page" if draft.status=="PENDING" else "showroom_approved_page"
-    return render(request,"product_cards/showroom_detail.html",{"draft":draft,"items":items,"summary":summary,"payments":_payment_rows(draft),"status_label":status_label,"back_url_name":back_url_name})
+    return render(request,"product_cards/showroom_detail.html",{"draft":draft,"items":items,"summary":summary,"payments":_payment_rows(draft),"status_label":status_label,"back_url_name":back_url_name,"cari_receipt_allowed":_receipt_allowed(request.user,draft),"cari_receipt_manager":has_full_access(request.user)})
 
 
 @login_required
@@ -885,6 +918,10 @@ def showroom_edit_save(request,draft_id):
                 for size in row.get("bedenler") or []: create_rows.append(ShowroomDraftItem(draft=draft,product_card=card,color=str(row.get("renk") or "")[:120],size=str(size or "")[:120],description=str(row.get("aciklama") or "")[:500],quantity=qty,unit_price=price))
         if not create_rows and not pending_issues: return JsonResponse({"ok":False,"message":"Geçerli ürün satırı bulunamadı."},status=400)
         payment_rows=_build_payment_rows(draft,raw_payments)
+        payment_error=_validate_historical_payments(draft,payment_rows)
+        if payment_error: return JsonResponse({"ok":False,"message":payment_error},status=400)
+        if draft.cari_receipts.exists() and draft.customer_id != getattr(customer,"pk",None):
+            return JsonResponse({"ok":False,"message":"Cari tahsilat bulunan föyün müşterisi değiştirilemez."},status=400)
 
         from core.business_history_operations import folio_snapshot, record_folio_snapshot
         audit_before = folio_snapshot(draft)
@@ -914,8 +951,7 @@ def showroom_edit_save(request,draft_id):
             draft.invoice_shipment_release_on = release_on
         draft.customer=customer; draft.order_taken_by=order_taken_by; draft.delivery_date=delivery_date; draft.order_type=order_type if order_type in dict(Order.SIPARIS_TIPLERI) else "SERI"; draft.pricing_operations=pricing_operations; draft.folio_adjustment_target=folio_adjustment_target; draft.discount_rate=rate; draft.overall_discount_amount=amount; draft.vat_rate=vat_rate; draft.previous_balance=previous_balance; draft.import_pending_items=raw_items if pending_issues else []; draft.save(update_fields=["customer","order_taken_by","delivery_date","invoice_shipment_release_on","order_type","pricing_operations","folio_adjustment_target","discount_rate","overall_discount_amount","vat_rate","previous_balance","import_pending_items","updated_at"]); draft.items.all().delete();
         if create_rows: ShowroomDraftItem.objects.bulk_create(create_rows)
-        draft.payments.all().delete()
-        if payment_rows: ShowroomPayment.objects.bulk_create(payment_rows)
+        _replace_promises(draft,payment_rows)
         record_folio_snapshot(draft, audit_before)
 
         # Föy daha önce siparişe dönüştüyse yeni satırları mevcut siparişlerle yeniden bağla

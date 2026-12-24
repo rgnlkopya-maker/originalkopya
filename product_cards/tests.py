@@ -675,6 +675,10 @@ class ShowroomStatusToggleTests(TestCase):
         self.draft.status = "TRANSFERRED"
         self.draft.orders_created = True
         self.draft.save(update_fields=["status", "orders_created", "updated_at"])
+        from .payment_models import ShowroomPayment
+        from datetime import date
+        ShowroomPayment.objects.create(draft=self.draft,entry_type="COLLECTION",method="CASH",
+            amount=Decimal("100.00"),payment_date=date(2026,9,17),note="Kapora")
         payload = {
             "customer_id": self.customer.pk,
             "order_taken_by": "Tuba Şener",

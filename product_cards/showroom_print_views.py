@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, render
 
 from core.customer_models import CustomerDetail
 from .models import ShowroomDraft
+from .folio_receipts import receipt_rows
 from .price_list_views import _can_manage
 from .showroom_views import _draft_summary, _effective_serialized_items
 
@@ -86,7 +87,7 @@ def showroom_print_page(request, draft_id):
         "draft": draft,
         "customer_detail": customer_detail,
         "items": print_items,
-        "collection_payments": sorted(collection_payments, key=lambda p: (p.payment_date is None, str(p.payment_date or p.due_date or ""), p.id)),
+        "collection_payments": sorted(collection_payments, key=lambda p: (p.payment_date is None, str(p.payment_date or p.due_date or ""), p.id)) + receipt_rows(draft),
         "promise_payments": sorted(promise_payments, key=lambda p: (p.due_date is None, str(p.due_date or p.payment_date or ""), p.id)),
         "summary": summary,
         "status_label": status_label,
