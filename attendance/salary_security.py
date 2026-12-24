@@ -111,7 +111,7 @@ class SalaryPasswordGateMiddleware:
         destination = request.session.get("_salary_gate_next") or ""
         return render(request, "attendance_v2/salary_password_gate.html", {
             "error": error,
-            "is_cash_gate": destination.partition("?")[0] == reverse("cash_page"),
+            "is_cash_gate": destination.partition("?")[0].startswith(reverse("cash_page")),
         })
 
     @staticmethod

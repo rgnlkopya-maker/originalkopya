@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block page_title %}<title>Banka Kasası | MoliApp</title>{% endblock %}
+{% block extra_css %}
+<style>
+.bank-page{max-width:1200px;margin:18px auto;padding:0 12px 40px;color:#25324b}
+.bank-panel{background:#fff;border:1px solid #e1e8f2;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 4px 18px #152b4808}
+.bank-title{font-size:24px;font-weight:800;margin:6px 0}.bank-subtitle{font-size:16px;font-weight:800;margin:0 0 10px}
+.bank-muted{font-size:12px;color:#65748b;margin:0 0 12px}.bank-back{font-size:12px;font-weight:700;text-decoration:none}
+.bank-filter{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.bank-filter>div{min-width:130px;flex:0 1 166px}.bank-filter label{font-size:12px;font-weight:700;margin-bottom:4px;color:#425570}
+.bank-filter .errorlist{font-size:11px;color:#b42318;padding-left:15px;margin:4px 0}
+.bank-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:14px}
+.bank-total{border:1px solid #e3eaf3;background:#f8fafd;border-radius:12px;padding:10px;min-width:0}
+.bank-total h3{font-size:13px;font-weight:800;margin:0 0 6px}.bank-total dl{margin:0;display:grid;gap:4px}
+.bank-total dl div{display:flex;justify-content:space-between;gap:5px}.bank-total dt{font-size:10px;font-weight:600;color:#62728b}.bank-total dd{margin:0;font-size:12px;font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
+.bank-total .balance{border-top:1px solid #dbe4f0;padding-top:5px;margin-top:3px}.bank-total .balance dd{font-size:14px}
+.bank-table{min-width:650px;border-collapse:collapse;width:100%;font-size:12px}
+.bank-table th{background:#f5f8fc;color:#526681;padding:10px 8px;white-space:nowrap;text-align:left}
+.bank-table td{padding:10px 8px;border-bottom:1px solid #e9eef5;vertical-align:top;overflow-wrap:anywhere}
+.bank-table .amount{text-align:right;white-space:nowrap;font-weight:750;font-variant-numeric:tabular-nums}
+.bank-table .voided td{color:#758198;background:#f8fafc}.bank-table .voided .amount{text-decoration:line-through;color:#758198!important}
+.bank-pager{display:flex;justify-content:center;gap:12px;align-items:center;margin-top:12px;font-size:12px}
+@media(max-width:700px){.bank-title{font-size:21px}.bank-panel{padding:12px}.bank-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.bank-filter>div{flex:1 1 42%;min-width:110px}.bank-filter button{flex:0 0 auto}}
+@media print{.bank-filter,.bank-back,.bank-pager,.bank-daily{display:none}.bank-panel{box-shadow:none}.bank-table{min-width:0}}
+</style>
+{% endblock %}
+{% block content %}
+<main class="bank-page">
+ <header class="bank-panel">
+  <a class="bank-back" href="{% url 'cash_page' %}">← Kasalar</a>
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+   <h1 class="bank-title">Banka Kasası</h1>
+   <a class="btn btn-sm btn-outline-primary bank-daily" href="{% url 'cash_page' %}?defter=BANK&amp;gun={{ end|default:today|date:'Y-m-d' }}&amp;kasa={{ selected_currency|default:'TRY' }}"><i class="bi bi-bank" aria-hidden="true"></i> Günlük Kasa / Hareket Ekle</a>
+  </div>
+  <p class="bank-muted">Uygulamaya kaydedilen banka hareketleri. Bankanızın gerçek hesap bakiyesi değildir.</p>
+  <form method="get" class="bank-filter">
+   {% for field in form %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+   <button class="btn btn-primary" type="submit">Göster</button>
+   <a class="btn btn-outline-secondary" href="{% url 'bank_statement' %}">Temizle</a>
+  </form>
+  {{ form.non_field_errors }}
+ </header>
+ {% if page is not None %}
+ <section class="bank-panel">
+  <h2 class="bank-subtitle">Banka Hareketleri</h2>
+  <div class="bank-summary" aria-label="Para birimine göre banka hareketleri">
+   {% for total in totals %}
+   <article class="bank-total">
+    <h3>{{ total.label }}</h3>
+    <dl>
+     <div><dt>Dönem giriş</dt><dd class="text-success">{{ total.range_in|floatformat:"2g" }}</dd></div>
+     <div><dt>Dönem çıkış</dt><dd class="text-danger">{{ total.range_out|floatformat:"2g" }}</dd></div>
+     <div><dt>Dönem neti</dt><dd>{{ total.range_net|floatformat:"2g" }}</dd></div>
+     <div class="balance"><dt>{{ end|date:"d.m.Y" }} bakiye</dt><dd>{% if total.closing is not None %}{{ total.closing|floatformat:"2g" }}{% else %}—{% endif %}</dd></div>
+    </dl>
+   </article>
+   {% endfor %}
+  </div>
+  <div class="table-responsive" role="region" aria-label="Banka hareketleri" tabindex="0">
+   <table class="bank-table">
+    <thead><tr><th scope="col">Tarih</th><th scope="col">Müşteri / Tedarikçi</th><th scope="col">İşlem</th><th scope="col">Açıklama</th><th scope="col" class="amount">Tutar</th><th scope="col">Durum</th></tr></thead>
+    <tbody>
+    {% for row in page %}
+     <tr{% if row.voided_at %} class="voided"{% endif %}>
+      <td>{{ row.date|date:"d.m.Y" }}</td>
+      <td>{% if row.customer_id %}<a href="{% url 'customer_account' row.customer_id %}">{{ row.customer.ad }}</a>{% elif row.supplier_id %}<a href="{% url 'supplier_account' row.supplier_id %}">{{ row.supplier.ad }}</a>{% else %}—{% endif %}</td>
+      <td>{% if row.folio_receipt %}{{ row.folio_receipt.get_method_display }} · <a href="{% url 'showroom_detail_page' row.folio_receipt.draft_id %}">Föy #{{ row.folio_receipt.draft_id }}</a>{% elif row.customer_id %}Cari tahsilat{% elif row.supplier_id %}Tedarikçi ödemesi{% else %}Banka {{ row.get_direction_display|lower }} hareketi{% endif %}</td>
+      <td>{{ row.description }}</td>
+      <td class="amount {% if row.direction == 'IN' %}text-success{% else %}text-danger{% endif %}">{% if row.direction == 'IN' %}+{% else %}−{% endif %}{{ row.amount|floatformat:"2g" }} {{ row.get_currency_display }}</td>
+      <td>{% if row.voided_at %}<strong>Geri alındı</strong>{% if row.void_reason %}<div class="small">{{ row.void_reason }}</div>{% endif %}{% else %}Kaydedildi{% endif %}</td>
+     </tr>
+    {% empty %}<tr><td colspan="6" class="text-secondary py-4">Bu aralıkta banka hareketi yok.</td></tr>{% endfor %}
+    </tbody>
+   </table>
+  </div>
+  {% if page.paginator.num_pages > 1 %}<nav class="bank-pager" aria-label="Sayfalar">
+   {% if page.has_previous %}<a href="?{{ filters }}&amp;sayfa={{ page.previous_page_number }}">Önceki</a>{% endif %}
+   <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+   {% if page.has_next %}<a href="?{{ filters }}&amp;sayfa={{ page.next_page_number }}">Sonraki</a>{% endif %}
+  </nav>{% endif %}
+ </section>
+ {% endif %}
+</main>
+{% endblock %}

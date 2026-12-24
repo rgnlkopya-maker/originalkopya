@@ -19,6 +19,7 @@ from core.privacy_policy_views import privacy_policy
 from core.backup_center_views import backup_center, backup_policy_update
 from core import document_archive_views, shipping_box_views
 from core.cash_views import cash_page
+from core.bank_statement_views import bank_statement
 from core.retail_preview import retail_preview
 from core.backup_scheduler_views import scheduler_tick
 from core.instrument_drive_oauth import connect as instrument_drive_connect, callback as instrument_drive_callback, disconnect as instrument_drive_disconnect
@@ -88,6 +89,7 @@ urlpatterns = [
     path("yonetim/yedekleme-merkezi/", backup_center, name="backup_center"),
     path("yonetim/evrak-arsivi/", document_archive_views.archive_index, name="document_archive"),
     path("attendance/maaslar/kasa/", cash_page, name="cash_page"),
+    path("attendance/maaslar/kasa/banka/", bank_statement, name="bank_statement"),
     path("cari/kasa/<int:pk>/geri-al/", party_cash_undo, name="party_cash_undo"),
     path("perakende/", retail_preview, name="retail_preview"),
     path("yonetim/evrak-arsivi/klasor/yeni/", document_archive_views.archive_create_folder, name="document_archive_create_folder"),

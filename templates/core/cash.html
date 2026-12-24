@@ -45,11 +45,12 @@
 <div class="cash-page">
   {% if cashbook %}<a class="cash-back" href="{% url 'cash_page' %}?gun={{ day|date:'Y-m-d' }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Kasalar</a>{% endif %}
   <h1 class="cash-title">{{ cashbook_label|default:"Kasa" }}</h1>
+  {% if cashbook == "BANK" %}<a class="cash-back" href="{% url 'bank_statement' %}">Banka hareketleri listesi <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
   {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
   {% if not cashbook %}
   <div class="cash-book-grid" aria-label="Kasalar">
     {% for card in cash_cards %}
-    <a class="cash-book" href="?gun={{ day|date:'Y-m-d' }}&amp;defter={{ card.code }}">
+    <a class="cash-book" href="{% if card.code == 'BANK' %}{% url 'bank_statement' %}{% else %}?gun={{ day|date:'Y-m-d' }}&amp;defter={{ card.code }}{% endif %}">
       <h2>{{ card.label }}</h2>
       <p class="cash-book-date">{{ day|date:"d.m.Y" }} · Kasa bakiyeleri</p>
       <dl class="cash-book-balances">
@@ -85,11 +86,11 @@
       {% for entry in entries %}
         <tr><td>{{ entry.title }}</td><td>{{ entry.source }}</td><td>{{ entry.description|default:"—" }}</td>
         <td class="text-end cash-money {% if entry.direction == 'IN' %}text-success{% else %}text-danger{% endif %}">{% if entry.direction == 'IN' %}+{% else %}−{% endif %}{{ entry.amount|floatformat:2 }} {{ entry.currency_label }}</td><td class="text-end cash-money">{% if entry.balance is not None %}{{ entry.balance|floatformat:2 }} {{ entry.currency_label }}{% else %}—{% endif %}</td></tr>
-      {% empty %}<tr><td colspan="5" class="text-secondary py-4">Bu tarih için kayıtlı nakit hareketi yok.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="5" class="text-secondary py-4">Bu tarih için kayıtlı {% if cashbook == "BANK" %}banka{% else %}nakit{% endif %} hareketi yok.</td></tr>{% endfor %}
       </tbody>
     </table></div>
     <footer class="border-top px-3 py-2">
-      <button type="button" class="btn btn-outline-primary cash-entry-btn" data-bs-toggle="modal" data-bs-target="#cash-entry-modal"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nakit hareketi ekle</button>
+      <button type="button" class="btn btn-outline-primary cash-entry-btn" data-bs-toggle="modal" data-bs-target="#cash-entry-modal"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% if cashbook == "BANK" %}Banka{% else %}Nakit{% endif %} hareketi ekle</button>
     </footer>
   </section>
   <div class="modal fade" id="cash-entry-modal" tabindex="-1" aria-labelledby="cash-entry-title" aria-hidden="true">
