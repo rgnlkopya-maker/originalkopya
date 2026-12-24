@@ -10,7 +10,8 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import models, transaction
-from django.http import HttpResponseForbidden
+from django.http import HttpResponseForbidden, JsonResponse, Http404
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -300,22 +301,78 @@ def product_card_detail(request, card_id):
     return render(request, "product_cards/detail.html", {"card": card, "materials": materials, "usages": usages, "material_total": material_total, "calculated_total": card.toplam_maliyet, "current_product_cost": current_product_cost, "current_rate": current_rate, "rate_error": rate_error, "currency_choices": CURRENCY_CHOICES, "urun_tipi_choices": UrunKod._meta.get_field("urun_tipi").choices, "material_stage_choices": ProductMaterial.STAGE_CHOICES})
 
 
+def _new_material_error(request, errors):
+    if request.headers.get("X-Material-Form") == "popup":
+        return JsonResponse({"ok": False, "errors": errors}, status=400)
+    messages.error(request, "Malzeme kartı oluşturulamadı: " + " ".join(errors.values()))
+    return redirect("material_list")
+
+
+def _validate_new_material(post):
+    required = {
+        "ad": "Malzeme adı", "kod": "Malzeme kodu",
+        "kullanim_asamasi": "Kullanım aşaması", "birim": "Birim",
+        "birim_maliyet_para_birimi": "Maliyet dövizi", "birim_maliyet": "Birim maliyet",
+    }
+    errors = {}
+    for name, label in required.items():
+        value = (post.get(name) or "").strip()
+        if not value:
+            errors[name] = f"{label} zorunludur."
+            continue
+        field = Material._meta.get_field(name)
+        try:
+            if name == "birim_maliyet":
+                value = _decimal_from_post(value)
+                if not value.is_finite():
+                    raise ValueError
+            field.clean(value, None)
+        except (ValueError, ValidationError, InvalidOperation):
+            errors[name] = f"{label} için geçerli bir değer girin."
+    for name, label in (("stok_miktari", "Başlangıç stok"), ("kritik_stok", "Kritik stok")):
+        try:
+            value = _decimal_from_post(post.get(name))
+            if not value.is_finite():
+                raise ValueError
+            field_name = "stok_miktari" if name == "stok_miktari" else name
+            Material._meta.get_field(field_name).clean(value, None)
+        except (ValueError, ValidationError, InvalidOperation):
+            errors[name] = f"{label} için geçerli bir değer girin."
+    try:
+        _date_from_post(post.get("son_alis_tarihi"))
+    except ValueError:
+        errors["son_alis_tarihi"] = "Geçerli bir son alış tarihi girin."
+    return errors
+
+
 @login_required
 def material_list(request):
     if not _can_manage(request.user): return HttpResponseForbidden("Bu sayfaya erişim yetkiniz yok.")
     current_rate, rate_error = ensure_daily_rate(); warehouses=Warehouse.objects.filter(aktif=True).order_by("ad")
     if request.method == "POST":
         action = request.POST.get("action")
+        if action == "add":
+            errors = _validate_new_material(request.POST)
+            if errors:
+                return _new_material_error(request, errors)
         renk = (request.POST.get("renk") or "").strip()
         if action in {"add", "stock_movement", "transfer"} and renk and not Renk.objects.filter(ad=renk, aktif=True).exists():
+            if action == "add":
+                return _new_material_error(request, {"renk": "Aktif bir renk seçin."})
             messages.error(request, "Aktif bir renk seçin."); return redirect("material_list")
         if action == "add":
-            kod=(request.POST.get("kod") or "").strip().upper(); ad=(request.POST.get("ad") or "").strip(); birim=(request.POST.get("birim") or "M").strip(); kategori=(request.POST.get("kategori") or "DIGER").strip(); kullanim_asamasi=(request.POST.get("kullanim_asamasi") or "KESIM").strip(); para_birimi=(request.POST.get("birim_maliyet_para_birimi") or "TRY").strip(); warehouse=_warehouse_from_post(request)
+            kod=(request.POST.get("kod") or "").strip().upper(); ad=(request.POST.get("ad") or "").strip(); birim=(request.POST.get("birim") or "M").strip(); kategori=(request.POST.get("kategori") or "DIGER").strip(); kullanim_asamasi=(request.POST.get("kullanim_asamasi") or "KESIM").strip(); para_birimi=(request.POST.get("birim_maliyet_para_birimi") or "TRY").strip(); 
+            try:
+                warehouse = _warehouse_from_post(request)
+            except (Http404, ValueError, ValidationError):
+                return _new_material_error(request, {"warehouse": "Geçerli bir açılış deposu seçin."})
+            if not warehouse and _decimal_from_post(request.POST.get("stok_miktari")) > 0:
+                return _new_material_error(request, {"warehouse": "Başlangıç stoğu için açılış deposu seçin."})
             if para_birimi not in {"TRY","USD"}: para_birimi="TRY"
             if kategori not in {c[0] for c in Material.CATEGORY_CHOICES}: kategori="DIGER"
             if kullanim_asamasi not in {c[0] for c in Material.USAGE_STAGE_CHOICES}: kullanim_asamasi="KESIM"
             try: stok=_decimal_from_post(request.POST.get("stok_miktari")); kritik_stok=_decimal_from_post(request.POST.get("kritik_stok")); birim_maliyet=_decimal_from_post(request.POST.get("birim_maliyet")); son_alis_tarihi=_date_from_post(request.POST.get("son_alis_tarihi"))
-            except ValueError as exc: messages.error(request,str(exc)); return redirect("material_list")
+            except ValueError as exc: return _new_material_error(request, {"birim_maliyet": str(exc)})
             if kod and ad:
                 with transaction.atomic():
                     # Supplier text is legacy read-only information; never clear or replace it from the card form.
@@ -326,8 +383,16 @@ def material_list(request):
                 uploaded_image=request.FILES.get("material_image")
                 if uploaded_image:
                     try: material.image_url=_upload_image(uploaded_image,"material-cards",material.kod); material.save(update_fields=["image_url"])
-                    except Exception as exc: messages.error(request,f"Malzeme resmi yüklenemedi: {exc}"); return redirect("material_list")
+                    except Exception:
+                        recalculate_costs_for_material(material)
+                        warning = "Kart ve varsa açılış stoğu kaydedildi, ancak görsel yüklenemedi. Kartı yeniden oluşturmayın; görseli mevcut karttan tekrar yükleyebilirsiniz."
+                        if request.headers.get("X-Material-Form") == "popup":
+                            return JsonResponse({"ok": True, "warning": warning})
+                        messages.warning(request, warning)
+                        return redirect("material_list")
                 recalculate_costs_for_material(material); messages.success(request,"Malzeme kartı kaydedildi.")
+                if request.headers.get("X-Material-Form") == "popup":
+                    return JsonResponse({"ok": True})
         elif action == "update_info":
             material=get_object_or_404(Material,pk=request.POST.get("id"),aktif=True)
             try:

@@ -22,6 +22,31 @@
 #newMaterialCard .material-form-footer{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:15px 18px 0;align-items:end}
 #newMaterialCard .material-form-save{justify-self:end;min-height:42px;width:min(100%,190px);font-size:14px;border-radius:10px}
 @media(max-width:575px){#newMaterialCard .material-create-card{padding:16px 12px;border-radius:16px}#newMaterialCard .material-form-section{padding:13px 12px;border-radius:12px}#newMaterialCard .material-form-grid{gap:12px;grid-template-columns:1fr}#newMaterialCard .material-form-identity .material-name-field{grid-column:auto}#newMaterialCard .material-form-footer{padding:6px 12px 0}#newMaterialCard .material-form-save{width:100%;min-height:44px}}
+/* Creation popup and collapsed optional groups. */
+#newMaterialCard{width:min(740px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:20px;background:transparent;overflow:auto;box-shadow:0 20px 80px rgba(15,23,42,.25);overscroll-behavior:contain}
+#newMaterialCard::backdrop{background:rgba(15,23,42,.56)}
+#newMaterialCard .material-create-card{margin:0;width:100%;max-width:none;box-shadow:none}
+#newMaterialCard .material-create-title{justify-content:space-between;gap:10px}
+#newMaterialCard .material-create-title-text{display:flex;align-items:center;gap:11px}
+#newMaterialCard .material-close{display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;color:#475569;font-size:23px;line-height:1}
+#newMaterialCard .material-disclosure{border:1px solid #dfe6ef;border-radius:14px;background:#f8fafc;overflow:hidden}
+#newMaterialCard .material-disclosure summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 18px;color:#253f60;font-weight:750;font-size:14px;list-style:none}
+#newMaterialCard .material-disclosure summary::-webkit-details-marker{display:none}
+#newMaterialCard .material-disclosure summary::after{content:"";width:9px;height:9px;border-right:2px solid #597192;border-bottom:2px solid #597192;transform:rotate(45deg);margin-right:4px}
+#newMaterialCard .material-disclosure[open] summary::after{transform:rotate(225deg)}
+#newMaterialCard .material-disclosure[open] summary{border-bottom:1px solid #e3eaf3}
+#newMaterialCard .material-disclosure .material-form-section{border:0;border-radius:0;padding-top:14px}
+#newMaterialCard .material-disclosure legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;margin:0;border:0}
+#newMaterialCard .material-form-error{border:1px solid #efb8b8;background:#fff3f3;color:#9c2830;border-radius:12px;padding:12px 15px;font-size:13px;line-height:1.5}
+#newMaterialCard .material-form-error[hidden]{display:none}
+#newMaterialCard .material-form-error ul{margin:4px 0 0;padding-left:20px}
+#newMaterialCard .material-form-field .is-invalid{border-color:#cf515a!important;box-shadow:0 0 0 2px rgba(207,81,90,.09)}
+#newMaterialCard .material-required{color:#a3313d;margin:0 2px}
+#newMaterialCard .material-form-save:disabled{opacity:.65;cursor:wait}
+#newMaterialCard .material-required-note{font-size:12px;color:#64748b;margin:0 0 -3px}
+@media(max-width:575px){#newMaterialCard .material-disclosure summary{padding:14px 12px}}
+
+body.material-dialog-open{overflow:hidden}
 </style>
 {% endblock %}
 {% block content %}
@@ -30,52 +55,58 @@
     <div><div class="text-muted small">MALZEME YÖNETİMİ</div><h2 class="fw-bold mb-1">Malzeme Kartları</h2><div class="text-muted">Malzeme kimliği, kullanım aşaması ve depo stokları tek yerde.</div></div>
     <div class="material-head-actions">
       <input type="text" id="materialLiveSearch" class="material-search" autocomplete="off" placeholder="Malzeme kodu veya adı ara...">
-      <button type="button" class="add-material-btn" data-bs-toggle="collapse" data-bs-target="#newMaterialCard" aria-expanded="false" title="Yeni Malzeme Kartı">+</button>
+      <button type="button" class="add-material-btn" id="openNewMaterial" aria-haspopup="dialog" aria-controls="newMaterialCard" title="Yeni Malzeme Kartı">+</button>
       <a href="{% url 'warehouse_inventory' %}" class="btn btn-primary btn-soft">🏬 Depo Stokları</a>
       <a href="{% url 'product_card_list' %}" class="btn btn-outline-secondary btn-soft">← Ürün Kartları</a>
     </div>
   </div>
   {% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
 
-  <div class="collapse" id="newMaterialCard">
+  <dialog id="newMaterialCard" aria-labelledby="newMaterialTitle">
     <div class="soft-card material-create-card">
-      <h5 class="material-create-title"><span class="material-create-title-icon" aria-hidden="true">+</span>Yeni Malzeme Kartı</h5>
-      <form method="post" enctype="multipart/form-data" class="material-create-form">{% csrf_token %}<input type="hidden" name="action" value="add">
+      <h5 class="material-create-title" id="newMaterialTitle"><span class="material-create-title-text"><span class="material-create-title-icon" aria-hidden="true">+</span>Yeni Malzeme Kartı</span><button type="button" class="material-close" aria-label="Kapat">×</button></h5>
+      <div id="materialFormError" class="material-form-error" role="alert" tabindex="-1" hidden></div>
+      <form method="post" enctype="multipart/form-data" class="material-create-form" novalidate>{% csrf_token %}<input type="hidden" name="action" value="add">
+        <p class="material-required-note">* işaretli alanlar zorunludur.</p>
         <fieldset class="material-form-section">
           <legend>Malzeme Bilgileri</legend>
           <div class="material-form-grid material-form-identity">
-            <div class="material-form-field material-name-field"><label class="form-label" for="new-material-ad">Malzeme adı</label><input id="new-material-ad" name="ad" class="form-control" required></div>
-            <div class="material-form-field material-code-field"><label class="form-label" for="new-material-kod">Kod</label><input id="new-material-kod" name="kod" class="form-control" required></div>
+            <div class="material-form-field material-name-field"><label class="form-label" for="new-material-ad">Malzeme adı <span aria-hidden="true" class="material-required">*</span></label><input id="new-material-ad" maxlength="160" name="ad" class="form-control" required></div>
+            <div class="material-form-field material-code-field"><label class="form-label" for="new-material-kod">Kod <span aria-hidden="true" class="material-required">*</span></label><input id="new-material-kod" maxlength="80" name="kod" class="form-control" required></div>
             <div class="material-form-field"><label class="form-label" for="new-material-kategori">Kategori</label><select id="new-material-kategori" name="kategori" class="form-select">{% for v,l in category_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
-            <div class="material-form-field"><label class="form-label" for="new-material-kullanim_asamasi">Kullanım Aşaması</label><select id="new-material-kullanim_asamasi" name="kullanim_asamasi" class="form-select" required>{% for v,l in usage_stage_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
-            <div class="material-form-field"><label class="form-label" for="new-material-birim">Birim</label><select id="new-material-birim" name="birim" class="form-select"><option value="M">Metre</option><option value="ADET">Adet</option><option value="KG">Kg</option><option value="GR">Gram</option></select></div>
+            <div class="material-form-field"><label class="form-label" for="new-material-kullanim_asamasi">Kullanım Aşaması <span aria-hidden="true" class="material-required">*</span></label><select id="new-material-kullanim_asamasi" name="kullanim_asamasi" class="form-select" required><option value="">Seçin</option>{% for v,l in usage_stage_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+            <div class="material-form-field"><label class="form-label" for="new-material-birim">Birim <span aria-hidden="true" class="material-required">*</span></label><select id="new-material-birim" name="birim" class="form-select" required><option value="">Seçin</option><option value="M">Metre</option><option value="ADET">Adet</option><option value="KG">Kg</option><option value="GR">Gram</option></select></div>
           </div>
         </fieldset>
+        <details class="material-disclosure"><summary>Depo ve Stok</summary>
         <fieldset class="material-form-section">
           <legend>Depo ve Stok</legend>
           <div class="material-form-grid">
-            <div class="material-form-field"><label class="form-label" for="new-material-warehouse">Açılış Deposu</label><select id="new-material-warehouse" name="warehouse" class="form-select" required>{% for w in warehouses %}<option value="{{ w.id }}">{{ w.ad }}</option>{% endfor %}</select></div>
+            <div class="material-form-field"><label class="form-label" for="new-material-warehouse">Açılış Deposu</label><select id="new-material-warehouse" name="warehouse" class="form-select">{% for w in warehouses %}<option value="{{ w.id }}">{{ w.ad }}</option>{% endfor %}</select></div>
             <div class="material-form-field"><label class="form-label" for="new-material-renk">Renk</label><select class="form-select" id="new-material-renk" name="renk" aria-label="Renk"><option value="">Renk seç (opsiyonel)</option>{% for c in colors %}<option value="{{ c.ad }}">{{ c.ad }}</option>{% endfor %}</select></div>
             <div class="material-form-field"><label class="form-label" for="new-material-stok_miktari">Başlangıç stok</label><input id="new-material-stok_miktari" name="stok_miktari" type="number" step="0.001" min="0" value="0" class="form-control"></div>
             <div class="material-form-field"><label class="form-label" for="new-material-kritik_stok">Kritik stok</label><input id="new-material-kritik_stok" name="kritik_stok" type="number" step="0.001" min="0" value="0" class="form-control"></div>
           </div>
         </fieldset>
+        </details>
+        <details class="material-disclosure"><summary>Maliyet ve Alış Bilgileri</summary>
         <fieldset class="material-form-section">
           <legend>Maliyet ve Alış Bilgileri</legend>
           <div class="material-form-grid">
-            <div class="material-form-field"><label class="form-label" for="new-material-birim_maliyet">Birim maliyet</label><input id="new-material-birim_maliyet" name="birim_maliyet" type="number" step="0.0001" min="0" value="0" class="form-control"></div>
-            <div class="material-form-field"><label class="form-label" for="new-material-birim_maliyet_para_birimi">Maliyet dövizi</label><select id="new-material-birim_maliyet_para_birimi" name="birim_maliyet_para_birimi" class="form-select"><option value="TRY">TL</option><option value="USD">USD</option></select></div>
+            <div class="material-form-field"><label class="form-label" for="new-material-birim_maliyet">Birim maliyet <span aria-hidden="true" class="material-required">*</span></label><input id="new-material-birim_maliyet" name="birim_maliyet" type="number" step="0.0001" min="0" placeholder="Tutar girin" class="form-control" required></div>
+            <div class="material-form-field"><label class="form-label" for="new-material-birim_maliyet_para_birimi">Maliyet dövizi <span aria-hidden="true" class="material-required">*</span></label><select id="new-material-birim_maliyet_para_birimi" name="birim_maliyet_para_birimi" class="form-select" required><option value="">Seçin</option><option value="TRY">TL</option><option value="USD">USD</option></select></div>
             <div class="material-form-field"><label class="form-label" for="new-material-son_alis_tarihi">Son alış</label><input id="new-material-son_alis_tarihi" name="son_alis_tarihi" type="date" class="form-control"></div>
             <div class="material-form-field"><label class="form-label" for="new-material-material_image">Görsel</label><input id="new-material-material_image" name="material_image" type="file" accept="image/*" class="form-control"></div>
           </div>
         </fieldset>
+        </details>
         <div class="material-form-footer">
           <div class="material-form-field"><label class="form-label" for="new-material-aciklama">Açıklama</label><input id="new-material-aciklama" name="aciklama" class="form-control"></div>
           <button type="submit" class="btn btn-dark btn-soft material-form-save">Kartı Kaydet</button>
         </div>
       </form>
     </div>
-  </div>
+  </dialog>
 
   <div class="soft-card">
     <h5 class="fw-bold mb-3">Hammadde Kartları</h5>
@@ -99,6 +130,100 @@
 </div>
 <script>
 document.addEventListener('DOMContentLoaded', function(){
+  // Only the new material dialog: validate before posting and retain form data on errors.
+  const newMaterialDialog = document.getElementById('newMaterialCard');
+  const newMaterialTrigger = document.getElementById('openNewMaterial');
+  if (newMaterialDialog && newMaterialTrigger) {
+    const form = newMaterialDialog.querySelector('form');
+    const errorBox = newMaterialDialog.querySelector('#materialFormError');
+    const save = form.querySelector('[type="submit"]');
+    const close = newMaterialDialog.querySelector('.material-close');
+    const requiredNames = {ad:'Malzeme adı',kod:'Malzeme kodu',kullanim_asamasi:'Kullanım aşaması',birim:'Birim',birim_maliyet_para_birimi:'Maliyet dövizi',birim_maliyet:'Birim maliyet'};
+    let pending = false, needsRefresh = false;
+    function clearErrors() {
+      errorBox.hidden=true; errorBox.replaceChildren();
+      form.querySelectorAll('.is-invalid').forEach(el=>{el.classList.remove('is-invalid');el.removeAttribute('aria-invalid');});
+    }
+    function showErrors(errors, heading='Malzeme kartı oluşturulamadı.') {
+      clearErrors();
+      const title=document.createElement('strong');title.textContent=heading;errorBox.append(title);
+      const list=document.createElement('ul');
+      let first=null;
+      for (const [name,msg] of Object.entries(errors)) {
+        const li=document.createElement('li');li.textContent=msg;list.append(li);
+        const field=form.elements.namedItem(name);
+        if (field && field.classList) {
+          field.classList.add('is-invalid');field.setAttribute('aria-invalid','true');
+          const group=field.closest('details');if(group)group.open=true;
+          first=first||field;
+        }
+      }
+      errorBox.append(list);errorBox.hidden=false;
+      newMaterialDialog.scrollTop=0;
+      errorBox.focus({preventScroll:true});
+    }
+    newMaterialTrigger.addEventListener('click',()=>{
+      if(!newMaterialDialog.open){
+        newMaterialDialog.querySelectorAll('details').forEach(group=>group.open=false);
+        clearErrors();
+        newMaterialDialog.showModal();
+        document.body.classList.add('material-dialog-open');
+      }
+    });
+    close.addEventListener('click',()=>{if(!pending)newMaterialDialog.close();});
+    newMaterialDialog.addEventListener('cancel',event=>{if(pending)event.preventDefault();});
+    newMaterialDialog.addEventListener('close',()=>{
+      document.body.classList.remove('material-dialog-open');
+      if(needsRefresh)window.location.reload();
+    });
+    form.addEventListener('input',event=>{
+      if(event.target.classList){event.target.classList.remove('is-invalid');event.target.removeAttribute('aria-invalid');}
+    });
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();if(pending||needsRefresh)return;
+      const errors={};
+      for (const [name,label] of Object.entries(requiredNames)) {
+        const field=form.elements.namedItem(name);
+        if(!field.value.trim()) errors[name]=label+' zorunludur.';
+        else if(!field.validity.valid) errors[name]=label+' için geçerli bir değer girin.';
+      }
+      for (const field of form.querySelectorAll('input:not([type="hidden"]),select')) {
+        if(!field.validity.valid && !errors[field.name]) {
+          const label=field.labels?.[0]?.textContent.trim()||'Alan';
+          errors[field.name]=label+' için geçerli bir değer girin.';
+        }
+      }
+      if(Object.keys(errors).length){showErrors(errors);return;}
+      clearErrors();pending=true;save.disabled=true;close.disabled=true;
+      save.textContent='Kaydediliyor…';save.setAttribute('aria-busy','true');
+      try {
+        const response=await fetch(form.action||location.href, {method:'POST',body:new FormData(form),headers:{'X-Material-Form':'popup','Accept':'application/json'},credentials:'same-origin'});
+        if(!response.headers.get('content-type')?.includes('application/json')){
+          needsRefresh=true;save.textContent='Listeyi kontrol edin';
+          showErrors({general:response.status===403?'Oturum veya erişim yetkisini kontrol edin.':'Kayıt sonucu doğrulanamadı. Tekrar kaydetmeden önce malzeme kodunu listede kontrol edin.'},'Kayıt sonucu doğrulanamadı.');
+          return;
+        }
+        const data=await response.json();
+        if(!response.ok||!data.ok){showErrors(data.errors||{general:'İşlem tamamlanamadı.'});return;}
+        if(data.warning){
+          needsRefresh=true;
+          showErrors({general:data.warning},'Kart kaydedildi.');
+          save.textContent='Kart kaydedildi';return;
+        }
+        needsRefresh=true;
+        window.location.reload();
+      } catch(error) {
+        needsRefresh=true;save.textContent='Listeyi kontrol edin';
+        showErrors({general:'Bağlantı kesildi. Tekrar kaydetmeden önce malzeme kodunu listede kontrol edin.'},'Kayıt sonucu doğrulanamadı.');
+      } finally {
+        pending=false;close.disabled=false;
+        save.removeAttribute('aria-busy');
+        if(!needsRefresh){save.disabled=false;save.textContent='Kartı Kaydet';}
+      }
+    });
+  }
+
+
   const input = document.getElementById('materialLiveSearch');
   const mainRows = Array.from(document.querySelectorAll('.material-main-row'));
   const detailRows = Array.from(document.querySelectorAll('.material-detail-row'));
