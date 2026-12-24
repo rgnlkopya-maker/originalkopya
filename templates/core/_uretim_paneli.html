@@ -446,11 +446,13 @@
         {% endif %}
 
         {% if production_sections.sew %}
-        <section class="stage-card embellish-card" aria-label="Dikim işlemleri">
+        <details class="stage-card embellish-section" data-production-section="sew" aria-label="Dikim işlemleri">
+            <summary class="embellish-summary embellish-summary-main">Dikim</summary>
+            <div class="embellish-body embellish-card">
             {% sewing_panels as panels %}
             {% for stage, labels in panels %}
             <details class="embellish-section" data-sewing-section="{{ stage }}">
-                <summary class="embellish-summary{% if forloop.first %} embellish-summary-main{% endif %}">{{ labels.0 }}</summary>
+                <summary class="embellish-summary">{{ labels.0 }}</summary>
                 <div class="embellish-body"{% if order.production_locked %} inert{% endif %}>
                     <div class="stage-actions embellish-row embellish-row-three">
                         {% include "core/_embellishment_button.html" with action=labels.6 color="secondary" label=labels.1 %}
@@ -473,7 +475,8 @@
                     </div>
                 </div>
             </details>
-        </section>
+            </div>
+        </details>
         {% endif %}
 
         {% if production_sections.embellish %}

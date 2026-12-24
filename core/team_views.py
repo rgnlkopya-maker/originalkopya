@@ -20,6 +20,7 @@ from app_settings.permission_registry import FEATURE_GROUPS
 from core.models import OrderEvent, UserProfile
 from core.services.annual_leave import earned_annual_leave
 from core.services.order_status import FINANCIAL_STAGES, STATUS_LABELS
+from core.services.sewing_rules import DETAILED_SEWING_STAGES, sewing_substage_label
 from quality_tracking.models import QualityIssue
 
 User = get_user_model()
@@ -90,7 +91,12 @@ def _employee_work_query(preset, start, end, mode):
     return urlencode(params)
 
 
-def _event_label(stage,value): return STATUS_LABELS.get((stage,value),f"{(stage or '').replace('_durum','').replace('_',' ').title()} → {(value or '').replace('_',' ').title()}")
+def _event_label(stage,value,description=None):
+    if stage in DETAILED_SEWING_STAGES:
+        label = sewing_substage_label(stage,value,description)
+        if label:
+            return label
+    return STATUS_LABELS.get((stage,value),f"{(stage or '').replace('_durum','').replace('_',' ').title()} → {(value or '').replace('_',' ').title()}")
 
 @login_required
 def preview_user(request, user_id):
@@ -296,7 +302,7 @@ def employee_detail(request,user_id):
     issue_qs=QualityIssue.objects.filter(sorumlu_personeller=employee,created_at__date__range=(range_start,range_end)).select_related("order","order__musteri","kaydeden").distinct().order_by("-created_at","-id");issue_count=issue_qs.count();open_issue_count=issue_qs.filter(durum="ACIK").count()
     if issue_count:operation_counts.append({"stage":"quality_issue","value":"issue","label":"⚠️ Hata Kaydı","count":issue_count})
     activity_items=[]
-    for event in work_events_qs:activity_items.append(SimpleNamespace(timestamp=event.timestamp,is_quality=False,source_id=event.pk,operation_label=_event_label(event.stage,event.value),order=event.order,aciklama=event.aciklama or ""))
+    for event in work_events_qs:activity_items.append(SimpleNamespace(timestamp=event.timestamp,is_quality=False,source_id=event.pk,operation_label=_event_label(event.stage,event.value,event.aciklama),order=event.order,aciklama=event.aciklama or ""))
     for issue in issue_qs:activity_items.append(SimpleNamespace(timestamp=issue.created_at,is_quality=True,source_id=issue.pk,operation_label=f"⚠️ Hata: {issue.konu} · {'Açık' if issue.durum=='ACIK' else 'Çözüldü'}",order=issue.order,aciklama=issue.aciklama or ""))
     activity_items.sort(key=lambda item:item.timestamp,reverse=True);work_events_total=len(activity_items);work_events_page=Paginator(activity_items,100).get_page(request.GET.get("work_page"));role=employee.groups.first().name if employee.groups.exists() else "personel";role_labels={"personel":"Personel","mudur":"Müdür","patron":"Patron"};team_label=dict(TEAM_CHOICES).get(user_profile.gorev,user_profile.gorev.title())
     work_mode = "orders" if request.GET.get("work_mode") == "orders" else "list"

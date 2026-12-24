@@ -71,10 +71,13 @@ class EmbellishmentPanelTests(TestCase):
         self.assertNotContains(self.client.get(url), "data-sewing-section=")
         self.client.force_login(self.sewing)
         page = self.client.get(url)
-        for stage in ("dikim_durum", "beden_dikimi", "ust_etek_dikimi", "cikma_etek_dikimi", "aparat_dikimi", "dikim_yardim"):
+        for stage in ("dikim_durum", "beden_dikimi", "ust_etek_dikimi", "cikma_etek_dikimi", "aparat_dikimi", "beden_pitpit", "etek_pitpit", "dikim_yardim"):
             with self.subTest(stage=stage):
                 self.assertContains(page, f'<details class="embellish-section" data-sewing-section="{stage}">')
-        self.assertContains(page, ">Komple Dikim</summary>")
+        self.assertContains(page, '<summary class="embellish-summary embellish-summary-main">Dikim</summary>')
+        self.assertContains(page, '<summary class="embellish-summary">Komple Dikim</summary>')
+        self.assertContains(page, '<summary class="embellish-summary">Beden Pıtpıt</summary>')
+        self.assertContains(page, '<summary class="embellish-summary">Etek Pıtpıt</summary>')
         self.assertContains(page, ">Çıkma Etek Dikimi</summary>")
         for label in ("Çıkma Etek Dikimi Sırasına Alındı", "Çıkma Etek Dikmeye Başlandı",
                       "Çıkma Etek Dikimi Bitti", "Çıkma Etek Dikimi Beklemeye Alındı",
@@ -107,6 +110,47 @@ class EmbellishmentPanelTests(TestCase):
         self.assertIn(label, response.context["status_options"])
         initial = self.client.get(reverse("order_list"), {"status": "Çıkma Etek Dikmeye Başlandı"})
         self.assertNotIn(self.order.pk, [o.pk for o in initial.context["orders"]])
+
+    def test_pitpit_actions_history_latest_status_filter_and_graph(self):
+        from core.services.sewing_rules import PITPIT_STAGES, sewing_panel_labels
+        from core.services.order_status import status_label
+        from core.team_views import _event_label
+        from core.workshop_live_views import LOCAL_STAGES
+
+        for stage, name in PITPIT_STAGES.items():
+            with self.subTest(stage=stage):
+                self.client.force_login(self.sewing)
+                labels = sewing_panel_labels(stage)
+                self.assertEqual(LOCAL_STAGES[stage], name)
+                self.assertEqual(self.apply(stage, "bitti").status_code, 409)
+                self.assertEqual(self.apply(stage, "basladi", aciklama="Tekrar Başladım").status_code, 409)
+                for value, note, label in (
+                    ("siraya_alindi", "", labels[1]),
+                    ("basladi", "", labels[2]),
+                    ("beklemede", "Mola", labels[3]),
+                    ("basladi", "Tekrar Başladım", labels[4]),
+                    ("bitti", "", labels[5]),
+                ):
+                    self.client.force_login(self.sewing)
+                    response = self.apply(stage, value, aciklama=note, hx=True)
+                    self.assertContains(response, f">{label}</")
+                    event = self.order.events.filter(stage=stage).latest("id")
+                    self.assertEqual(status_label(event), label)
+                    self.assertEqual(_event_label(stage, value, note), label)
+                    self.client.force_login(self.manager)
+                    listing = self.client.get(reverse("order_list"), {"status": label, "graph_view": "1"})
+                    self.assertEqual(listing.status_code, 200)
+                    rows = list(listing.context["orders"])
+                    self.assertEqual([order.pk for order in rows], [self.order.pk], label)
+                    self.assertEqual(rows[0].formatted_status, label)
+                    self.assertIn(label, listing.context["status_options"])
+                    bucket = next(item for item in listing.context["graph_data"] if item["key"] == "sewing")
+                    self.assertIn(label, [item["label"] for item in bucket["details"]])
+                    if note == "Tekrar Başladım":
+                        initial = self.client.get(reverse("order_list"), {"status": labels[2]})
+                        self.assertNotIn(self.order.pk, [row.pk for row in initial.context["orders"]])
+                self.order.refresh_from_db()
+                self.assertEqual(self.order.dikim_durum, "bekliyor")
 
     def test_other_accordions_keep_existing_role_visibility(self):
         url = reverse("order_detail", args=[self.order.pk])

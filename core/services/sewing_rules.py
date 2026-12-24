@@ -10,13 +10,20 @@ MAIN_TO_HELP = {
     "ust_etek_dikimi": "ust_etek_dikimi_yardim",
 }
 HELP_TO_MAIN = {v: k for k, v in MAIN_TO_HELP.items()}
-SEWING_SUBSTAGES = {"beden_dikimi": "Beden Dikimi", "cikma_etek_dikimi": "Çıkma Etek Dikimi", "aparat_dikimi": "Aparat"}
+PITPIT_STAGES = {"beden_pitpit": "Beden Pıtpıt", "etek_pitpit": "Etek Pıtpıt"}
+SEWING_SUBSTAGES = {
+    "beden_dikimi": "Beden Dikimi", "cikma_etek_dikimi": "Çıkma Etek Dikimi",
+    "aparat_dikimi": "Aparat", **PITPIT_STAGES,
+}
+# These stages have individually named start and resume statuses in the enhanced list.
+DETAILED_SEWING_STAGES = {"cikma_etek_dikimi", *PITPIT_STAGES}
 SEWING_PANELS = {
     "dikim_durum": ("Komple Dikim", "Dikim", "Dikim", "sıraya_alındı"),
     "beden_dikimi": ("Beden Dikimi", "Beden Dikimi", "Beden Dikimi", "siraya_alindi"),
     "ust_etek_dikimi": ("Üst Etek Dikimi", "Üst Etek Dikim", "Üst Etek Dikimi", "siraya_alindi"),
     "cikma_etek_dikimi": ("Çıkma Etek Dikimi", "Çıkma Etek Dikimi", "Çıkma Etek Dikimi", "siraya_alindi"),
     "aparat_dikimi": ("Aparat", "Aparat", "Aparat", "siraya_alindi"),
+    **{stage: (name, name, name, "siraya_alindi") for stage, name in PITPIT_STAGES.items()},
 }
 SEWING_STAGES = MAIN_TO_HELP.keys() | HELP_TO_MAIN.keys() | SEWING_SUBSTAGES.keys()
 LABELS = {"dikim_durum": "Dikim", "ust_etek_dikimi": "Üst Etek Dikimi", **SEWING_SUBSTAGES}
