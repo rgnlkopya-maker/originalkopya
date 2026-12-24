@@ -1,0 +1,53 @@
+<style>
+.cari-heading,.cari-toolbar,.cari-period,.cari-actions{display:flex;align-items:end;gap:.65rem;flex-wrap:wrap}
+.cari-heading,.cari-toolbar{justify-content:space-between;margin-bottom:1rem}
+.cari-heading h1{font-size:clamp(1.25rem,3vw,1.6rem);font-weight:700;margin:0 0 .25rem}
+.cari-party{font-weight:600;color:#475569;overflow-wrap:anywhere}
+.cari-toolbar{border:1px solid #dce4ef;border-radius:12px;padding:.75rem;background:#f8fafc}
+.cari-period label{font-size:.85rem;font-weight:600;display:grid;gap:.2rem;color:#334155}
+.cari-period input{font-size:16px;width:9.3rem;max-width:100%}
+.cari-table-wrap{border:1px solid #dce4ef;border-radius:12px;overflow-x:auto}
+.cari-table{border-collapse:collapse;width:100%;text-align:left;color:#1e293b;background:#fff;font-size:.92rem}
+.cari-table th,.cari-table td{padding:.65rem .7rem;vertical-align:top}
+.cari-table th{background:#eff4fc;color:#253e72;white-space:nowrap;font-weight:700}
+.cari-table tbody{border-top:1px solid #e2e8f0}
+.cari-table tbody:nth-of-type(even){background:#f8fafc}
+.cari-date,.cari-number{white-space:nowrap;font-variant-numeric:tabular-nums}
+.cari-number{text-align:right}.cari-kind{font-weight:600}
+.cari-description{min-width:8rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.cari-items td{padding-top:.2rem;font-size:.85rem;overflow-wrap:anywhere}
+.cari-items small{font-weight:400}.cari-items ul{margin:.2rem 0 0;padding-left:1.25rem}
+.cari-empty{text-align:center;padding:1.5rem!important;color:#475569}
+@media(max-width:600px){
+ .cari-toolbar,.cari-actions{width:100%}.cari-actions>*{flex:1}.cari-period{gap:.45rem}
+ .cari-period label{max-width:calc(50% - .25rem)}
+ .cari-table td,.cari-table th{padding:.5rem .55rem}.cari-table{font-size:.85rem}
+}
+.cari-account .cari-back{background:#fff;color:#334155;border-color:#cbd5e1}
+.cari-account .cari-heading h1{color:#172d49;letter-spacing:-.02em}
+.cari-account .cari-party{color:#374961}
+.cari-account .cari-header-actions{display:flex;gap:.5rem;flex-wrap:wrap;max-width:100%}
+.cari-account .cari-toolbar{background:#f5f8fc}
+.cari-account .cari-period input{border-color:#b5c4d6}
+.cari-account .cari-toolbar .btn-outline-secondary{background:#fff;border-color:#aabbd0;color:#263d59}
+.cari-account .cari-back:hover,.cari-account .cari-toolbar .btn-outline-secondary:hover{background:#e6eef8;color:#122940}
+.cari-account .cari-list-heading{display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin:.55rem 0 .4rem;color:#42546b}
+.cari-account .cari-list-heading h2{font-size:1.05rem;font-weight:700;color:#172d49;margin:0}
+.cari-account .cari-list-heading span{font-size:.86rem;font-weight:600}
+.cari-account .cari-table-wrap{border-color:#cfdae8}
+#mainContent .cari-account .cari-table th{background:#e8f0fa;color:#233c60}
+.cari-account .cari-table tbody:nth-of-type(even){background:#f4f7fb}
+.cari-account .cari-movement-date{color:#40526a}
+.cari-account .cari-kind{font-weight:750;color:#172d49}
+.cari-account .cari-reference,.cari-account .cari-status-cell{overflow-wrap:anywhere}
+.cari-account .cari-reference a{color:#174b90;text-decoration:underline;text-underline-offset:.15em}
+.cari-account .cari-amount{color:#2b4059}
+.cari-account .cari-amount strong{color:#172d49;font-weight:750}
+.cari-account .cari-status{display:inline-block;max-width:100%;border-radius:6px;padding:.15rem .45rem;font-size:.84rem;font-weight:650;background:#e8eef6;color:#263d59}
+.cari-account .cari-status-void{background:#fbe9e7;color:#802b22}
+.cari-account .cari-void-note{color:#475569;margin-top:.25rem}
+.cari-account .cari-undo summary{color:#174b90;cursor:pointer;font-size:.86rem}
+.cari-account .cari-items td{padding-top:0!important}
+.cari-account .cari-items-content{border-left:3px solid #adc4df;padding:.4rem .75rem;background:#edf3fa;border-radius:0 7px 7px 0;color:#233952}
+.cari-account .cari-items-content li+li{margin-top:.2rem}
+</style>

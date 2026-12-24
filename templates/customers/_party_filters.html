@@ -1,0 +1,12 @@
+<div class="party-tools">
+  <form method="get" class="party-search" role="search">
+    <input type="search" name="q" value="{{ q }}" aria-label="{{ search_label }}" placeholder="{{ search_label }}…">
+    <input type="hidden" name="durum" value="{{ status }}">
+    <button type="submit">Ara</button>
+  </form>
+  <nav class="party-filters" aria-label="Duruma göre filtrele">
+    <a href="?durum=aktif&amp;q={{ q|urlencode }}"{% if status == 'aktif' %} aria-current="true"{% endif %}>Aktif <span>{{ active_count }}</span></a>
+    <a href="?durum=pasif&amp;q={{ q|urlencode }}"{% if status == 'pasif' %} aria-current="true"{% endif %}>Pasif <span>{{ passive_count }}</span></a>
+    <a href="?durum=tumu&amp;q={{ q|urlencode }}"{% if status == 'tumu' %} aria-current="true"{% endif %}>Tümü</a>
+  </nav>
+</div>

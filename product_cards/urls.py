@@ -1,8 +1,14 @@
 from django.urls import path
-from . import manual_price_views
+from . import manual_price_views, purchase_invoice_views
 from . import views, status_views, finance_views, price_list_views, showroom_views, showroom_print_views, showroom_transfer_views, public_product_views, public_qr_views, invoice_views, smart_pattern_views, showroom_photo_views, showroom_backup_views, folio_reader_views
 
 urlpatterns = [
+    path("faturalar/merkez/", purchase_invoice_views.invoice_hub, name="invoice_hub"),
+    path("faturalar/alis/", purchase_invoice_views.purchase_list, name="purchase_invoice_list"),
+    path("faturalar/alis/yeni/", purchase_invoice_views.purchase_create, name="purchase_invoice_create"),
+    path("faturalar/alis/<int:pk>/", purchase_invoice_views.purchase_detail, name="purchase_invoice_detail"),
+    path("faturalar/alis/<int:pk>/cari/", purchase_invoice_views.purchase_cari_action, name="purchase_invoice_cari_action"),
+    path("faturalar/alis/<int:pk>/sil/", purchase_invoice_views.purchase_delete, name="purchase_invoice_delete"),
     path("akilli-kalip/", smart_pattern_views.smart_pattern_home, name="smart_pattern_home"),
     path("akilli-kalip/ana-kalip/kaydet/", smart_pattern_views.smart_pattern_master_save, name="smart_pattern_master_save"),
     path("akilli-kalip/siparis/<int:order_id>/", smart_pattern_views.smart_pattern_order, name="smart_pattern_order"),

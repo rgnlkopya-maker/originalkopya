@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "product_cards/purchase_invoice_paper_style.html" %}
+<div class="invoice-actions manual-invoice-top-actions">
+ <a href="{% url 'purchase_invoice_list' %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-left me-1"></i>Alış Faturaları</a>
+ <button class="btn btn-sm btn-outline-primary manual-save-btn" type="submit" form="purchaseInvoice"><i class="bi bi-check2-circle me-1"></i>Faturayı Kaydet</button>
+</div>
+<form id="purchaseInvoice" method="post">
+ {% csrf_token %}{{ form.currency_shown }}{{ lines.management_form }}
+ <main class="invoice-paper purchase-paper">
+  {{ form.non_field_errors }}{{ form.currency_shown.errors }}{{ lines.non_form_errors }}
+  <div class="invoice-header">
+   <div class="invoice-company"><h2 style="font-weight:900">MOLİ TEKSTİL</h2><h1 class="h6 mt-2">Alış Faturası Ekle</h1><span class="invoice-muted">Alıcı</span></div>
+   <div class="invoice-customer">
+    <h5>Fatura Bilgileri</h5>
+    <div class="invoice-meta purchase-meta-grid">
+     <div>{{ form.supplier.label_tag }}{{ form.supplier }}{{ form.supplier.errors }}{% include "suppliers/_quick_add_button.html" with supplier_select_id="id_supplier" %}</div>
+     <div>{{ form.number.label_tag }}{{ form.number }}{{ form.number.errors }}</div>
+     <div>{{ form.invoice_date.label_tag }}{{ form.invoice_date }}{{ form.invoice_date.errors }}</div>
+     <div>{{ form.due_date.label_tag }}{{ form.due_date }}{{ form.due_date.errors }}</div>
+    </div>
+    <p class="invoice-muted mt-2">Para birimi: <strong id="purchase-currency">—</strong></p>
+   </div>
+  </div>
+  <div class="invoice-manual-table-wrapper">
+   <table class="invoice-manual-table purchase-line-table">
+    <thead><tr><th>Malzeme / Hizmet</th><th>Miktar</th><th>Birim</th><th>Birim Fiyat</th><th>KDV %</th><th><span class="visually-hidden">İşlem</span></th></tr></thead>
+    <tbody id="purchase-lines">{% for line in lines %}{% include "product_cards/purchase_invoice_line.html" with line=line only %}{% endfor %}</tbody>
+   </table>
+  </div>
+  <template id="purchase-empty">{% include "product_cards/purchase_invoice_line.html" with line=lines.empty_form only %}</template>
+  <button type="button" class="invoice-newline" id="purchase-add">+ Malzeme / Hizmet Ekle</button>
+  <div class="invoice-manual-summary" aria-live="polite">
+   <p>Mal / Hizmet Toplamı: <strong id="purchase-subtotal">0,00</strong></p>
+   <p>KDV: <strong id="purchase-vat">0,00</strong></p>
+   <h4>Toplam: <span id="purchase-total">0,00</span></h4>
+  </div>
+  <hr>
+  <div class="purchase-notes invoice-muted">{{ form.notes.label_tag }}{{ form.notes }}{{ form.notes.errors }}</div>
+ </main>
+</form>
+{% include "suppliers/_quick_add_dialog.html" %}
+<script>
+(() => {
+  const form = document.getElementById("purchaseInvoice");
+  const supplier = document.getElementById("id_supplier");
+  const currency = document.getElementById("id_currency_shown");
+  const output = document.getElementById("purchase-currency");
+  const lines = document.getElementById("purchase-lines");
+  const countInput = document.getElementById("id_lines-TOTAL_FORMS");
+  const add = document.getElementById("purchase-add");
+  const fields = (row, name) => row.querySelector('[name$="-' + name + '"]');
+  const formatter = new Intl.NumberFormat("tr-TR");
+  function scaled(input, digits) {
+    const match = /^(\d*)(?:\.(\d*))?$/.exec(input.value.trim());
+    if (!match || (!match[1] && !match[2])) return 0n;
+    return BigInt((match[1] || "0") + (match[2] || "").padEnd(digits, "0").slice(0,digits));
+  }
+  function money(cents) {
+    return formatter.format(cents / 100n) + "," + String(cents % 100n).padStart(2,"0") + (currency.value ? " " + output.textContent : "");
+  }
+  function totals() {
+    let subtotal=0n, vat=0n;
+    for (const row of lines.children) {
+      const netCents=(scaled(fields(row,"quantity"),3)*scaled(fields(row,"unit_price"),4)+50000n)/100000n;
+      subtotal+=netCents;
+      vat+=(netCents*scaled(fields(row,"vat_rate"),2)+5000n)/10000n;
+    }
+    document.getElementById("purchase-subtotal").textContent=money(subtotal);
+    document.getElementById("purchase-vat").textContent=money(vat);
+    document.getElementById("purchase-total").textContent=money(subtotal+vat);
+  }
+  function showCurrency() {
+    const next = supplier.selectedOptions[0]?.dataset.currency || "";
+    if (currency.value && currency.value !== next) {
+      for (const row of lines.children) fields(row,"unit_price").value="";
+    }
+    currency.value = next;
+    output.textContent = {TRY:"TL",USD:"USD",EUR:"EUR",GBP:"GBP"}[next] || "—";
+    totals();
+  }
+  function update() {
+    countInput.value = lines.children.length;
+    add.disabled = lines.children.length >= 100;
+    for (const row of lines.children) {
+      const material=fields(row,"material");
+      row.querySelector(".purchase-unit").textContent=material.selectedOptions[0]?.dataset.unit || "—";
+      row.querySelector(".purchase-description").hidden=Boolean(material.value);
+      row.querySelector("[data-remove]").disabled = lines.children.length <= 1;
+    }
+    totals();
+  }
+  supplier.addEventListener("change", showCurrency);
+  form.addEventListener("input",totals);
+  lines.addEventListener("change",update);
+  add.addEventListener("click", () => {
+    if (lines.children.length >= 100) return;
+    const fragment = document.getElementById("purchase-empty").content.cloneNode(true);
+    fragment.querySelectorAll("label,input,select").forEach(el=>{
+      for (const attr of ["for","id","name"]) if(el.hasAttribute(attr)) el.setAttribute(attr, el.getAttribute(attr).replaceAll("__prefix__", String(lines.children.length)));
+    });
+    lines.appendChild(fragment);
+    lines.lastElementChild.querySelector("select").focus();
+    update();
+  });
+  lines.addEventListener("click", event => {
+    const remove = event.target.closest("[data-remove]");
+    if (!remove || lines.children.length <= 1) return;
+    remove.closest(".purchase-line").remove();
+    Array.from(lines.children).forEach((row, index) => row.querySelectorAll("label,input,select").forEach(el => {
+      for (const attr of ["for","id","name"]) if (el.hasAttribute(attr)) el.setAttribute(attr, el.getAttribute(attr).replace(/lines-\d+-/, "lines-" + index + "-"));
+    }));
+    update();
+  });
+  form.addEventListener("submit", () => {const save=document.querySelector('[form="purchaseInvoice"][type="submit"]'); if(save){save.disabled=true;save.textContent="Kaydediliyor…";}});
+  showCurrency();
+  update();
+})();
+</script>
+{% endblock %}

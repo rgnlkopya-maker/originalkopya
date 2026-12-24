@@ -291,6 +291,12 @@ def update_shipment_plan_dates(queryset, planned_date):
         return count
 
 
+def record_purchase_invoice_lines(rows):
+    if _scope.get() is not None:
+        for line in rows:
+            _write("added", line, _details(line), "default")
+
+
 def _extra_after_save(kind, obj, old, using, created, context):
     if kind == "ShowroomDraft":
         if extra.route(context) in {"showroom_edit_save", "showroom_draft_autosave", "showroom_draft_discount_save"} and not created:

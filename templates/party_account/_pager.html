@@ -1,0 +1,7 @@
+{% if page.paginator.num_pages > 1 %}
+<nav class="d-flex gap-2 align-items-center justify-content-center mt-3" aria-label="Cari hareket sayfaları">
+  {% if page.has_previous %}<a class="btn btn-outline-secondary btn-sm" href="?{{ account_query_prefix }}sayfa={{ page.previous_page_number }}">Önceki</a>{% endif %}
+  <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn btn-outline-secondary btn-sm" href="?{{ account_query_prefix }}sayfa={{ page.next_page_number }}">Sonraki</a>{% endif %}
+</nav>
+{% endif %}

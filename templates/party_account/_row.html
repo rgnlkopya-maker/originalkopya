@@ -1,0 +1,36 @@
+<tr role="row" class="cari-movement">
+  <td role="cell" class="cari-date cari-movement-date" data-label="Tarih">{{ row.date|date:"d.m.Y"|default:"Tarihsiz" }}</td>
+  <td role="cell" class="cari-kind" data-label="İşlem">{{ row.kind }}</td>
+  <td role="cell" class="cari-reference" data-label="{% if is_supplier %}Malzeme / Evrak{% else %}Belge{% endif %}">{% if row.invoice_link and not print_mode %}<a href="{{ row.invoice_link }}">{{ row.reference }}</a>{% else %}{{ row.reference }}{% endif %}</td>
+  {% if is_supplier %}
+  <td role="cell" class="cari-description" data-label="Açıklama">
+    {% if row.quantity %}<div>{{ row.quantity|floatformat:"-3" }} {{ row.unit }} × {{ row.unit_price|floatformat:"-4" }} {{ currency }}</div>{% endif %}
+    {% if row.description %}<div>{% if row.invoice_link %}{{ row.description|linebreaksbr }}{% else %}{{ row.description }}{% endif %}</div>{% elif not row.quantity %}–{% endif %}
+  </td>
+  <td role="cell" class="cari-number cari-amount cari-debt{% if not row.debt %} cari-no-amount{% elif not row.paid %} cari-amount-only{% endif %}" data-label="Alış Tutarı">{% if row.debt %}<strong>{{ row.debt|floatformat:"2g" }} {{ currency }}</strong>{% else %}–{% endif %}</td>
+  <td role="cell" class="cari-number cari-amount cari-paid{% if not row.paid %} cari-no-amount{% elif not row.debt %} cari-amount-only{% endif %}" data-label="Ödeme Tutarı">{% if row.paid %}<strong>{{ row.paid|floatformat:"2g" }} {{ currency }}</strong>{% else %}–{% endif %}</td>
+  {% else %}
+  <td role="cell" data-label="Yöntem">{{ row.method|default:"–" }}</td>
+  <td role="cell" class="cari-date" data-label="Vade">{{ row.due|date:"d.m.Y"|default:"–" }}</td>
+  <td role="cell" class="cari-status-cell" data-label="Durum">{% if row.status %}<span class="cari-status{% if row.void_text %} cari-status-void{% endif %}">{{ row.status }}</span>{% else %}–{% endif %}
+    {% if row.void_text %}<div class="cari-void-note small">{{ row.void_text }}</div>{% endif %}
+    {% if row.undo_url and not print_mode %}
+      <details class="cari-undo mt-1"><summary>Geri Al</summary>
+        <form method="post" action="{{ row.undo_url }}" class="mt-1">
+          {% csrf_token %}<input class="form-control form-control-sm" name="reason" aria-label="Geri alma nedeni" placeholder="Geri alma nedeni" maxlength="200" required>
+          <button class="btn btn-outline-danger btn-sm mt-1" type="submit">Tahsilatı Geri Al</button>
+        </form>
+      </details>
+    {% endif %}
+  </td>
+  <td role="cell" class="cari-number cari-amount cari-single-amount" data-label="Tutar"><strong>{{ row.amount|floatformat:"2g" }} {{ currency }}</strong></td>
+  {% endif %}
+</tr>
+{% if row.debit_items and not is_supplier %}
+<tr role="row" class="cari-items"><td role="cell" colspan="7">
+  <div class="cari-items-content"><strong>Fatura kalemleri <small>(KDV hariç birim fiyat)</small></strong>
+  <ul>{% for item in row.debit_items %}
+    <li>{{ item.description }} · {{ item.quantity|floatformat:"-3" }} {{ item.unit }} × {{ item.unit_price|floatformat:"2g" }} {{ currency }}</li>
+  {% endfor %}</ul></div>
+</td></tr>
+{% endif %}

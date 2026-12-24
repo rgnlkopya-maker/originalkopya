@@ -1,0 +1,9 @@
+<form method="post" action="{% url 'supplier_quick_add' %}" data-supplier-create-form>
+  {% csrf_token %}
+  {% if form.errors %}<p role="alert" class="text-danger">İşaretlenen alanları kontrol edin.</p>{% endif %}
+  <div class="customer-form-grid">{% include 'suppliers/_fields.html' %}</div>
+  <div class="d-flex justify-content-end gap-2 mt-3">
+    <button type="button" class="btn btn-light" data-supplier-quick-close>Vazgeç</button>
+    <button type="submit" class="btn btn-primary">Tedarikçiyi Kaydet</button>
+  </div>
+</form>

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block extra_css %}
+{% include "customers/_party_directory_css.html" %}
+<style>
+.supplier-card{border:1px solid #e6eaf2;background:#fff;border-radius:16px;padding:16px;margin:0 0 14px}
+.customer-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.customer-field.full,.customer-section{grid-column:1/-1}
+.customer-field label{display:block;font-size:.85rem;font-weight:700;margin-bottom:4px}
+.customer-field input,.customer-field textarea,.customer-field select{width:100%;border:1px solid #dfe4ed;border-radius:10px;padding:8px}
+.customer-field .errorlist{color:#a61923}
+</style>
+{% endblock %}
+{% block content %}
+<main class="party-directory">
+  <header class="party-head">
+    <div><p class="party-kicker">MUHASEBE</p><h1>Tedarikçiler</h1></div>
+    {% include "suppliers/_quick_add_button.html" with supplier_button_class="party-add" %}
+  </header>
+  {% include "customers/_party_filters.html" with search_label="Tedarikçi ara" %}
+  {% if form.errors %}
+    <form method="post" class="supplier-card">
+      {% csrf_token %}<h3 class="h5">Yeni Tedarikçi Ekle</h3>
+      <div class="customer-form-grid mb-3">{% include 'suppliers/_fields.html' %}</div>
+      <a class="btn btn-light" href="{% url 'supplier_list' %}">Vazgeç</a><button class="btn btn-primary save-customer" type="submit">Tedarikçiyi Kaydet</button>
+    </form>
+  {% endif %}
+  {% include "customers/_party_rows.html" with party_label="Tedarikçi" detail_route="supplier_detail" empty_label="Bu filtrede tedarikçi bulunamadı." %}
+  <p class="party-note">Bu aşamada yalnızca yeni mal alışları ve cariye kaydedilmiş alış faturaları hesaba katılır. Geçmiş borçlar ve ödemeler henüz aktarılmadı.</p>
+</main>
+{% include "suppliers/_quick_add_dialog.html" %}
+{% endblock %}

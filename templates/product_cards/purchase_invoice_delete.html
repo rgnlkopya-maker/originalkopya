@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block page_title %}<title>Alış Faturası Sil | MoliApp</title>{% endblock %}
+{% block content %}
+<main class="container py-3">
+  <div class="card card-body mx-auto" style="max-width:36rem">
+    <h1 class="h5">Alış faturası silinsin mi?</h1>
+    <p class="mb-2"><strong>{{ invoice.number }}</strong> · {{ invoice.supplier.ad }}</p>
+    <p class="mb-3">{{ invoice.invoice_date|date:"d.m.Y" }} · {{ invoice.total|floatformat:2 }} {{ invoice.get_currency_display }}</p>
+    <p>Fatura alış listesinde ve cari işlemlerde kullanılmayacak. Geçmiş kayıtlar korunur.</p>
+    <form method="post" class="d-flex gap-2 flex-wrap">
+      {% csrf_token %}
+      <input type="hidden" name="confirm" value="1">
+      <button type="submit" class="btn btn-danger">Faturayı Sil</button>
+      <a class="btn btn-outline-secondary" href="{{ list_url }}">Vazgeç</a>
+    </form>
+  </div>
+</main>
+{% endblock %}

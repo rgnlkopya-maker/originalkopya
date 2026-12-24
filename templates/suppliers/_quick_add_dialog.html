@@ -1,0 +1,95 @@
+<dialog id="sharedSupplierDialog" aria-labelledby="sharedSupplierHeading" data-endpoint="{% url 'supplier_quick_add' %}">
+  <div class="supplier-dialog-title"><h2 class="h5 mb-0" id="sharedSupplierHeading">Yeni Tedarikçi Ekle</h2><button type="button" class="btn-close" aria-label="Kapat" data-supplier-quick-close></button></div>
+  <div id="sharedSupplierContent" class="supplier-dialog-content" aria-live="polite"></div>
+</dialog>
+<style>
+#sharedSupplierDialog{width:min(92vw,760px);max-height:90vh;border:1px solid #dfe4ed;border-radius:16px;padding:0;background:#fff;color:#273044;box-shadow:0 20px 60px #0f172a55}
+#sharedSupplierDialog::backdrop{background:#0f172a66}.supplier-dialog-title,.supplier-dialog-content{padding:16px 18px}.supplier-dialog-title{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e7eaf2}
+#sharedSupplierDialog .customer-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}#sharedSupplierDialog .customer-section,#sharedSupplierDialog .customer-field.full{grid-column:1/-1}
+#sharedSupplierDialog .customer-section{font-weight:700;border-bottom:1px solid #e7eaf2;padding:6px 0}
+#sharedSupplierDialog .customer-field label{display:block;font-size:.8rem;margin-bottom:4px}#sharedSupplierDialog .customer-field input,#sharedSupplierDialog .customer-field textarea{width:100%;border:1px solid #dfe4ed;border-radius:10px;padding:8px 10px}
+#sharedSupplierDialog .errorlist{color:#a32735;font-size:.85rem;padding-left:1rem}@media(max-width:620px){#sharedSupplierDialog .customer-form-grid{grid-template-columns:1fr}}
+</style>
+<script>
+(() => {
+  const dialog = document.getElementById('sharedSupplierDialog');
+  const content = document.getElementById('sharedSupplierContent');
+  if (!dialog || !content) return;
+  let controller, targetId, launchButton, created = false, saving = false;
+  const error = (message) => {
+    let note = content.querySelector('[data-supplier-feedback]');
+    if (!note) {
+      note = document.createElement('p');
+      note.dataset.supplierFeedback = '';
+      note.setAttribute('role', 'alert');
+      note.className = 'text-danger';
+      content.prepend(note);
+    }
+    note.textContent = message;
+  };
+  document.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-supplier-quick-add]');
+    if (!button || dialog.open) return;
+    targetId = button.dataset.supplierSelectId || '';
+    launchButton = button;
+    created = false;
+    const request = controller = new AbortController();
+    content.textContent = 'Form yükleniyor…';
+    dialog.showModal();
+    try {
+      const response = await fetch(dialog.dataset.endpoint, {signal: request.signal, credentials: 'same-origin'});
+      if (!response.ok || response.redirected) throw new Error();
+      const html = await response.text();
+      if (controller === request) content.innerHTML = html;
+    } catch (failure) {
+      if (failure.name !== 'AbortError') { content.textContent = ''; error('Form açılamadı. Kapatıp yeniden deneyin.'); }
+    }
+  });
+  dialog.addEventListener('click', (event) => { if (!saving && event.target.closest('[data-supplier-quick-close]')) dialog.close(); });
+  dialog.addEventListener('cancel', (event) => { if (saving) event.preventDefault(); });
+  dialog.addEventListener('close', () => {
+    if (controller) controller.abort();
+    if (!created) launchButton?.focus();
+  });
+  dialog.addEventListener('submit', async (event) => {
+    const form = event.target.closest('[data-supplier-create-form]');
+    if (!form) return;
+    event.preventDefault();
+    const save = form.querySelector('button[type="submit"]');
+    if (save.disabled) return;
+    save.disabled = true;
+    saving = true;
+    const request = controller;
+    try {
+      const response = await fetch(dialog.dataset.endpoint, {method:'POST', body:new FormData(form), signal:request.signal, credentials:'same-origin'});
+      if (controller !== request || !dialog.open) return;
+      if (response.status === 422) { content.innerHTML = await response.text(); return; }
+      if (response.status !== 201 || response.redirected) throw new Error();
+      const supplier = await response.json();
+      const select = targetId && document.getElementById(targetId);
+      created = true;
+      const selects = new Set(document.querySelectorAll('select[data-supplier-select]'));
+      if (select && select.tagName === 'SELECT') selects.add(select);
+      for (const input of selects) {
+        if (!Array.from(input.options).some((o) => o.value === String(supplier.id))) {
+          const option = new Option(supplier.name, String(supplier.id));
+          option.dataset.supplierCurrency = supplier.currency || "";
+          option.dataset.currency = supplier.currency || "";
+          input.add(option);
+        }
+      }
+      if (select && select.tagName === 'SELECT') {
+        select.value = String(supplier.id);
+        select.dispatchEvent(new Event('change', {bubbles:true}));
+        dialog.close();
+        select.focus();
+      } else {
+        dialog.close();
+        window.location.reload();
+      }
+    } catch (failure) {
+      if (failure.name !== 'AbortError') error('Tedarikçi kaydedilemedi. Bilgileri kontrol edip yeniden deneyin.');
+    } finally { save.disabled = false; saving = false; }
+  });
+})();
+</script>

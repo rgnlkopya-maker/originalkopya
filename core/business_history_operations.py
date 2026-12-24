@@ -31,6 +31,14 @@ def target_for(obj):
         return "User", obj.record.user_id
     if kind == "CustomerPricingRule":
         return "Musteri", obj.customer_id
+    if kind == "Supplier":
+        return "Supplier", obj.pk
+    if kind == "SupplierPurchase":
+        return "Supplier", obj.supplier_id
+    if kind == "PurchaseInvoice":
+        return "PurchaseInvoice", obj.pk
+    if kind == "PurchaseInvoiceLine":
+        return "PurchaseInvoice", obj.invoice_id
     if kind == "ProductMaterial":
         return "ProductCard", obj.product_card_id
     return "", None

@@ -28,6 +28,8 @@ DERIVED_CATEGORIES = {"Föy ürün satırı", "Sipariş finans hareketi", "Fatur
 PAYROLL_CATEGORIES = {"Maaş tanımı", "Maaş dönemi", "Maaş / avans ödemesi",
     "Maaş ücret dönemi", "Planlanan maaş / avans", "Kasa açılış bakiyesi"}
 TARGETS = {
+    "Supplier": ("suppliers.Supplier", "supplier_detail"),
+    "PurchaseInvoice": ("suppliers.PurchaseInvoice", "purchase_invoice_detail"),
     "Order": ("core.Order", "order_detail"),
     "Musteri": ("core.Musteri", "customer_edit"),
     "ProductCard": ("product_cards.ProductCard", "product_card_detail"),
@@ -68,6 +70,7 @@ def _link_targets(entries, base_query):
             "StandaloneInvoice": ["pk", "is_proforma"],
             "ShowroomDraft": ["pk", "status"],
             "CashEntry": ["pk", "cashbook", "currency", "date"],
+            "PurchaseInvoice": ["pk", "deleted_at"],
         }.get(kind, ["pk"])
         existing[kind] = {row[0]: row[1:] for row in apps.get_model(model).objects.filter(pk__in=ids).values_list(*fields)}
     counts = {
@@ -80,6 +83,8 @@ def _link_targets(entries, base_query):
         if entry.target_id in existing.get(entry.target_model, {}):
             route = TARGETS[entry.target_model][1]
             attrs = existing[entry.target_model][entry.target_id]
+            if entry.target_model == "PurchaseInvoice" and attrs[0]:
+                continue
             if entry.target_model == "StandaloneInvoice" and attrs[0]:
                 route = "proforma_invoice_edit"
             if entry.target_model == "ShowroomDraft" and attrs[0] == "DRAFT":

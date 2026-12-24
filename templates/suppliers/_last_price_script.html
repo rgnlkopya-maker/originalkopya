@@ -1,0 +1,57 @@
+<script>
+(() => {
+  const form = document.getElementById('supplierPurchase');
+  if (!form) return;
+  const material = form.elements.namedItem('material');
+  const date = form.elements.namedItem('date');
+  const currency = form.elements.namedItem('currency');
+  const price = form.elements.namedItem('unit_price');
+  const hint = document.getElementById('supplierLastPriceHint');
+  const button = document.getElementById('supplierUseLastPrice');
+  let request, last;
+  function show() {
+    if (!last) { button.hidden = true; return; }
+    if (!last.found) {
+      hint.textContent = 'Bu tedarikçiden önceki alış yok.';
+      button.hidden = true;
+      return;
+    }
+    let line = `Son alış: ${last.date} · ${last.quantity} ${last.unit} · ${last.unit_price} ${last.currency_label}/${last.unit}`;
+    if (!last.same_unit) line += ' (Ölçü birimi değişmiş.)';
+    else if (currency.value !== last.currency) line += ' (Para birimi farklı.)';
+    hint.textContent = line;
+    button.hidden = !last.same_unit || last.currency !== currency.value;
+  }
+  async function refresh() {
+    request?.abort();
+    last = null;
+    button.hidden = true;
+    hint.textContent = '';
+    if (!material.value) return;
+    const current = request = new AbortController();
+    const params = new URLSearchParams({material:material.value});
+    if (date.value) params.set('through', date.value);
+    hint.textContent = 'Son alış aranıyor…';
+    try {
+      const response = await fetch(form.dataset.lastPriceUrl + '?' + params.toString(), {signal:current.signal, credentials:'same-origin'});
+      if (!response.ok || response.redirected) throw new Error();
+      const data = await response.json();
+      if (request !== current || current.signal.aborted) return;
+      last = data;
+      show();
+    } catch (error) {
+      if (request === current && error.name !== 'AbortError') hint.textContent = 'Son alış bilgisi alınamadı.';
+    }
+  }
+  material.addEventListener('change', refresh);
+  date.addEventListener('change', refresh);
+  currency.addEventListener('change', show);
+  button.addEventListener('click', () => {
+    if (!last?.found || !last.same_unit || last.currency !== currency.value) return;
+    price.value = last.unit_price;
+    price.dispatchEvent(new Event('input', {bubbles:true}));
+    price.focus();
+  });
+  if (material.value) refresh();
+})();
+</script>

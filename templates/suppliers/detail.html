@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}{{ supplier.ad }} · Tedarikçi Kartı{% endblock %}
+{% block extra_css %}{% include 'reports/_party_card_styles.html' %}
+<style>
+.supplier-card .contactitem div{white-space:pre-wrap;overflow-wrap:anywhere}
+.supplier-card .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.supplier-card .customer-panel[hidden]{display:none}
+@media(max-width:700px){.supplier-card .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+{% endblock %}
+{% block content %}
+<div class="cd supplier-card" id="supplierCard">
+  <div class="head">
+    <div class="headtop">
+      <div>
+        <a class="back" href="{% url 'supplier_list' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Tedarikçiler</a>
+        <h1 class="title">{{ supplier.ad }}</h1>
+        <div class="sub">Tedarikçi kartı ve alış geçmişi · {% if supplier.aktif %}Aktif{% else %}Pasif{% endif %}</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap align-items-end">
+        <a class="btnf" href="{% url 'supplier_edit' supplier.pk %}"><i class="bi bi-pencil me-1" aria-hidden="true"></i> Bilgileri Düzenle</a>
+        <a class="btnf" href="{% url 'supplier_account' supplier.pk %}"><i class="bi bi-journal-text me-1" aria-hidden="true"></i> Cari Hesap Hareketleri</a>
+        <form method="get" class="filter">
+          <div><label for="supplierCardStart">Başlangıç</label><input id="supplierCardStart" type="date" name="start" value="{{ start }}"></div>
+          <div><label for="supplierCardEnd">Bitiş</label><input id="supplierCardEnd" type="date" name="end" value="{{ end }}"></div>
+          <button class="btnf" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Uygula</button>
+          <a class="btnf btnclear" href="{% url 'supplier_detail' supplier.pk %}">Temizle</a>
+        </form>
+      </div>
+    </div>
+    <div class="summary">
+      {% if date_error %}<span role="alert">{{ date_error }}</span>
+      {% elif debit_count %}Seçilen dönemde {{ debit_count }} alış hareketi, {{ material_count }} farklı malzeme.
+      {% else %}Seçilen dönemde mal alışı bulunamadı.{% endif %}
+    </div>
+  </div>
+  <nav class="customer-tabs" aria-label="Tedarikçi kartı bölümleri">
+    <button type="button" class="customer-tab active" aria-controls="supplier-overview" aria-pressed="true" data-supplier-panel="overview">Genel Bakış</button>
+    <button type="button" class="customer-tab" aria-controls="supplier-info" aria-pressed="false" data-supplier-panel="info">Tedarikçi Bilgileri</button>
+    <button type="button" class="customer-tab" aria-controls="supplier-history" aria-pressed="false" data-supplier-panel="history">Alış Geçmişi</button>
+  </nav>
+  <section class="customer-panel active" id="supplier-overview">
+    <div class="kpis">
+      <div class="kpi"><span>Mal Alışı</span><b>{{ purchase_count }}</b></div>
+      <div class="kpi"><span>Farklı Malzeme</span><b>{{ material_count }}</b></div>
+      <div class="kpi"><span>Alış Faturası</span><b>{{ invoice_count }}</b></div>
+      <div class="kpi"><span>Kayıtlı İşlem</span><b>{{ debit_count }}</b></div>
+    </div>
+    <div class="box"><h3>Dönem Özeti</h3>
+      <div class="infogrid">
+        <div class="info"><span>İlk Alış</span><b>{{ purchase_dates|first|date:'d.m.Y'|default:'—' }}</b></div>
+        <div class="info"><span>Son Alış</span><b>{{ purchase_dates|last|date:'d.m.Y'|default:'—' }}</b></div>
+        <div class="info"><span>Son Alış Kaydı</span><b>{{ last_material|default:'—' }}</b></div>
+      </div>
+    </div>
+    <div class="box"><h3>Malzeme İçgörüleri</h3><div class="insightgrid">
+      <div class="insight"><span>En Sık Alınan Malzemeler</span>{% for name,count in top_materials %}<div class="listrow"><b>{{ name }}</b><span class="badgecount">{{ count }} alış</span></div>{% empty %}<b>—</b>{% endfor %}</div>
+      <div class="insight"><span>Alış Ölçü Birimleri</span>{% for name,count in units %}<div class="listrow"><b>{{ name }}</b><span class="badgecount">{{ count }} alış</span></div>{% empty %}<b>—</b>{% endfor %}</div>
+    </div></div>
+    <div class="box"><h3>Seçili Dönemdeki Alışlar</h3>
+      {% if purchase_chart %}<div class="chartbox"><canvas id="supplierPurchaseChart" role="img" aria-label="Tarihe göre alış hareketi sayısı"></canvas></div>{% else %}<div class="sub">Grafik için alış kaydı yok.</div>{% endif %}
+    </div>
+    <div class="box"><h3>Dönemsel Alışlar</h3>
+      <div class="table-responsive"><table><thead><tr><th>Para Birimi</th><th>Alış Toplamı</th></tr></thead><tbody>
+      {% for entry in currency_totals %}<tr><td>{% if entry.code == 'TRY' %}TL{% else %}{{ entry.code }}{% endif %}</td><td>{{ entry.purchases|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="2">Kayıtlı alış yok.</td></tr>{% endfor %}
+      </tbody></table></div><p class="sub mt-2 mb-0">Yalnızca sistemde kayıtlı hareketlerdir; cari bakiye değildir.</p>
+    </div>
+  </section>
+  <section class="customer-panel" id="supplier-info" hidden>
+    {% for title, fields in sections %}<div class="box">
+      <h3>{{ title }}</h3><div class="contactgrid">
+        {% for label,value in fields %}<div class="contactitem"><span>{{ label }}</span><div>{{ value|default:'—' }}</div></div>{% endfor %}
+      </div>
+    </div>{% endfor %}
+  {% if can_delete_supplier %}<div class="box">
+      <a class="btn btn-outline-danger btn-sm" href="{% url 'supplier_delete' supplier.pk %}">Tedarikçiyi Sil</a>
+    </div>{% endif %}
+  </section>
+  <section class="customer-panel" id="supplier-history" hidden>
+    <div class="box"><h3>Alış Geçmişi</h3>
+      {% if debit_count > 100 %}<p class="sub">Son 100 alış gösteriliyor. <a href="{% url 'supplier_account' supplier.pk %}">Tüm cari hareketleri aç</a>.</p>{% endif %}
+      <div class="table-responsive"><table><thead><tr><th>Alış Tarihi</th><th>Malzeme / Evrak</th><th>Miktar</th><th>Birim Fiyat</th><th>Alış Tutarı</th><th>Açıklama</th></tr></thead><tbody>
+      {% for row in purchase_rows %}
+        <tr><td class="text-nowrap">{{ row.date|date:'d.m.Y' }}</td><td>{% if row.invoice_link %}<a href="{{ row.invoice_link }}">{{ row.reference }}</a>{% else %}<strong>{{ row.reference }}</strong>{% endif %}</td><td class="text-nowrap">{% if row.quantity %}{{ row.quantity|floatformat:'-3' }} {{ row.unit }}{% else %}—{% endif %}</td><td class="text-nowrap">{% if row.unit_price %}{{ row.unit_price|floatformat:'-4' }} {% if row.currency == 'TRY' %}TL{% else %}{{ row.currency }}{% endif %}{% else %}—{% endif %}</td><td class="text-nowrap">{{ row.debt|floatformat:2 }} {% if row.currency == 'TRY' %}TL{% else %}{{ row.currency }}{% endif %}</td><td>{{ row.description|default:'—'|linebreaksbr }}</td></tr>
+      {% empty %}<tr><td colspan="6">Seçilen tarih aralığında alış bulunamadı.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block extra_js %}
+{{ block.super }}
+{% if purchase_chart %}
+{{ purchase_chart|json_script:"supplier-purchase-chart-data" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endif %}
+<script>
+(() => {
+  const root = document.getElementById('supplierCard');
+  if (!root) return;
+  const buttons = Array.from(root.querySelectorAll('[data-supplier-panel]'));
+  for (const button of buttons) button.addEventListener('click', () => {
+    for (const current of buttons) {
+      const active = current === button;
+      current.classList.toggle('active', active);
+      current.setAttribute('aria-pressed', String(active));
+      const panel = document.getElementById(current.getAttribute('aria-controls'));
+      panel.hidden = !active;
+      panel.classList.toggle('active', active);
+    }
+  });
+  const canvas = document.getElementById('supplierPurchaseChart');
+  const dataNode = document.getElementById('supplier-purchase-chart-data');
+  if (canvas && dataNode && window.Chart) {
+    const points = JSON.parse(dataNode.textContent);
+    new window.Chart(canvas, {
+      type:'bar',
+      data:{labels:points.map(p=>p.date),datasets:[{label:'Alış hareketi',data:points.map(p=>p.count),backgroundColor:'#4a63ff',borderRadius:5}]},
+      options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,ticks:{precision:0}}}},
+    });
+  }
+})();
+</script>
+{% endblock %}

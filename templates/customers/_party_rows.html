@@ -1,0 +1,31 @@
+<section class="party-list" aria-label="{{ party_label }} listesi">
+  {% if directory_records %}
+  <div class="party-row party-labels{% if not show_balances %} no-balances{% endif %}">
+    <span class="party-name-label">{{ party_label }}</span><span class="party-state">Durum</span>
+    {% if show_balances %}<span class="party-balances">Cari bakiye</span>{% endif %}
+  </div>
+  {% endif %}
+  {% for record in directory_records %}
+  <a class="party-row{% if not show_balances %} no-balances{% endif %}" href="{% url detail_route record.pk %}">
+    <span class="party-avatar" aria-hidden="true">{{ record.ad|first|upper }}</span>
+    <strong class="party-name">{{ record.ad }}</strong>
+    <span class="party-state"><span class="party-status{% if not record.aktif %} inactive{% endif %}">{% if record.aktif %}Aktif{% else %}Pasif{% endif %}</span></span>
+    {% if show_balances %}
+      <span class="party-balances">
+        <span class="party-mobile-label">Cari bakiye</span>
+        {% for balance in record.directory_balances %}
+          <span class="party-amount {{ balance.tone }}"><b>{{ balance.amount|floatformat:"2g" }} {{ balance.currency }}</b>{% if balance.state %}<span>{{ balance.state }}</span>{% endif %}</span>
+        {% empty %}<span class="party-none">Hareket yok</span>{% endfor %}
+      </span>
+    {% endif %}
+    <i class="bi bi-chevron-right party-arrow" aria-hidden="true"></i>
+  </a>
+  {% empty %}<p class="party-empty">{{ empty_label }}</p>{% endfor %}
+</section>
+{% if page.paginator.num_pages > 1 %}
+  <nav class="party-pages" aria-label="Liste sayfaları">
+    {% if page.has_previous %}<a href="?q={{ q|urlencode }}&amp;durum={{ status|urlencode }}&amp;sayfa={{ page.previous_page_number }}">Önceki</a>{% endif %}
+    <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?q={{ q|urlencode }}&amp;durum={{ status|urlencode }}&amp;sayfa={{ page.next_page_number }}">Sonraki</a>{% endif %}
+  </nav>
+{% endif %}

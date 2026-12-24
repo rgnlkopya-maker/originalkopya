@@ -1,0 +1,17 @@
+{% if is_supplier %}
+  <a class="btn btn-outline-secondary btn-sm cari-back mb-3" href="{% url 'supplier_detail' supplier.pk %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Tedarikçi kartı</a>
+{% else %}
+  <a class="btn btn-outline-secondary btn-sm cari-back mb-3" href="{% url 'customer_detail_report' customer.pk %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Müşteri kartı</a>
+{% endif %}
+<div class="cari-heading">
+  <div><h1>Cari Hesap Hareketleri</h1><div class="cari-party">{{ party_name }}</div></div>
+  {% if not is_supplier %}
+  <div class="cari-header-actions">
+    <a class="btn btn-outline-primary" href="{% url 'instrument_new' %}?musteri={{ customer.pk }}">Çek / Senet Ekle</a>
+    {% if customer.aktif and not print_mode %}<button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#customerReceipt" aria-controls="customerReceipt" aria-expanded="false">+ Tahsilat Ekle</button>{% endif %}
+  </div>
+  {% endif %}
+  {% if is_supplier and supplier.aktif %}
+  <div class="cari-header-actions"><button type="button" class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#supplierPurchase" aria-controls="supplierPurchase" aria-expanded="{% if form.errors %}true{% else %}false{% endif %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Mal Alışı Yap</button> <a class="btn btn-outline-primary" href="{% url 'purchase_invoice_create' %}?supplier={{ supplier.pk }}">Alış Faturası Ekle</a>{% if payment_form %}<button type="button" class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#supplierPayment" aria-controls="supplierPayment" aria-expanded="{% if payment_form.errors %}true{% else %}false{% endif %}"><i class="bi bi-wallet2" aria-hidden="true"></i> Ödeme Yap</button>{% endif %}</div>
+  {% endif %}
+</div>

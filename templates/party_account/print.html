@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ party_name }} | Cari Hesap Hareketleri</title>
+  {% include "party_account/_styles.html" %}
+  <style>
+  body{font-family:system-ui,sans-serif;color:#17243b;margin:1rem auto;padding:0 1rem;max-width:68rem}
+  h1{font-size:1.4rem;margin:0}.print-title{margin:0 0 1rem}.print-title p{margin:.3rem 0}
+  button{margin-bottom:1rem;padding:.45rem .85rem;cursor:pointer}
+  @page{size:A4 landscape;margin:12mm}
+  @media print{
+    body{margin:0;padding:0;max-width:none}.no-print{display:none}
+    .cari-table-wrap{border:0;border-radius:0;overflow:visible}
+    .cari-table{font-size:10pt}.cari-table th,.cari-table td{padding:4pt}
+    .cari-table thead{display:table-header-group}
+    .cari-table tbody{break-inside:avoid}
+  }
+  </style>
+</head>
+<body>
+  <button class="no-print" type="button" onclick="window.print()">Yazdır</button>
+  <header class="print-title"><h1>Cari Hesap Hareketleri</h1><p><strong>{{ party_name }}</strong></p>
+    {% if start or end %}<p>{% if start %}Başlangıç: {{ start|date:"d.m.Y" }}{% endif %}{% if start and end %} · {% endif %}{% if end %}Bitiş: {{ end|date:"d.m.Y" }}{% endif %}</p>{% endif %}
+  </header>
+  {% if is_supplier %}<p>Yalnızca yeni mal alışları ve cariye kaydedilmiş alış faturaları. Eski bakiyeler ve ödeme bağlantıları henüz aktarılmadı.</p>{% endif %}{% include "party_account/_table.html" %}
+</body>
+</html>

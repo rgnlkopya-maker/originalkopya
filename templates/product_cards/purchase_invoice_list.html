@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "product_cards/invoice_shared_style.html" %}
+<style>
+.invoice-page .invoice-table tbody td a.purchase-invoice-remove {
+  color:#a12832!important;
+  font-weight:500!important;
+  background:transparent;
+  border:1px solid #cbd5e1;
+  border-radius:6px;
+  padding:2px 8px;
+  min-height:26px;
+}
+.invoice-page .invoice-table tbody td a.purchase-invoice-remove:hover,
+.invoice-page .invoice-table tbody td a.purchase-invoice-remove:focus-visible {
+  color:#861b26!important;
+  background:#f1f5f9;
+  text-decoration:none;
+}
+</style>
+<main class="invoice-page">
+ {% for message in messages %}{% if 'purchase_delete' in message.tags %}
+   <p class="alert {% if message.level_tag == 'error' %}alert-danger{% else %}alert-success{% endif %}" role="status">{{ message }}</p>
+ {% endif %}{% endfor %}
+ <div class="invoice-head">
+  <div><h2>Alış Faturaları</h2><p>Tedarikçi faturaları</p></div>
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+   <a href="{% url 'invoice_hub' %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-left me-1"></i>Faturalar</a>
+   <a href="{% url 'purchase_invoice_create' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-circle me-1"></i>Alış Faturası Ekle</a>
+  </div>
+ </div>
+ <form class="invoice-filter-panel" aria-label="Alış faturalarını filtrele" method="get">
+  <div class="filter-field filter-search"><label for="purchase-q">Hızlı arama</label><div class="filter-input-icon"><i class="bi bi-search"></i><input id="purchase-q" name="q" class="form-control" type="search" value="{{ query }}" placeholder="Fatura no, tedarikçi veya mal / hizmet ara…"></div></div>
+  <div class="filter-field"><label for="purchase-start">Başlangıç</label><input id="purchase-start" name="start" type="date" value="{{ start|date:'Y-m-d' }}" class="form-control"></div>
+  <div class="filter-field"><label for="purchase-end">Bitiş</label><input id="purchase-end" name="end" type="date" value="{{ end|date:'Y-m-d' }}" class="form-control"></div>
+  <div class="filter-field filter-customer"><label for="purchase-supplier">Tedarikçi</label><select id="purchase-supplier" name="supplier" class="form-select"><option value="">Tüm tedarikçiler</option>{% for supplier in invoice_suppliers %}<option value="{{ supplier.pk }}" {% if selected_supplier == supplier.pk|stringformat:"s" %}selected{% endif %}>{{ supplier.ad }}</option>{% endfor %}</select></div>
+  <button class="btn btn-outline-primary filter-clear" type="submit">Filtrele</button>
+  <a class="btn btn-outline-secondary filter-clear d-inline-flex align-items-center" href="{% url 'purchase_invoice_list' %}"><i class="bi bi-arrow-counterclockwise me-1"></i>Temizle</a>
+ </form>
+ <div class="invoice-list-card">
+ {% if page_obj.object_list %}
+  <table class="table invoice-table align-middle">
+   <thead><tr><th>Tarih</th><th>Vade</th><th>Resmî FT No</th><th>Tedarikçi</th><th>Kalem</th><th>Toplam Tutar</th><th>Cari Durumu</th><th>İşlem</th></tr></thead>
+   <tbody>{% for invoice in page_obj %}
+    <tr data-invoice-row>
+     <td data-label="Tarih">{{ invoice.invoice_date|date:"d.m.Y" }}</td>
+     <td data-label="Vade">{{ invoice.due_date|date:"d.m.Y"|default:"—" }}</td>
+     <td data-label="Resmî FT No"><a class="text-break" href="{% url 'purchase_invoice_detail' invoice.pk %}">{{ invoice.number }}</a></td>
+     <td data-label="Tedarikçi"><span class="text-break">{{ invoice.supplier.ad }}</span></td>
+     <td data-label="Kalem">{{ invoice.line_count }}</td>
+     <td data-label="Toplam Tutar"><span class="invoice-total-amount">{{ invoice.total|floatformat:2 }} {{ invoice.get_currency_display }}</span></td>
+     <td data-label="Cari Durumu">{% if invoice.cari_posted %}<span class="badge text-bg-success">Cariye Aktarıldı</span>{% else %}<span class="text-muted">Aktarılmadı</span>{% endif %}</td>
+     <td data-label="İşlem"><div class="d-flex gap-2 flex-wrap align-items-center">
+       <a href="{% url 'purchase_invoice_detail' invoice.pk %}">Detay</a>
+       {% if not invoice.cari_posted %}<a class="btn btn-sm purchase-invoice-remove" href="{% url 'purchase_invoice_delete' invoice.pk %}{% if delete_query %}?{{ delete_query }}{% endif %}">Sil</a>{% endif %}
+     </div></td>
+    </tr>
+   {% endfor %}</tbody>
+  </table>
+ {% else %}
+  <p class="p-4 mb-0 text-center text-muted">{% if query or start or end or selected_supplier %}Filtrelere uygun alış faturası yok.{% else %}Henüz alış faturası yok.{% endif %}</p>
+ {% endif %}
+ </div>
+ {% if page_obj.has_other_pages %}
+  <nav class="d-flex align-items-center justify-content-center gap-3 mt-3" aria-label="Alış faturası sayfaları">
+   {% if page_obj.has_previous %}<a href="?{{ filter_query }}&amp;page={{ page_obj.previous_page_number }}">Önceki</a>{% endif %}
+   <span>{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+   {% if page_obj.has_next %}<a href="?{{ filter_query }}&amp;page={{ page_obj.next_page_number }}">Sonraki</a>{% endif %}
+  </nav>
+ {% endif %}
+</main>
+{% endblock %}

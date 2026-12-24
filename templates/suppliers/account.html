@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block page_title %}<title>Cari Hesap Hareketleri | MoliApp</title>{% endblock %}
+{% block content %}
+<main class="container py-3 cari-account">
+  {% include "party_account/_header.html" %}
+  {% if supplier.aktif %}
+    <form method="post" class="collapse{% if form.errors %} show{% endif %} mb-3" id="supplierPurchase" data-last-price-url="{% url 'supplier_last_price' supplier.pk %}">
+      {% csrf_token %}{{ form.submission_key }}{{ form.currency_shown }}{{ form.currency_shown.errors }}
+      <div class="card card-body">
+        <h2 class="h6">Mal Alışı Yap</h2><p class="text-muted small">Bu kayıt yalnızca cari borç oluşturur; malzeme stoğunu ve maliyetini değiştirmez.</p>
+        {% if form.non_field_errors or form.submission_key.errors %}<div class="text-danger">{{ form.non_field_errors }}{{ form.submission_key.errors }}</div>{% endif %}
+        <div class="row g-3">
+          {% for field in form.visible_fields %}
+          <div class="{% if field.name == 'material' or field.name == 'description' %}col-12{% else %}col-12 col-sm-6 col-lg-3{% endif %}">
+            <div class="supplier-purchase-field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+            {% if field.name == 'unit_price' %}
+              <div class="small mt-2">
+                <span id="supplierLastPriceHint" class="text-muted" aria-live="polite"></span>
+                <button type="button" id="supplierUseLastPrice" class="btn btn-sm btn-outline-secondary mt-1" hidden>Son fiyatı kullan</button>
+              </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        <div class="text-end mt-3"><button type="submit" class="btn btn-primary">Alışı Kaydet</button></div>
+      </div>
+    </form>
+  {% endif %}
+  <p class="text-muted small">Bu ekstre yeni mal alışları ve cariye kaydedilmiş alış faturalarını gösterir. Eski bakiyeler ve ödeme bağlantıları henüz aktarılmadı.</p>
+  {% include "party_account/_toolbar.html" %}
+  {% if period_balances %}<div class="card card-body mb-3"><b>Seçili dönem kayıtlı alış toplamı</b><div>{% for balance in period_balances %}<span class="me-3">{{ balance.amount|floatformat:"2g" }} {{ balance.currency }}</span>{% endfor %}</div></div>{% endif %}
+  <div class="cari-list-heading">
+    <h2 id="cari-list-title">Hareketler</h2>
+    <span>{{ page.paginator.count }} kayıt</span>
+  </div>
+  {% include "party_account/_table.html" %}
+  {% include "party_account/_pager.html" %}
+</main>
+{% include "party_account/_styles.html" %}
+<style>.supplier-purchase-field label{display:block;margin-bottom:4px}.supplier-purchase-field input,.supplier-purchase-field select,.supplier-purchase-field textarea{width:100%;border:1px solid #dfe4ed;border-radius:9px;padding:8px}.supplier-purchase-field input[type=checkbox]{width:auto;margin-right:6px}.supplier-purchase-field .errorlist{color:#a32735}</style>
+{% if supplier.aktif %}{% include 'suppliers/_last_price_script.html' %}{% endif %}
+{% endblock %}
+

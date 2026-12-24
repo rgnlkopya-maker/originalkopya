@@ -1,0 +1,9 @@
+{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+{% for group, fields in form.sections %}
+  <div class="customer-section">{{ group }}</div>
+  {% for field in fields %}
+    <div class="customer-field{% if field.name == 'resmi_unvan' or field.name == 'notlar' or field.name == 'adres' or field.name == 'dis_ticaret_firmasi' %} full{% endif %}">
+      {{ field.label_tag }}{{ field }}{{ field.errors }}
+    </div>
+  {% endfor %}
+{% endfor %}

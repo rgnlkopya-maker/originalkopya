@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "operation_receipts.apps.OperationReceiptsConfig",
     "attendance.apps.AttendanceConfig",
     "product_cards.apps.ProductCardsConfig",
+    "suppliers.apps.SuppliersConfig",
     "quality_tracking.apps.QualityTrackingConfig",
     "app_settings.apps.AppSettingsConfig",
     "planning.apps.PlanningConfig",

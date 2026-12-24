@@ -1,0 +1,20 @@
+<div class="cari-table-wrap">
+  <table class="cari-table" role="table"{% if not print_mode %} aria-labelledby="cari-list-title"{% endif %}>
+    <thead role="rowgroup">
+    <tr role="row"><th role="columnheader" scope="col">Tarih</th><th role="columnheader" scope="col">İşlem</th>
+      {% if is_supplier %}
+      <th role="columnheader" scope="col">Malzeme / Evrak</th><th role="columnheader" scope="col">Açıklama</th><th role="columnheader" scope="col" class="cari-number">Alış Tutarı</th><th role="columnheader" scope="col" class="cari-number">Ödeme Tutarı</th>
+      {% else %}
+      <th role="columnheader" scope="col">Belge</th><th role="columnheader" scope="col">Yöntem</th><th role="columnheader" scope="col">Vade</th><th role="columnheader" scope="col">Durum</th><th role="columnheader" scope="col" class="cari-number">Tutar</th>
+      {% endif %}
+    </tr>
+    </thead>
+    {% for row in rows %}
+    <tbody role="rowgroup">
+      {% if row.currency == "TRY" %}{% include "party_account/_row.html" with currency="TL" %}{% else %}{% include "party_account/_row.html" with currency=row.currency %}{% endif %}
+    </tbody>
+    {% empty %}
+    <tbody role="rowgroup"><tr role="row"><td role="cell" colspan="{% if is_supplier %}6{% else %}7{% endif %}" class="cari-empty">{% if period.errors %}Tarih aralığını düzeltin.{% elif start or end %}Bu tarih aralığında hareket yok.{% else %}Kayıtlı hareket yok.{% endif %}</td></tr></tbody>
+    {% endfor %}
+  </table>
+</div>

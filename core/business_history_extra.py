@@ -9,6 +9,20 @@ from django.utils import timezone
 from app_settings.permission_registry import FEATURE_GROUPS
 
 SPECS = {
+    "Supplier": ("suppliers.Supplier", "Tedarikçi", {"ad":"Tedarikçi adı","aktif":"Durum","currency":"Para birimi"}),
+    "SupplierPurchase": ("suppliers.SupplierPurchase", "Mal alış hareketi", {
+        "supplier_id":"Tedarikçi","material_code":"Malzeme kodu","material_name":"Malzeme adı","unit":"Birim",
+        "date":"Alış tarihi","quantity":"Miktar","unit_price":"Birim fiyat","currency":"Para birimi","total":"Toplam",
+    }),
+    "PurchaseInvoice": ("suppliers.PurchaseInvoice", "Alış faturası", {
+        "supplier_id":"Tedarikçi","number":"Fatura numarası","invoice_date":"Fatura tarihi",
+        "due_date":"Vade","currency":"Para birimi","subtotal":"Ara toplam","vat":"KDV",
+        "cari_posted":"Cari kayıt durumu","deleted_at":"Fatura durumu",
+    }),
+    "PurchaseInvoiceLine": ("suppliers.PurchaseInvoiceLine", "Alış faturası kalemi", {
+        "material_id":"Malzeme","material_unit":"Birim","quantity":"Miktar","unit_price":"Birim fiyat",
+        "vat_rate":"KDV oranı","net":"Net tutar","vat":"KDV",
+    }),
     "CashOpeningBalance": ("core.CashOpeningBalance", "Kasa açılış bakiyesi", {
         "cashbook": "Kasa", "currency": "Para birimi", "date": "Başlangıç tarihi", "amount": "Tutar",
     }),
@@ -185,7 +199,7 @@ def local_datetime(value):
 
 
 def format_value(obj, field, value):
-    if value is not None and field in {"customer_id", "fasoncu_id", "nakisci_id", "box_id", "invoice_id"}:
+    if value is not None and field in {"customer_id", "supplier_id", "material_id", "fasoncu_id", "nakisci_id", "box_id", "invoice_id"}:
         relation = obj._meta.get_field(field).related_model
         related = relation._base_manager.filter(pk=value).first()
         if related is not None:
@@ -265,6 +279,15 @@ def label_for(obj):
         return obj.kod, f"{obj.kod} ürün kodu"
     if kind in {"Renk", "Beden"}:
         return f"#{obj.pk}", f"{obj.ad} {SPECS[kind][1].lower()}"
+    if kind == "Supplier":
+        return f"Tedarikçi #{obj.pk}", f"{obj.ad} tedarikçi kartı"
+    if kind == "SupplierPurchase":
+        return f"Mal alışı #{obj.pk}", f"{obj.supplier.ad} — {obj.material_code} mal alışı"
+    if kind == "PurchaseInvoice":
+        return f"Alış FT #{obj.pk}", f"{obj.supplier.ad} — {obj.number} alış faturası"
+    if kind == "PurchaseInvoiceLine":
+        ref, label = label_for(obj.invoice)
+        return ref, f"{label} — kalem #{obj.pk}"
     if kind == "Material":
         return obj.kod, f"{obj.kod} — {obj.ad} malzeme kartı"
     if kind == "ProductCard":
