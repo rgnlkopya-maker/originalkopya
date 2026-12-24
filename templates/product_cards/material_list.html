@@ -23,9 +23,9 @@
 #newMaterialCard .material-form-save{justify-self:end;min-height:42px;width:min(100%,190px);font-size:14px;border-radius:10px}
 @media(max-width:575px){#newMaterialCard .material-create-card{padding:16px 12px;border-radius:16px}#newMaterialCard .material-form-section{padding:13px 12px;border-radius:12px}#newMaterialCard .material-form-grid{gap:12px;grid-template-columns:1fr}#newMaterialCard .material-form-identity .material-name-field{grid-column:auto}#newMaterialCard .material-form-footer{padding:6px 12px 0}#newMaterialCard .material-form-save{width:100%;min-height:44px}}
 /* Creation popup and collapsed optional groups. */
-#newMaterialCard{width:min(740px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:20px;background:transparent;overflow:auto;box-shadow:0 20px 80px rgba(15,23,42,.25);overscroll-behavior:contain}
+#newMaterialCard{position:fixed;inset:0;margin:auto;width:min(740px,calc(100% - 24px));max-width:none;height:min(700px,calc(100dvh - 24px));max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:20px;background:#fff;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;overflow-anchor:none;box-shadow:0 20px 80px rgba(15,23,42,.25);overscroll-behavior:contain;transition:none}
 #newMaterialCard::backdrop{background:rgba(15,23,42,.56)}
-#newMaterialCard .material-create-card{margin:0;width:100%;max-width:none;box-shadow:none}
+#newMaterialCard .material-create-card{margin:0;width:100%;max-width:none;min-height:100%;box-shadow:none;border:0}
 #newMaterialCard .material-create-title{justify-content:space-between;gap:10px}
 #newMaterialCard .material-create-title-text{display:flex;align-items:center;gap:11px}
 #newMaterialCard .material-close{display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;color:#475569;font-size:23px;line-height:1}
