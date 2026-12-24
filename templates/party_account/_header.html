@@ -3,8 +3,22 @@
 {% else %}
   <a class="btn btn-outline-secondary btn-sm cari-back mb-3" href="{% url 'customer_detail_report' customer.pk %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Müşteri kartı</a>
 {% endif %}
-<div class="cari-heading">
-  <div><h1>Cari Hesap Hareketleri</h1><div class="cari-party">{{ party_name }}</div></div>
+<section class="cari-top-card" aria-label="Cari hesap özeti">
+  <div class="cari-identity">
+    <div class="cari-name-block"><span class="cari-eyebrow">Cari Hesap Hareketleri</span><h1 class="cari-main-name">{{ party_name }}</h1></div>
+    <div class="cari-balance-block"><span class="cari-eyebrow">Güncel bakiye</span>
+    {% if is_supplier %}
+      {% if current_balances %}{% for balance in current_balances %}<strong class="cari-main-amount">{{ balance.amount|floatformat:"2g" }} {{ balance.currency }}{% if balance.state and balance.state != "Denk" %}<small>{{ balance.state }}</small>{% endif %}</strong>{% endfor %}
+      {% else %}<span class="cari-balance-missing">Para birimi belirlenmedi.</span>{% endif %}
+    {% else %}
+      {% if customer.currency %}<strong class="cari-main-amount">{{ current_balance|floatformat:"2g" }} {{ customer.get_currency_display }}</strong>
+      {% else %}<a class="cari-balance-missing" href="{% url 'customer_edit' customer.pk %}">Para birimi belirlenmedi.</a>{% endif %}
+    {% endif %}
+    </div>
+  </div>
+  <div class="cari-top-controls">{% include "party_account/_toolbar.html" %}</div>
+</section>
+<div class="cari-heading cari-operation-row">
   {% if not is_supplier and show_customer_payment_actions %}
   <div class="cari-header-actions">
     <a class="btn btn-outline-primary" href="{% url 'instrument_new' %}?musteri={{ customer.pk }}">Çek / Senet Ekle</a>
