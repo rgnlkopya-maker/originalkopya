@@ -137,3 +137,21 @@ class MaterialSupplierReadonlyTests(TestCase):
         card=Material.objects.get(kod="QA-POPUP-IMAGE")
         self.assertEqual(card.stok_miktari, Decimal("3"))
         self.assertEqual(MaterialStockMovement.objects.filter(material=card,movement_type="BASLANGIC").count(),1)
+
+    def test_new_material_units_visible_and_accepted(self, *_):
+        response = self.client.get(self.url, secure=True)
+        self.assertEqual(response.status_code, 200)
+        units = [("DIZI","Dizi"), ("DESTE","Deste"), ("TOP","Top"), ("BAG","Bağ"), ("PAKET","Paket")]
+        for unit, label in units:
+            with self.subTest(unit=unit):
+                self.assertContains(response, f'<option value="{unit}">{label}</option>', html=True)
+                result = self.client.post(self.url, {
+                    "action": "add", "kod": f"QA-UNIT-{unit}", "ad": "Test malzeme",
+                    "birim": unit, "kullanim_asamasi": "KESIM",
+                    "birim_maliyet": "2.5", "birim_maliyet_para_birimi": "TRY",
+                }, secure=True, HTTP_X_MATERIAL_FORM="popup")
+                self.assertEqual(result.status_code, 200)
+                self.assertTrue(result.json()["ok"])
+                material = Material.objects.get(kod=f"QA-UNIT-{unit}")
+                self.assertEqual(material.birim, unit)
+                self.assertEqual(material.get_birim_display(), label)
