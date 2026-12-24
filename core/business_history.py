@@ -38,6 +38,7 @@ SPECS = {
     "CashEntry": ("Kasa hareketi", {
         "cashbook": "Kasa", "date": "İşlem tarihi", "direction": "Hareket yönü",
         "amount": "Tutar", "currency": "Para birimi", "description": "Açıklama",
+        "customer_id": "Müşteri", "supplier_id": "Tedarikçi", "voided_at": "Geri alınma zamanı",
     }),
     "NegotiableInstrument": ("Çek / senet", {
         "kind": "Evrak türü", "direction": "Hareket yönü", "document_number": "Evrak numarası",
@@ -45,7 +46,7 @@ SPECS = {
         "transaction_date": "İşlem tarihi", "given_date": "Verilme tarihi",
         "due_date": "Vade tarihi", "status": "Evrak durumu",
         "received_from": "Alınan taraf", "given_to": "Verilen taraf", "note": "Evrak notu",
-        "customer_id": "Bağlı müşteri", "issuer_name": "Keşideci / borçlu", "bank": "Banka", "branch": "Şube",
+        "customer_id": "Bağlı müşteri", "supplier_id": "Bağlı tedarikçi", "credited_to_customer": "Müşteri carisine işlendi", "paid_date": "Ödeme tarihi", "issuer_name": "Keşideci / borçlu", "bank": "Banka", "branch": "Şube",
     }),
     "OrderEvent": ("Üretim geçmişi kaydı", {
         "stage": "Aşama", "value": "İşlem", "adet": "Adet", "parca": "Parça",
@@ -225,7 +226,7 @@ def _details(obj, existing=False):
         if field not in _PRIVATE_FIELDS and getattr(obj, field) not in (None, "", [])
     ]
     if type(obj).__name__ == "CashEntry":
-        signed = obj.amount if obj.direction == "IN" else -obj.amount
+        signed = Decimal(0) if obj.voided_at else obj.amount if obj.direction == "IN" else -obj.amount
         fields.append({"label": "Kasa hareketinin net etkisi", "after": f"{_display(obj, 'amount', signed)} {obj.currency}"})
     if type(obj).__name__ == "SalaryTransaction" and obj.method == "cash":
         signed = Decimal("0") if obj.voided_at else -obj.amount

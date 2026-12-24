@@ -7,8 +7,9 @@
 <div class="card card-body mb-3">
   {% if customer.currency %}<strong>Güncel bakiye: {{ current_balance|floatformat:"2g" }} {{ customer.get_currency_display }}</strong>
   {% else %}<strong>Para birimi belirlenmedi.</strong> <a href="{% url 'customer_edit' customer.pk %}">Müşterinin para birimini seçin.</a>{% endif %}
-  <br><small class="text-muted">Yalnızca açıkça cariye kaydettiğiniz satış faturaları gösterilir. Geçmiş kayıtlar ve tahsilatlar henüz aktarılmadı.</small>
+  <br><small class="text-muted">Yalnızca açıkça cariye kaydettiğiniz satış faturaları, yeni cari tahsilatları ve yeni müşteri çek/senetleri gösterilir. Geçmiş kayıtlar otomatik aktarılmaz.</small>
 </div>
+{% include "party_account/_payment_form.html" %}
 {% include "party_account/_toolbar.html" %}
 <h2 class="h6" id="cari-list-title">Cari hesap hareketleri</h2>
 {% include "party_account/_table.html" %}

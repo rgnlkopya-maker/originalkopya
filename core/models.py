@@ -973,7 +973,7 @@ from .document_archive_models import ArchiveDocument, ArchiveFolder  # noqa: E40
 class CashEntry(models.Model):
     CURRENCIES = [("TRY", "TL"), ("USD", "USD"), ("EUR", "EUR"), ("GBP", "GBP")]
     DIRECTIONS = [("IN", "Giriş"), ("OUT", "Çıkış")]
-    CASHBOOKS = [("TOTAL", "Toplam Kasa"), ("RETAIL", "Perakende Kasası"), ("WHOLESALE", "Toptan Kasası")]
+    CASHBOOKS = [("TOTAL", "Toplam Kasa"), ("RETAIL", "Perakende Kasası"), ("WHOLESALE", "Toptan Kasası"), ("BANK", "Banka Kasası")]
 
     cashbook = models.CharField(max_length=9, choices=CASHBOOKS, default="TOTAL", db_index=True)
     date = models.DateField(db_index=True)
@@ -984,10 +984,17 @@ class CashEntry(models.Model):
     recorded_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="cash_entries")
     created_at = models.DateTimeField(auto_now_add=True)
     submission_key = models.UUIDField(unique=True, editable=False)
+    customer = models.ForeignKey("core.Musteri", null=True, blank=True, on_delete=models.PROTECT, related_name="account_cash_entries")
+    supplier = models.ForeignKey("suppliers.Supplier", null=True, blank=True, on_delete=models.PROTECT, related_name="account_cash_entries")
+    voided_at = models.DateTimeField(null=True, blank=True, editable=False)
+    voided_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="voided_account_cash_entries", editable=False)
+    void_reason = models.CharField(max_length=200, blank=True, default="", editable=False)
 
     class Meta:
         constraints = [
             models.CheckConstraint(condition=models.Q(amount__gt=0), name="cash_entry_positive_amount"),
+            models.CheckConstraint(condition=models.Q(customer__isnull=True) | models.Q(direction="IN", supplier__isnull=True), name="cash_customer_receipt_only"),
+            models.CheckConstraint(condition=models.Q(supplier__isnull=True) | models.Q(direction="OUT", customer__isnull=True), name="cash_supplier_payment_only"),
         ]
 
 

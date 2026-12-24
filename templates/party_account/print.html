@@ -24,6 +24,6 @@
   <header class="print-title"><h1>Cari Hesap Hareketleri</h1><p><strong>{{ party_name }}</strong></p>
     {% if start or end %}<p>{% if start %}Başlangıç: {{ start|date:"d.m.Y" }}{% endif %}{% if start and end %} · {% endif %}{% if end %}Bitiş: {{ end|date:"d.m.Y" }}{% endif %}</p>{% endif %}
   </header>
-  {% if is_supplier %}<p>Yalnızca yeni mal alışları ve cariye kaydedilmiş alış faturaları. Eski bakiyeler ve ödeme bağlantıları henüz aktarılmadı.</p>{% endif %}{% include "party_account/_table.html" %}
+  {% if is_supplier %}<p>Yeni cari alış ve ödemeler. Geçmiş bakiyeler otomatik aktarılmaz.</p>{% endif %}{% include "party_account/_table.html" %}
 </body>
 </html>

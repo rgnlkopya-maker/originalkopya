@@ -9,6 +9,9 @@ from django.db.models.functions import Lower, Replace
 from django.http import HttpResponseBadRequest, HttpResponseForbidden, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
+from suppliers.models import Supplier
+from .cari_instruments import validate_new_customer, validate_supplier, before_create, link_supplier
 from django.views.decorators.http import require_POST
 
 from core.models import Musteri
@@ -102,16 +105,16 @@ BANK_CHOICES = sorted({bank_caps(name) for name in BANK_NAMES})
 class InstrumentForm(forms.ModelForm):
     class Meta:
         model = NegotiableInstrument
-        fields = ["kind", "direction", "customer", "issuer_name", "given_to", "bank", "branch", "document_number", "amount", "currency", "issue_date", "transaction_date", "given_date", "due_date", "status", "note"]
+        fields = ["kind", "direction", "customer", "supplier", "issuer_name", "given_to", "bank", "branch", "document_number", "amount", "currency", "issue_date", "transaction_date", "given_date", "paid_date", "due_date", "status", "note"]
         labels = {
             "kind": "Belge Türü", "direction": "Alınan / Verilen", "customer": "Müşteri",
-            "issuer_name": "Çek Sahibi / Senet Borçlusu",
+            "supplier": "Tedarikçi", "paid_date": "Ödendiği Tarih", "issuer_name": "Çek Sahibi / Senet Borçlusu",
             "given_to": "Kime Verildi", "bank": "Banka", "branch": "Şube",
             "document_number": "Çek / Senet Numarası", "amount": "Tutar",
             "currency": "Para Birimi", "issue_date": "Düzenleme Tarihi", "transaction_date": "İşlem Tarihi", "given_date": "Verilen Tarih",
             "due_date": "Vade Tarihi", "status": "Durum", "note": "Açıklama",
         }
-        widgets = {"issue_date":forms.DateInput(attrs={"type":"date"}), "transaction_date":forms.DateInput(attrs={"type":"date"}), "given_date":forms.DateInput(attrs={"type":"date"}), "due_date":forms.DateInput(attrs={"type":"date"}), "note":forms.Textarea(attrs={"rows":3})}
+        widgets = {"issue_date":forms.DateInput(attrs={"type":"date"}), "transaction_date":forms.DateInput(attrs={"type":"date"}), "given_date":forms.DateInput(attrs={"type":"date"}), "paid_date":forms.DateInput(attrs={"type":"date"}), "due_date":forms.DateInput(attrs={"type":"date"}), "note":forms.Textarea(attrs={"rows":3})}
 
     def clean_bank(self):
         submitted = bank_caps(self.cleaned_data.get("bank"))
@@ -122,11 +125,37 @@ class InstrumentForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        if cleaned.get("kind") in ("CK_OWN", "NT_OWN"):
+            cleaned["direction"] = "OUT"
+            cleaned["customer"] = None
+        elif cleaned.get("kind") in ("CK_CUST","CK_END","NT_CUST","NT_END"):
+            cleaned["direction"] = "IN"
+        try:
+            if not self.instance.pk and cleaned.get("direction")=="IN":
+                validate_new_customer(cleaned)
+            elif self.instance.credited_to_customer:
+                if any(f in self.changed_data for f in ("customer","direction","kind","amount","currency","transaction_date","document_number")):
+                    raise ValueError("Müşteri carisine işlenmiş evrakın ana bilgileri değiştirilemez.")
+            validate_supplier(cleaned, self.instance if self.instance.pk else None)
+            if self.instance.supplier_id and self.instance.status in ("ENDORSED","PAID") and any(f in self.changed_data for f in ("supplier","direction","kind","amount","currency","given_date","document_number")):
+                raise ValueError("Tedarikçi carisine işlenmiş evrakın ana bilgileri değiştirilemez.")
+        except ValueError as exc:
+            self.add_error(None,str(exc))
         if cleaned.get("status") == "ENDORSED":
-            if not (cleaned.get("given_to") or "").strip():
-                self.add_error("given_to", "Ciro edilen firma / banka zorunludur.")
+            if not cleaned.get("supplier") and not (cleaned.get("given_to") or "").strip():
+                self.add_error("given_to", "Ciro edilen tedarikçi / firma / banka zorunludur.")
             if not cleaned.get("given_date"):
                 self.add_error("given_date", "Ciro edildiğinde verilen tarih zorunludur.")
+        if cleaned.get("status")=="PAID" and cleaned.get("direction")=="OUT":
+            paid=cleaned.get("paid_date")
+            if paid and paid>timezone.localdate():
+                self.add_error("paid_date","Ödeme tarihi gelecekte olamaz.")
+            elif not paid and "paid_date" not in self.errors:
+                cleaned["paid_date"]= self.instance.paid_date if self.instance.pk and self.instance.status=="PAID" else timezone.localdate()
+                if cleaned.get("supplier") and not cleaned["paid_date"]:
+                    self.add_error("paid_date","Eski ödeme için gerçekleşen ödeme tarihini girin.")
+        else:
+            cleaned["paid_date"]=None
         return cleaned
 
     def __init__(self, *args, **kwargs):
@@ -134,6 +163,8 @@ class InstrumentForm(forms.ModelForm):
         self.fields["customer"].queryset = Musteri.objects.all().order_by("ad")
         self.fields["customer"].required = False
         self.fields["customer"].empty_label = "Cari seçilmedi"
+        self.fields["supplier"].queryset = Supplier.objects.filter(Q(aktif=True)|Q(pk=self.instance.supplier_id)).order_by("ad")
+        self.fields["supplier"].empty_label = "Tedarikçi seçilmedi"
 
 
 _SEARCH_FOLD = str.maketrans("ÇçĞğİıÖöŞşÜü", "ccggiioossuu")
@@ -143,7 +174,7 @@ def _search_instruments(records, term):
     words = term.translate(_SEARCH_FOLD).lower().split()
     if not words:
         return records
-    fields = ("issuer_name", "given_to", "document_number", "customer__ad", "bank")
+    fields = ("issuer_name", "given_to", "document_number", "customer__ad", "supplier__ad", "bank")
     # Fold Turkish letters consistently across database collations.
     aliases = {}
     for i, field in enumerate(fields):
@@ -166,7 +197,7 @@ def _search_instruments(records, term):
 def instrument_list(request):
     if not _manager(request.user):
         return HttpResponseForbidden("Muhasebe yetkiniz yok.")
-    records = NegotiableInstrument.objects.select_related("customer", "customer__bizimhesap_mapping").prefetch_related("attachments")
+    records = NegotiableInstrument.objects.select_related("customer", "customer__bizimhesap_mapping", "supplier").prefetch_related("attachments")
     directions = [v for v in request.GET.getlist("direction") if v in ("IN", "OUT")]
     kinds = [v for v in request.GET.getlist("kind") if v in dict(NegotiableInstrument.KIND)]
     statuses = [v for v in request.GET.getlist("status") if v in dict(NegotiableInstrument.STATUS)]
@@ -233,7 +264,7 @@ def instrument_list(request):
         "has_filters": bool(list_query),
         "bh_pending": pending, "bh_toggle_query": toggle_query.urlencode(),
         "kinds": NegotiableInstrument.KIND_OPTIONS, "statuses": NegotiableInstrument.STATUS,
-        "customers": Musteri.objects.all().order_by("ad"),
+        "customers": Musteri.objects.all().order_by("ad"), "suppliers": Supplier.objects.filter(aktif=True).order_by("ad"),
         "currencies": NegotiableInstrument._meta.get_field("currency").choices,
         "drive_connected": drive_is_connected(), "banks": BANK_CHOICES,
         "filter_count": len(directions)+len(kinds)+len(statuses)+len(banks)+len(customers)+len(currencies)+sum(bool(request.GET.get(k)) for k in ("received_from","received_to","due_from","due_to","given_from","given_to")),
@@ -272,7 +303,7 @@ def instrument_inline_add(request):
     if not data.get("status"):
         data["status"] = "PORTFOLIO" if data.get("direction") == "IN" else "ISSUED"
     if data["status"] != "ENDORSED":
-        for field in ("given_date", "given_to"):
+        for field in ("given_date", "given_to", "supplier"):
             data.pop(field, None)
     customer_id = data.get("customer", "")
     customer = Musteri.objects.filter(pk=customer_id, aktif=True).first() if customer_id.isdigit() else None
@@ -291,17 +322,23 @@ def instrument_inline_add(request):
             for field, errors in form.errors.items()
         ), extra_tags="instrument_notice")
         return _return_to_instrument_list(request)
-    with transaction.atomic():
-        record = form.save(commit=False)
-        record.created_by = request.user
-        if record.customer_id:
-            record.received_from = record.customer.ad
-            record.issuer_name = record.customer.ad
-        record.save()
-        InstrumentMovement.objects.create(
-            instrument=record, actor=request.user, action="CREATED",
-            description="Çek/senet liste üzerinden kaydedildi."
-        )
+    try:
+        with transaction.atomic():
+            record = form.save(commit=False)
+            record.created_by = request.user
+            if record.customer_id:
+                record.received_from = record.customer.ad
+                record.issuer_name = record.customer.ad
+            before_create(record)
+            link_supplier(record)
+            record.save()
+            InstrumentMovement.objects.create(
+                instrument=record, actor=request.user, action="CREATED",
+                description="Çek/senet liste üzerinden kaydedildi."
+            )
+    except ValueError as exc:
+        messages.error(request,str(exc),extra_tags="instrument_notice")
+        return _return_to_instrument_list(request)
     messages.success(request, "Yeni çek/senet satırı kaydedildi.", extra_tags="instrument_notice")
     return _return_to_instrument_list(request, record.pk)
 
@@ -318,6 +355,9 @@ def instrument_inline_status_update(request, pk):
         if data.get("status") != "ENDORSED":
             data["given_date"] = record.given_date.isoformat() if record.given_date else ""
             data["given_to"] = record.given_to or ""
+            data["supplier"] = record.supplier_id or ""
+        if "supplier" not in data:
+            data["supplier"] = record.supplier_id or ""
         before = snapshot(record)
         own = data.get("kind") in ("CK_OWN", "NT_OWN")
         customer_id = data.get("customer")
@@ -338,7 +378,7 @@ def instrument_inline_status_update(request, pk):
         # Direction is not editable in the inline list: preserve the existing value.
         data["direction"] = "OUT" if own else ("IN" if data.get("kind") in ("CK_CUST", "CK_END", "NT_CUST", "NT_END") else record.direction)
         # Keep detail-only fields unchanged when saving a table row.
-        for key in ("bank", "branch", "document_number", "issue_date", "note"):
+        for key in ("bank", "branch", "document_number", "issue_date", "paid_date", "note"):
             if key not in data:
                 val = getattr(record, key)
                 data[key] = val.isoformat() if hasattr(val, "isoformat") else (val or "")
@@ -353,6 +393,11 @@ def instrument_inline_status_update(request, pk):
         changed = list(form.changed_data)
         updated.received_from = "" if own else customer.ad
         if changed or record.received_from != updated.received_from:
+            try:
+                link_supplier(updated)
+            except ValueError as exc:
+                messages.error(request,str(exc),extra_tags="instrument_notice")
+                return _return_to_instrument_list(request,pk)
             updated.save()
             recheck_edited_movements(updated, before, request.user)
             InstrumentMovement.objects.create(
@@ -371,7 +416,12 @@ def instrument_edit(request, pk=None):
         with transaction.atomic():
             instrument = get_object_or_404(NegotiableInstrument.objects.select_for_update(), pk=pk) if pk else None
             before = snapshot(instrument)
-            form = InstrumentForm(request.POST, instance=instrument)
+            data = request.POST.copy()
+            if instrument and "supplier" not in data:
+                data["supplier"]=instrument.supplier_id or ""
+            if instrument and "paid_date" not in data:
+                data["paid_date"]=instrument.paid_date.isoformat() if instrument.paid_date else ""
+            form = InstrumentForm(data, instance=instrument)
             if form.is_valid():
                 record = form.save(commit=False)
                 if not record.pk:
@@ -381,15 +431,25 @@ def instrument_edit(request, pk=None):
                     form.add_error("customer", "Alınan çek/senet için müşteri seçilmelidir.")
                 else:
                     record.received_from = record.customer.ad if record.customer_id else ""
-                    record.save()
-                    if not was_new:
-                        recheck_edited_movements(record, before, request.user)
-                    InstrumentMovement.objects.create(instrument=record, actor=request.user, action="CREATED" if was_new else "UPDATED", description="Çek/senet kaydı oluşturuldu." if was_new else "Çek/senet bilgileri güncellendi.")
-                    messages.success(request, "Çek/senet kaydedildi.", extra_tags="instrument_notice")
-                    return redirect("instrument_detail", pk=record.pk)
+                    try:
+                        if was_new:
+                            before_create(record)
+                        link_supplier(record)
+                    except ValueError as exc:
+                        form.add_error(None,str(exc))
+                    else:
+                        record.save()
+                        if not was_new:
+                            recheck_edited_movements(record, before, request.user)
+                        InstrumentMovement.objects.create(instrument=record, actor=request.user, action="CREATED" if was_new else "UPDATED", description="Çek/senet kaydı oluşturuldu." if was_new else "Çek/senet bilgileri güncellendi.")
+                        messages.success(request, "Çek/senet kaydedildi.", extra_tags="instrument_notice")
+                        return redirect("instrument_detail", pk=record.pk)
     else:
         instrument = get_object_or_404(NegotiableInstrument, pk=pk) if pk else None
-        form = InstrumentForm(instance=instrument)
+        target=request.GET.get("musteri","")
+        customer=Musteri.objects.filter(pk=target,aktif=True).first() if not instrument and target.isdecimal() and len(target)<=18 else None
+        initial={"customer":customer.pk,"direction":"IN","currency":customer.currency,"issuer_name":customer.ad,"transaction_date":timezone.localdate()} if customer else {}
+        form = InstrumentForm(instance=instrument,initial=initial)
     return render(request, "core/instrument_form.html", {"form": form, "instrument": instrument})
 
 

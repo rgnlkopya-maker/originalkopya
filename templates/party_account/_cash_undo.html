@@ -1,0 +1,6 @@
+<details class="cari-undo mt-1"><summary>Geri Al</summary>
+  <form method="post" action="{{ row.undo_url }}" class="mt-1">
+    {% csrf_token %}<input class="form-control form-control-sm" name="reason" aria-label="Geri alma nedeni" placeholder="Geri alma nedeni" maxlength="200" required>
+    <button class="btn btn-outline-danger btn-sm mt-1" type="submit">İşlemi Geri Al</button>
+  </form>
+</details>

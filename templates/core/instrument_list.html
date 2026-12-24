@@ -265,7 +265,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <td><input name="due_date" form="inlineInstrumentForm" type="date" class="form-control form-control-sm" required></td>
 <td><select name="status" form="inlineInstrumentForm" class="form-select form-select-sm">{% for key,label in statuses %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></td>
 <td><input name="given_date" form="inlineInstrumentForm" title="Önce Ciro edildi durumunu seçin" disabled type="date" class="form-control form-control-sm"></td>
-<td><input name="given_to" form="inlineInstrumentForm" title="Önce Ciro edildi durumunu seçin" disabled maxlength="250" class="form-control form-control-sm" placeholder="Firma / banka"></td>
+<td><input name="given_to" form="inlineInstrumentForm" title="Önce Ciro edildi durumunu seçin" disabled maxlength="250" class="form-control form-control-sm" placeholder="Diğer firma / banka"><select name="supplier" form="inlineInstrumentForm" class="form-select form-select-sm mt-1" disabled><option value="">Tedarikçi seçin</option>{% for supplier in suppliers %}<option value="{{ supplier.pk }}">{{ supplier.ad }}</option>{% endfor %}</select></td>
 <td class="text-nowrap"><button class="btn btn-sm btn-primary" type="submit" form="inlineInstrumentForm">Kaydet</button> <button class="btn btn-sm btn-light" type="button" id="cancelInstrumentRow">İptal</button></td>
 </tr>
 {% for record in records %}
@@ -281,7 +281,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.due_date|date:'d.m.Y' }}</summary><div class="instrument-cell-popover"><input name="due_date" form="movement{{ record.pk }}" type="date" value="{{ record.due_date|date:'Y-m-d' }}" class="form-control form-control-sm"></div></details></td>
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.get_status_display }}</summary><div class="instrument-cell-popover"><select name="status" form="movement{{ record.pk }}" class="form-select form-select-sm">{% for key,label in statuses %}<option value="{{ key }}" {% if record.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div></details></td>
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.given_date|date:'d.m.Y'|default:'—' }}</summary><div class="instrument-cell-popover"><input name="given_date" form="movement{{ record.pk }}" title="Önce Ciro edildi durumunu seçin"{% if record.status != "ENDORSED" %} disabled{% endif %} type="date" value="{{ record.given_date|date:'Y-m-d' }}" class="form-control form-control-sm"></div></details></td>
-<td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.given_to|default:'—' }}</summary><div class="instrument-cell-popover"><input name="given_to" form="movement{{ record.pk }}" title="Önce Ciro edildi durumunu seçin"{% if record.status != "ENDORSED" %} disabled{% endif %} value="{{ record.given_to }}" maxlength="250" class="form-control form-control-sm" placeholder="Firma / banka"></div></details></td>
+<td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.given_to|default:'—' }}</summary><div class="instrument-cell-popover"><input name="given_to" form="movement{{ record.pk }}" title="Önce Ciro edildi durumunu seçin"{% if record.status != "ENDORSED" %} disabled{% endif %} value="{{ record.given_to }}" maxlength="250" class="form-control form-control-sm" placeholder="Diğer firma / banka"><select name="supplier" form="movement{{ record.pk }}" class="form-select form-select-sm mt-1"{% if record.status != "ENDORSED" %} disabled{% endif %}><option value="">Tedarikçi seçin</option>{% if record.supplier and not record.supplier.aktif %}<option value="{{ record.supplier.pk }}" selected>{{ record.supplier.ad }} (pasif)</option>{% endif %}{% for supplier in suppliers %}<option value="{{ supplier.pk }}" {% if record.supplier_id == supplier.pk %}selected{% endif %}>{{ supplier.ad }}</option>{% endfor %}</select></div></details></td>
 <td class="text-nowrap">
  <form id="movement{{ record.pk }}" method="post" action="{% url 'instrument_inline_status_update' record.pk %}">{% csrf_token %}<input type="hidden" name="filters" value="{{ request.GET.urlencode }}"></form>
  {% include "core/instrument_list_posting.html" %}
@@ -386,7 +386,8 @@ document.addEventListener('DOMContentLoaded', function(){
       const recipient=document.querySelector('input[name="given_to"][form="'+form.id+'"]');
       const date=document.querySelector('input[name="given_date"][form="'+form.id+'"]');
       if(!status || status.value!=='ENDORSED') return;
-      if(recipient && !recipient.value.trim()){
+      const supplier=form.elements.namedItem('supplier');
+      if(recipient && !recipient.value.trim() && !(supplier&&supplier.value)){
         event.preventDefault();
         alert('Ciro edildi durumunda Verilen Firma / Banka alanını doldurun.');
         recipient.closest('details')?.setAttribute('open','');

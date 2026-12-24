@@ -26,9 +26,10 @@
       </div>
     </form>
   {% endif %}
-  <p class="text-muted small">Bu ekstre yeni mal alışları ve cariye kaydedilmiş alış faturalarını gösterir. Eski bakiyeler ve ödeme bağlantıları henüz aktarılmadı.</p>
+  {% include "party_account/_payment_form.html" %}
+  <div class="card card-body mb-3"><strong>Güncel bakiye</strong>{% for balance in current_balances %}<span>{{ balance.amount|floatformat:"2g" }} {{ balance.currency }}</span>{% endfor %}<small class="text-muted">Yeni cari alış ve ödemeler gösterilir; geçmiş bakiyeler otomatik aktarılmaz.</small></div>
   {% include "party_account/_toolbar.html" %}
-  {% if period_balances %}<div class="card card-body mb-3"><b>Seçili dönem kayıtlı alış toplamı</b><div>{% for balance in period_balances %}<span class="me-3">{{ balance.amount|floatformat:"2g" }} {{ balance.currency }}</span>{% endfor %}</div></div>{% endif %}
+  {% if period_balances %}<div class="card card-body mb-3"><b>Seçili dönem net hareket</b><div>{% for balance in period_balances %}<span class="me-3">{{ balance.amount|floatformat:"2g" }} {{ balance.currency }}</span>{% endfor %}</div></div>{% endif %}
   <div class="cari-list-heading">
     <h2 id="cari-list-title">Hareketler</h2>
     <span>{{ page.paginator.count }} kayıt</span>

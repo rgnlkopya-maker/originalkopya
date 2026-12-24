@@ -40,7 +40,7 @@ def _excel(rows, is_supplier, filename):
                    "Birim Fiyat", "Alış Tutarı", "Ödeme Tutarı", "Para Birimi")
         widths = (15, 22, 34, 42, 12, 12, 16, 17, 17, 15)
     else:
-        headers = ("Tarih", "İşlem", "Belge", "Yöntem", "Vade", "Durum", "Tutar", "Para Birimi", "Fatura Kalemleri")
+        headers = ("Tarih", "İşlem", "Belge", "Yöntem", "Vade", "Durum", "Tutar", "Para Birimi", "Açıklama / Fatura Kalemleri")
         widths = (15, 24, 20, 17, 15, 22, 17, 15, 60)
     sheet.append(headers)
     for cell in sheet[1]:
@@ -57,11 +57,12 @@ def _excel(rows, is_supplier, filename):
     for row_number, row in enumerate(rows, 2):
         prefix = tuple(row.get(k) for k in ("date", "kind", "reference"))
         if is_supplier:
-            values = prefix + tuple(row.get(k) for k in (
-                "description", "quantity", "unit", "unit_price", "debt", "paid", "currency"))
+            description = "\n".join(filter(None,[row.get("description"),row.get("void_text")]))
+            values = prefix + (description,) + tuple(row.get(k) for k in (
+                "quantity", "unit", "unit_price", "debt", "paid", "currency"))
         else:
             values = prefix + tuple(row.get(k) for k in ("method", "due", "status", "amount", "currency"))
-            values += (invoice_items(row.get("debit_items") or []),)
+            values += ("\n".join(filter(None,[row.get("description"),row.get("void_text"),invoice_items(row.get("debit_items") or [])])),)
         sheet.append([ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v, str) else v for v in values])
         for cell in sheet[row_number]:
             if isinstance(cell.value, str):

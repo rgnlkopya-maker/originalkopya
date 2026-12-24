@@ -19,7 +19,7 @@ from .models import CashEntry, CashOpeningBalance
 
 
 CASHBOOKS = dict(CashEntry.CASHBOOKS)
-VISIBLE_CASHBOOKS = ("RETAIL", "WHOLESALE")
+VISIBLE_CASHBOOKS = tuple(code for code, _ in CashEntry.CASHBOOKS if code != "TOTAL")
 
 
 class CashEntryForm(forms.ModelForm):
@@ -94,8 +94,8 @@ def _opening_on(seed, day, cashbook):
 
 
 def _manual(cashbook):
-    entries = CashEntry.objects.all()
-    return entries if cashbook == "TOTAL" else entries.filter(cashbook=cashbook)
+    entries = CashEntry.objects.filter(voided_at__isnull=True)
+    return entries.exclude(cashbook="BANK") if cashbook == "TOTAL" else entries.filter(cashbook=cashbook)
 
 
 def cash_day(date, seeds=None, cashbook="TOTAL"):
@@ -113,11 +113,11 @@ def cash_day(date, seeds=None, cashbook="TOTAL"):
             "amount": payment.amount, "title": payment.get_kind_display(),
             "source": "Maaşlar", "description": "",
         })
-    for entry in _manual(cashbook).filter(date=date):
+    for entry in _manual(cashbook).filter(date=date).select_related("customer", "supplier"):
         entries.append({
             "time": entry.created_at, "sort_id": (2, entry.pk), "direction": entry.direction, "currency": entry.currency,
             "amount": entry.amount, "title": entry.get_direction_display(),
-            "source": ("Kasa" if entry.cashbook == "TOTAL" else CASHBOOKS[entry.cashbook]), "description": entry.description,
+            "source": (f"Müşteri: {entry.customer.ad}" if entry.customer_id else f"Tedarikçi: {entry.supplier.ad}" if entry.supplier_id else ("Kasa" if entry.cashbook == "TOTAL" else CASHBOOKS[entry.cashbook])), "description": entry.description,
         })
     entries.sort(key=lambda entry: (entry["time"], entry["sort_id"]))
     totals = {"TRY": {"in": Decimal(0), "out": Decimal(0), "net": Decimal(0)}}
@@ -174,7 +174,7 @@ def cash_page(request):
     requested_book = request.GET.get("defter", "TOTAL")
     if requested_book not in VISIBLE_CASHBOOKS:
         if request.method == "POST":
-            messages.error(request, "Kasa seçilmedi. Perakende veya Toptan kasasını açıp tekrar deneyin.")
+            messages.error(request, "Kasa seçilmedi. Perakende, Toptan veya Banka kasasını açıp tekrar deneyin.")
             return redirect("cash_page")
         overview_form = DayForm({"gun": request.GET["gun"], "kasa": "TRY"} if "gun" in request.GET else None)
         overview_day = overview_form.cleaned_data["gun"] if overview_form.is_valid() else today
@@ -214,7 +214,7 @@ def cash_page(request):
                 defaults={**{field: entry_form.cleaned_data[field] for field in entry_form.Meta.fields},
                           "currency": selected, "cashbook": cashbook, "recorded_by": request.user},
             )
-            if entry.currency != selected or entry.cashbook != cashbook:
+            if entry.currency != selected or entry.cashbook != cashbook or entry.customer_id or entry.supplier_id or entry.voided_at:
                 entry_form.add_error(None, "Bu form başka bir kasa için daha önce kullanıldı. Sayfayı yenileyip tekrar deneyin.")
             else:
                 messages.success(request, "Kasa hareketi kaydedildi." if created else "Bu kayıt daha önce işlendi.")

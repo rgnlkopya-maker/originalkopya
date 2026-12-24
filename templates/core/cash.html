@@ -24,7 +24,7 @@
 .cash-money{font-variant-numeric:tabular-nums;font-weight:750;white-space:nowrap}
 #kasa-hareketleri{scroll-margin-top:80px}
 @media(max-width:700px){#mainContent .cash-title{font-size:21px}.cash-accounts{grid-template-columns:repeat(2,minmax(0,1fr))}.cash-account{padding:13px 15px}}
-.cash-book-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.cash-book-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
 .cash-book{display:block;background:#fff;border:1px solid #e4e9f1;border-radius:18px;padding:18px;text-decoration:none!important;color:inherit;box-shadow:0 2px 7px rgba(15,23,42,.04);min-width:0}
 .cash-book:hover,.cash-book:focus-visible{border-color:#cfd7ff;box-shadow:0 8px 24px rgba(15,23,42,.08)}
 .cash-book h2{font-size:18px;font-weight:900;margin:0 0 4px;color:#263044}
@@ -65,10 +65,10 @@
     {% for total in totals %}
     <div class="cash-currency-row">
     <a class="cash-account" href="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ total.code }}&amp;defter={{ cashbook }}#kasa-hareketleri"{% if total.code == selected_total.code %} aria-current="page"{% endif %}>
-      <small>{% if total.code == 'TRY' %}TL nakit kasa{% else %}{{ total.label }} kasa{% endif %}</small>
+      <small>{% if cashbook == 'BANK' %}{{ total.label }} banka hesabı{% elif total.code == 'TRY' %}TL nakit kasa{% else %}{{ total.label }} kasa{% endif %}</small>
       <strong>{% if total.closing is not None %}{{ total.closing|floatformat:2 }} {{ total.label }}{% else %}—{% endif %}</strong>
     </a>
-    <a class="cash-currency-add" aria-label="{{ total.label }} · Nakit hareketi ekle" title="Nakit hareketi ekle" href="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ total.code }}&amp;defter={{ cashbook }}&amp;hareket=1#kasa-hareketleri"><i class="bi bi-plus-lg" aria-hidden="true"></i></a>
+    <a class="cash-currency-add" aria-label="{{ total.label }} · {% if cashbook == "BANK" %}Banka{% else %}Nakit{% endif %} hareketi ekle" title="Hareket ekle" href="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ total.code }}&amp;defter={{ cashbook }}&amp;hareket=1#kasa-hareketleri"><i class="bi bi-plus-lg" aria-hidden="true"></i></a>
     </div>
     {% endfor %}
   </nav>
@@ -96,7 +96,7 @@
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content rounded-4">
         <div class="modal-header">
-          <h2 class="cash-panel-title" id="cash-entry-title">{{ cashbook_label }} · {{ selected_total.label }} · Nakit hareketi ekle</h2>
+          <h2 class="cash-panel-title" id="cash-entry-title">{{ cashbook_label }} · {{ selected_total.label }} · {% if cashbook == "BANK" %}Banka{% else %}Nakit{% endif %} hareketi ekle</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
         </div>
         <div class="modal-body">

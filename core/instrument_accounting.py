@@ -51,7 +51,7 @@ def material_fields(record, direction):
     )
     if direction == "IN":
         return (*common, record.transaction_date)
-    return (*common, record.given_date, record.given_to, record.transaction_date if record.direction == "OUT" else None)
+    return (*common, record.given_date, record.given_to, record.supplier_id, record.transaction_date if record.direction == "OUT" else None)
 
 
 def snapshot(record):

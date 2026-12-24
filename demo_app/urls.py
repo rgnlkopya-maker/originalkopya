@@ -48,6 +48,7 @@ from core.customer_report_views import customer_comparison_report, customer_deta
 from core.product_report_views import product_performance_report
 from core.customer_views import customer_list, customer_edit
 from core.customer_account_views import customer_account
+from core.party_payment_views import party_cash_undo
 from core.shipment_overview_views import shipment_overview
 from core.siparis_finans_report_views import siparis_finans_raporu, siparis_finans_foyleri, siparis_finans_foy_detay
 from core.reminder_views import reminder_management, reminder_complete, reminder_toggle, reminder_pending_api, my_reminders, reminder_tick
@@ -86,6 +87,7 @@ urlpatterns = [
     path("yonetim/yedekleme-merkezi/", backup_center, name="backup_center"),
     path("yonetim/evrak-arsivi/", document_archive_views.archive_index, name="document_archive"),
     path("attendance/maaslar/kasa/", cash_page, name="cash_page"),
+    path("cari/kasa/<int:pk>/geri-al/", party_cash_undo, name="party_cash_undo"),
     path("perakende/", retail_preview, name="retail_preview"),
     path("yonetim/evrak-arsivi/klasor/yeni/", document_archive_views.archive_create_folder, name="document_archive_create_folder"),
     path("yonetim/evrak-arsivi/yukle/", document_archive_views.archive_upload, name="document_archive_upload"),

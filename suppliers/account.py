@@ -17,6 +17,8 @@ from django.views.decorators.http import require_GET, require_http_methods
 from app_settings.access import has_full_access
 from product_cards.models import Material
 from core.party_account import account_query, render_account
+from core.party_payment_views import PartyPaymentForm, save_payment, settlement_rows
+from core.cari_instruments import instrument_rows
 from .models import Supplier, SupplierPurchase, PurchaseInvoice
 from .currency import supplier_currency
 
@@ -121,6 +123,8 @@ def _account_rows(supplier):
             "description": "\n".join(parts), "currency": invoice.currency, "debt": invoice.total,
             "key": (invoice.invoice_date, invoice.pk, 3),
         })
+    rows.extend(settlement_rows(supplier))
+    rows.extend(instrument_rows(supplier))
     rows.sort(key=lambda row: row["key"], reverse=True)
     return rows
 
@@ -133,8 +137,19 @@ def supplier_account(request, pk):
         return HttpResponseForbidden("Tedarikçi cari hesabını görme yetkiniz yok.")
     supplier = get_object_or_404(Supplier, pk=pk)
     is_post = request.method == "POST"
-    form = SupplierPurchaseForm(request.POST if is_post else None, supplier=supplier)
-    if is_post:
+    payment_post = is_post and request.POST.get("action") == "party_payment"
+    payment_form = PartyPaymentForm(request.POST if payment_post else None, party=supplier)
+    form = SupplierPurchaseForm(request.POST if is_post and not payment_post else None, supplier=supplier)
+    if payment_post:
+        if payment_form.is_valid():
+            try:
+                created = save_payment(supplier, request.user, payment_form.cleaned_data)
+            except ValueError as exc:
+                payment_form.add_error(None,str(exc))
+            else:
+                messages.success(request,"Ödeme cari hesaba ve kasaya kaydedildi." if created else "Bu ödeme zaten kayıtlı.")
+                return redirect("supplier_account",pk=pk)
+    elif is_post:
         if not supplier.aktif:
             return HttpResponseForbidden("Pasif tedarikçiye mal alışı kaydedilemez.")
         if form.is_valid():
@@ -149,8 +164,17 @@ def supplier_account(request, pk):
                     query = account_query(request.GET, is_supplier=True)
                     return redirect(f"{url}?{query}" if query else url)
                 form.add_error(None, "Bu form daha önce kullanıldı. Sayfayı yenileyip yeniden deneyin.")
-    return render_account(request, _account_rows(supplier), template="suppliers/account.html",
-                          name=supplier.ad, is_supplier=True, supplier=supplier, form=form)
+    rows = _account_rows(supplier)
+    from collections import defaultdict
+    current = defaultdict(Decimal)
+    if supplier.currency:
+        current[supplier.currency] = Decimal(0)
+    for row in rows:
+        current[row["currency"]] += row.get("debt",Decimal(0)) - row.get("paid",Decimal(0))
+    return render_account(request, rows, template="suppliers/account.html",
+                          name=supplier.ad, is_supplier=True, supplier=supplier, form=form,
+                          payment_form=payment_form if supplier.aktif and supplier.currency else None,
+                          current_balances=[{"currency":"TL" if key=="TRY" else key,"amount":value} for key,value in sorted(current.items())])
 
 
 def _localized_decimal(value):

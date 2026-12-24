@@ -34,6 +34,8 @@ def _display(totals, positive, negative):
 def supplier_balances(ids):
     from django.db.models import F
     from suppliers.models import PurchaseInvoice, SupplierPurchase
+    from core.models import CashEntry
+    from .cari_instruments import supplier_credits
     totals = defaultdict(lambda: defaultdict(Decimal))
     if not ids:
         return {}
@@ -42,16 +44,23 @@ def supplier_balances(ids):
                "supplier_id", "currency", "invoice_amount", 1)
     _aggregate(totals, SupplierPurchase.objects.filter(supplier_id__in=ids),
                "supplier_id", "currency", "total", 1)
+    _aggregate(totals, CashEntry.objects.filter(supplier_id__in=ids, voided_at__isnull=True, direction="OUT"),
+               "supplier_id", "currency", "amount", -1)
+    _aggregate(totals, supplier_credits().filter(supplier_id__in=ids), "supplier_id", "currency", "amount", -1)
     return _display(totals, "", None)
 
 def customer_balances(ids):
     from product_cards.invoice_models import CustomerInvoiceDebit
-    from core.models import Musteri
+    from core.models import Musteri, CashEntry
+    from .cari_instruments import customer_credits
     totals = defaultdict(lambda: defaultdict(Decimal))
     for customer in Musteri.objects.filter(pk__in=ids).exclude(currency=""):
         totals[customer.pk][customer.currency] = Decimal(0)
     _aggregate(totals, CustomerInvoiceDebit.objects.filter(customer_id__in=ids, active=True),
                "customer_id", "currency", "amount", 1)
+    _aggregate(totals, CashEntry.objects.filter(customer_id__in=ids, voided_at__isnull=True, direction="IN"),
+               "customer_id", "currency", "amount", -1)
+    _aggregate(totals, customer_credits().filter(customer_id__in=ids), "customer_id", "currency", "amount", -1)
     balances = _display(totals, "", None)
     for entries in balances.values():
         for entry in entries:

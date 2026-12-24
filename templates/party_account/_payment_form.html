@@ -1,0 +1,15 @@
+{% if payment_form %}
+<form method="post" class="collapse{% if payment_form.errors %} show{% endif %} mb-3" id="{% if is_supplier %}supplierPayment{% else %}customerReceipt{% endif %}">
+  {% csrf_token %}<input type="hidden" name="action" value="party_payment">
+  {{ payment_form.currency }}{{ payment_form.submission_key }}
+  <div class="card card-body">
+    <h2 class="h6">{% if is_supplier %}Ödeme Yap{% else %}Tahsilat Ekle{% endif %}</h2>
+    <p class="text-muted small">İşlem hem cari hesaba hem seçilen kasaya tek kayıt olarak yansır.</p>
+    {{ payment_form.non_field_errors }}{{ payment_form.currency.errors }}{{ payment_form.submission_key.errors }}
+    <div class="row g-3">
+      {% for field in payment_form.visible_fields %}<div class="col-12 col-sm-6 col-lg-3">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+    </div>
+    <div class="text-end mt-3"><button class="btn btn-primary" type="submit">{% if is_supplier %}Ödemeyi Kaydet{% else %}Tahsilatı Kaydet{% endif %}</button></div>
+  </div>
+</form>
+{% endif %}
