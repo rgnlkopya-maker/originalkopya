@@ -11,6 +11,10 @@ class BusinessChange(models.Model):
     action = models.CharField(max_length=8, choices=[
         ("added", "Eklendi"), ("edited", "Değiştirildi"), ("deleted", "Silindi"),
     ])
+    # Nullable for older history rows; never guess relationships retroactively.
+    operation_id = models.UUIDField(null=True, blank=True, db_index=True)
+    target_model = models.CharField(max_length=40, blank=True, default="", null=True)
+    target_id = models.PositiveBigIntegerField(null=True, blank=True)
     fields = models.JSONField(default=list, blank=True)
 
     class Meta:

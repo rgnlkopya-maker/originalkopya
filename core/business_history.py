@@ -1,4 +1,5 @@
 from contextvars import ContextVar
+from uuid import uuid4
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -9,6 +10,7 @@ from django.db.models.signals import m2m_changed, post_save, pre_delete, pre_sav
 from .audit_middleware import _should_log
 from .business_history_models import BusinessChange
 from . import business_history_extra as extra
+from . import business_history_operations as ops
 
 _scope = ContextVar("business_history_scope", default=None)
 
@@ -95,7 +97,7 @@ class BusinessHistoryMiddleware:
             return self.get_response(request)
         real = getattr(request, "real_user", request.user)
         preview = _actor(request.user) if getattr(request, "is_user_preview", False) else ""
-        context = {"actor": _actor(real), "preview_actor": preview, "request": request, "extra_ids": []}
+        context = {"actor": _actor(real), "preview_actor": preview, "request": request, "extra_ids": [], "operation_id": uuid4()}
         token = _scope.set(context)
         try:
             with transaction.atomic():
@@ -200,13 +202,15 @@ def _label(instance):
     return f"#{instance.pk}", f"{category} #{instance.pk}"
 
 
-def _write(action, obj, fields, using, label_override=None):
+def _write(action, obj, fields, using, label_override=None, category_override=None):
     context = _scope.get()
     ref, label = label_override or _label(obj)
+    target_model, target_id = ops.target_for(obj)
     row = BusinessChange.objects.using(using).create(
         actor=context["actor"], preview_actor=context["preview_actor"],
-        category=SPECS[obj.__class__.__name__][0], record_ref=str(ref)[:200],
+        category=category_override or SPECS[obj.__class__.__name__][0], record_ref=str(ref)[:200],
         record_label=label[:220], action=action, fields=fields,
+        operation_id=context["operation_id"], target_model=target_model, target_id=target_id,
     )
     if type(obj).__name__ in extra.SPECS:
         context["extra_ids"].append(row.pk)
@@ -215,11 +219,18 @@ def _write(action, obj, fields, using, label_override=None):
 
 
 def _details(obj, existing=False):
-    return [
+    fields = [
         {"label": label, "after": _display(obj, field, getattr(obj, field), reveal=not existing)}
         for field, label in SPECS[obj.__class__.__name__][1].items()
         if field not in _PRIVATE_FIELDS and getattr(obj, field) not in (None, "", [])
     ]
+    if type(obj).__name__ == "CashEntry":
+        signed = obj.amount if obj.direction == "IN" else -obj.amount
+        fields.append({"label": "Kasa hareketinin net etkisi", "after": f"{_display(obj, 'amount', signed)} {obj.currency}"})
+    if type(obj).__name__ == "SalaryTransaction" and obj.method == "cash":
+        signed = Decimal("0") if obj.voided_at else -obj.amount
+        fields.append({"label": "Toplam kasa hareketinin net etkisi", "after": f"{_display(obj, 'amount', signed)} TL"})
+    return fields
 
 
 def _finish_roles(context):
@@ -251,6 +262,18 @@ def record_folio_order_batch(draft, created, remaining):
     ], "default", (ref, f"{ref} için {created} siparişlik oluşturma kaydı"))
 
 
+def update_product_cost_active(queryset, active):
+    if _scope.get() is None or queryset.db != "default":
+        return queryset.update(is_active=active)
+    with transaction.atomic():
+        changed = list(queryset.exclude(is_active=active).select_for_update().order_by("pk"))
+        count = queryset.update(is_active=active)
+        for cost in changed:
+            _write("edited", cost, [{"label": "Durum",
+                "before": "Aktif" if cost.is_active else "Pasif", "after": "Aktif" if active else "Pasif"}], "default")
+        return count
+
+
 def update_shipment_plan_dates(queryset, planned_date):
     """Preserve the bulk invoice update and also record each date that really moved."""
     if _scope.get() is None or queryset.db != "default":
@@ -270,14 +293,25 @@ def update_shipment_plan_dates(queryset, planned_date):
 
 def _extra_after_save(kind, obj, old, using, created, context):
     if kind == "ShowroomDraft":
-        if extra.route(context) == "showroom_edit_save":
+        if extra.route(context) in {"showroom_edit_save", "showroom_draft_autosave", "showroom_draft_discount_save"} and not created:
             return False  # Explicit saved folio header edits use real old/new fields.
         if not created and old is not None and old.status != obj.status and (
             obj.status == "APPROVED" or obj.status == "PENDING" and old.status in {"APPROVED", "TRANSFERRED"}
         ):
-            _write("edited", obj, [{
-                "label": "Föy durumu", "before": old.get_status_display(), "after": obj.get_status_display(),
-            }], using)
+            fields = [{"label": "Föy durumu", "before": old.get_status_display(), "after": obj.get_status_display()}]
+            # Moli's combined cash source includes confirmed CASH collections only.
+            from django.db.models import Sum
+            confirmed = {"APPROVED", "TRANSFERRED"}
+            if (old.status in confirmed) != (obj.status in confirmed):
+                amount = obj.payments.filter(entry_type="COLLECTION", method="CASH",
+                    payment_date__isnull=False, amount__gt=0).aggregate(total=Sum("amount"))["total"]
+                if amount:
+                    previous = amount if old.status in confirmed else Decimal("0")
+                    current = amount if obj.status in confirmed else Decimal("0")
+                    fields.append({"label": "Toplam kasa tahsilatı",
+                        "before": f"{_display(obj, 'previous_balance', previous)} {obj.currency}",
+                        "after": f"{_display(obj, 'previous_balance', current)} {obj.currency}"})
+            _write("edited", obj, fields, using)
         return True
     if kind in extra.TRANSFERS:
         # Only a confirmed transition from an actual send endpoint; never an attempt,
@@ -298,7 +332,7 @@ def _extra_after_save(kind, obj, old, using, created, context):
     if kind == "AttendanceRecord" and created and not obj.check_in and not obj.check_out and obj.status == "worked":
         # The edit endpoint creates a placeholder before saving the requested times.
         return True
-    if created and kind in {"UserAccess", "UserProfile", "ProductCard"}:
+    if created and kind in {"UserAccess", "UserProfile", "ProductCard", "SalaryProfile", "SalaryPeriod", "PriceListSettings"}:
         return True  # Default rows are provisioned while opening certain screens.
     if kind == "UserAccess":
         fields = extra.permission_changes(old, obj) if old is not None else []
@@ -331,6 +365,9 @@ def _after_save(sender, instance, using, raw=False, created=False, **kwargs):
     if kind in extra.SPECS and _extra_after_save(kind, obj, old, using, created, context):
         return
     if created:
+        if kind == "OrderEvent" and ops.is_finance_event(obj):
+            ops.write_finance_event("added", obj)
+            return
         # Order edits already produce separate technical OrderEvent rows. Skip
         # those duplicates, but keep real production events and retail milestones.
         if sender.__name__ == "OrderEvent" and obj.event_type != "stage" and obj.stage not in {"prova_durumu", "perakende_teslim"}:
@@ -352,6 +389,14 @@ def _after_save(sender, instance, using, raw=False, created=False, **kwargs):
             fields.append({"label": label, "before": _display(old, field, before),
                            "after": _display(obj, field, after)})
     if fields:
+        if kind == "SalaryTransaction" and old.voided_at != obj.voided_at:
+            for field, label in (("amount", "Tutar (TL)"), ("method", "Ödeme şekli"), ("paid_on", "Ödeme tarihi")):
+                fields.append({"label": label, "before": _display(old, field, getattr(old, field)), "after": _display(obj, field, getattr(obj, field))})
+            if obj.method == "cash":
+                before_cash = Decimal("0") if old.voided_at else -old.amount
+                after_cash = Decimal("0") if obj.voided_at else -obj.amount
+                fields.append({"label": "Toplam kasa hareketinin net etkisi", "before": f"{_display(old, 'amount', before_cash)} TL",
+                    "after": f"{_display(obj, 'amount', after_cash)} TL"})
         _write("edited", obj, fields, using)
 
 
@@ -359,6 +404,9 @@ def _before_delete(sender, instance, using, origin=None, **kwargs):
     context = _scope.get()
     if context is None or using != "default" or not extra.eligible(sender.__name__, context):
         return
+    kind = sender.__name__
+    if ops.skip_replacement_signal(kind, context):
+        return  # Explicit sibling snapshot handles replacement without false deletions.
     if sender.__name__ == "ShowroomDraft":
         return  # Explicit deletes are handled by the folio action, not by editor cleanup.
     if sender.__name__ in {"InvoiceLine", "StandaloneInvoiceLine"} and not instance.order_id:
@@ -370,7 +418,10 @@ def _before_delete(sender, instance, using, origin=None, **kwargs):
         return
     obj = _locked(sender, instance, using)
     if obj is not None:
-        _write("deleted", obj, _details(obj, existing=True), using)
+        if kind == "OrderEvent" and ops.is_finance_event(obj):
+            ops.write_finance_event("deleted", obj)
+        else:
+            _write("deleted", obj, _details(obj, existing=True), using)
 
 
 def connect_history_signals():

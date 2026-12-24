@@ -64,6 +64,7 @@ from core.showroom_views import showroom, showroom_v2
 
 urlpatterns = [
     path("yonetim/degisiklik-gecmisi/", business_history, name="business_history"),
+    path("attendance/maaslar/degisiklik-gecmisi/", business_history, {"payroll": True}, name="business_history_payroll"),
     path("urun-albumu/", gallery_links, name="product_gallery"),
     path("urun-albumu/<int:album_id>/kapak/", gallery_cover_image, name="gallery_cover_image"),
     path("urun-albumu/grup/<int:group_id>/kapak/", gallery_group_cover_image, name="gallery_group_cover_image"),

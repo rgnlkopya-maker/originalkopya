@@ -1210,14 +1210,17 @@ def standalone_invoice_edit(request, invoice_id=None, proforma=False):
         else:
             try:
                 with transaction.atomic():
+                    from core.business_history_operations import invoice_snapshot, record_invoice_snapshot
                     if invoice is None:
                         invoice = StandaloneInvoice.objects.create(customer=customer, invoice_date=invoice_date, due_date=due_date, currency=currency, note=request.POST.get("note", "").strip(), created_by=request.user, is_proforma=proforma)
                         if not proforma:
                             _assign_shared_ft_number(manual=invoice)
+                        audit_before = invoice_snapshot(invoice)
                     else:
                         invoice = StandaloneInvoice.objects.select_for_update().get(pk=invoice.pk)
                         if invoice.transfers.filter(status__in=("SENDING", "SENT", "UNKNOWN")).exists():
                             raise ValueError("Muhasebeye aktarılmış fatura değiştirilemez.")
+                        audit_before = invoice_snapshot(invoice)
                         invoice.customer = customer
                         invoice.invoice_date = invoice_date
                         invoice.due_date = due_date
@@ -1244,6 +1247,7 @@ def standalone_invoice_edit(request, invoice_id=None, proforma=False):
                         StandaloneInvoiceLine(invoice=invoice, description=d, quantity=q, unit=u, unit_price=p, vat_rate=v, order_id=oid)
                         for d, q, u, p, v, oid in items
                     ])
+                    record_invoice_snapshot(invoice, audit_before)
                     for oid in new_orders - existing_orders:
                         ShipmentPlan.objects.create(order_id=oid, planned_date=invoice_date, created_by=request.user)
                     from core.business_history import update_shipment_plan_dates

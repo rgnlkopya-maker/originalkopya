@@ -390,12 +390,15 @@ def _build_payment_rows(draft, raw_payments):
 
 
 def _delete_draft_safely(draft, *, explicit=False):
+    from core.business_history_operations import folio_snapshot, record_folio_snapshot
+    audit_before = folio_snapshot(draft) if explicit else None
     ShowroomPayment.objects.filter(draft=draft).delete()
     ShowroomDraftItem.objects.filter(draft=draft).delete()
     _, deleted = ShowroomDraft.objects.filter(pk=draft.pk).delete()
     if explicit and deleted.get(ShowroomDraft._meta.label, 0):
         from core.business_history import record_deleted_folio
         record_deleted_folio(draft)
+        record_folio_snapshot(draft, audit_before, deleted=True)
 
 def _showroom_page_context(request):
     settings=PriceListSettings.get_solo()
@@ -459,6 +462,8 @@ def showroom_draft_autosave(request):
             if not rate.is_finite() or rate <= 0 or rate > Decimal("999999"):
                 return JsonResponse({"ok": False, "message": f"{code} kuru pozitif olmalıdır."}, status=400)
             rates[field] = rate
+        from core.business_history_operations import folio_snapshot, record_folio_snapshot
+        audit_before = folio_snapshot(draft)
         draft.currency = currency
         draft.usd_try, draft.eur_try, draft.gbp_try = rates["usd_try"], rates["eur_try"], rates["gbp_try"]
         if "invoice_shipment_release_on" in payload:
@@ -479,6 +484,7 @@ def showroom_draft_autosave(request):
         if create_rows: ShowroomDraftItem.objects.bulk_create(create_rows)
         draft.payments.all().delete(); payment_rows=_build_payment_rows(draft,raw_payments)
         if payment_rows: ShowroomPayment.objects.bulk_create(payment_rows)
+        record_folio_snapshot(draft, audit_before)
     return JsonResponse({"ok":True,"draft":draft.id,"requires_review":bool(pending_issues),"review_count":len(pending_issues),"updated_at":draft.updated_at.isoformat() if draft.updated_at else None})
 
 @login_required
@@ -856,6 +862,9 @@ def showroom_edit_save(request,draft_id):
         if not create_rows and not pending_issues: return JsonResponse({"ok":False,"message":"Geçerli ürün satırı bulunamadı."},status=400)
         payment_rows=_build_payment_rows(draft,raw_payments)
 
+        from core.business_history_operations import folio_snapshot, record_folio_snapshot
+        audit_before = folio_snapshot(draft)
+
         # Siparişe aktarılmış föylerde bağlantıları item silinmeden önce sakla.
         existing_links = list(
             ShowroomOrderLink.objects.filter(draft=draft)
@@ -883,6 +892,7 @@ def showroom_edit_save(request,draft_id):
         if create_rows: ShowroomDraftItem.objects.bulk_create(create_rows)
         draft.payments.all().delete()
         if payment_rows: ShowroomPayment.objects.bulk_create(payment_rows)
+        record_folio_snapshot(draft, audit_before)
 
         # Föy daha önce siparişe dönüştüyse yeni satırları mevcut siparişlerle yeniden bağla
         # ve sevk edilmemiş siparişlerin fiyat/KDV bilgisini güncelle.

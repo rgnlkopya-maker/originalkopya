@@ -5,10 +5,14 @@
 .history-page{max-width:1180px;margin:18px auto 42px;padding:0 12px}.history-page h1{font-size:1.4rem;font-weight:800}.history-note{font-size:.85rem;color:var(--bs-secondary-color,#64748b)}.history-filters,.history-row{background:var(--bs-body-bg,#fff);border:1px solid var(--bs-border-color,#dce4ef);border-radius:12px;padding:12px;margin-bottom:9px}.history-filters{display:flex;align-items:end;flex-wrap:wrap;gap:9px}.history-filters label{font-size:.8rem;font-weight:700;display:grid;gap:4px}.history-filters .lookup{flex:1 1 210px}.history-row summary{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,3fr) auto;align-items:center;gap:12px;cursor:pointer;list-style:none;overflow-wrap:anywhere}.history-row summary::-webkit-details-marker{display:none}.history-row summary::after{content:"▾";font-size:.95rem;justify-self:end;grid-column:4}.history-row[open] summary::after{content:"▴"}.history-meta{display:grid;gap:3px}.history-meta time,.history-muted{font-size:.76rem;color:var(--bs-secondary-color,#64748b)}.history-subject{display:grid;gap:3px;min-width:0}.history-subject strong{font-size:.94rem}.history-badges{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.history-badge{font-size:.73rem;font-weight:700;border-radius:6px;padding:3px 7px;background:var(--bs-secondary-bg,#eef2f7);color:var(--bs-body-color,#334155)}.history-added{color:#15803d;background:#dcfce7}.history-edited{color:#1d4ed8;background:#dbeafe}.history-deleted{color:#b91c1c;background:#fee2e2}.history-details{border-top:1px solid var(--bs-border-color,#dce4ef);margin-top:12px;padding-top:10px}.history-fields{width:100%;table-layout:fixed;font-size:.84rem;margin:0;overflow-wrap:anywhere}.history-fields th:first-child{width:30%}.history-fields th,.history-fields td{padding:8px;vertical-align:top;border-bottom:1px solid var(--bs-border-color,#dce4ef)}.history-fields th{text-align:left;font-weight:700}.history-old{color:#b91c1c}.history-new{color:#15803d}[data-bs-theme=dark] .history-old{color:#fca5a5}[data-bs-theme=dark] .history-new{color:#86efac}.history-page nav{display:flex;justify-content:center;gap:14px;margin-top:18px}.history-row p{margin:.45rem 0 0}.history-count{font-size:.82rem;margin:8px 0;color:var(--bs-secondary-color,#64748b)}.history-preview{font-size:.8rem;overflow-wrap:anywhere}@media(max-width:660px){.history-filters label{flex:1 1 130px}.history-row summary{grid-template-columns:minmax(0,1fr) auto;gap:6px}.history-meta{grid-column:1}.history-subject{grid-column:1/-1;grid-row:2}.history-badges{grid-column:1/-1}.history-row summary::after{grid-column:2;grid-row:1}.history-fields{font-size:.78rem}.history-fields th,.history-fields td{padding:6px}}
 </style>
 <section class="history-page">
-<h1>Değişiklik Geçmişi</h1>
+<h1>{% if payroll %}Maaş Değişiklik Geçmişi{% else %}Değişiklik Geçmişi{% endif %}</h1>
 <p class="history-note">Yalnızca patron ve müdür hesapları görür. Kayıtlar, ilgili işlemin izlemeye alındığı tarihten itibaren görünür.</p>
+{% if payroll %}<p class="history-note"><a href="{% url 'business_history' %}">Genel değişiklik geçmişi</a></p>{% else %}<p class="history-note"><a href="{% url 'business_history_payroll' %}">Maaş ve kasa açılış geçmişi (şifreli)</a></p>{% endif %}
+{% if operation %}<p class="history-count">Aynı işlem grubuna bağlı kayıtlar · {{ operation }} · <a href="{{ history_url }}">Tüm kayıtlar</a></p>{% endif %}
 <form class="history-filters" method="get">
+{% if operation %}<input type="hidden" name="operation" value="{{ operation }}">{% endif %}
 <label class="lookup">Kayıt, hesap veya değişen alan<input class="form-control" name="q" value="{{ query }}" type="search"></label>
+<label>Personel<select class="form-select" name="actor"><option value="">Tümü</option>{% for actor in actor_choices %}<option value="{{ actor }}" {% if selected_actor == actor %}selected{% endif %}>{{ actor }}</option>{% endfor %}</select></label>
 <label>İşlem<select class="form-select" name="action">
 <option value="">Tümü</option><option value="added" {% if selected_action == 'added' %}selected{% endif %}>Eklenenler</option><option value="edited" {% if selected_action == 'edited' %}selected{% endif %}>Değiştirilenler</option><option value="deleted" {% if selected_action == 'deleted' %}selected{% endif %}>Silinenler</option>
 </select></label>
@@ -18,7 +22,8 @@
 <label>Başlangıç<input class="form-control" name="start" type="date" value="{{ start|date:'Y-m-d' }}"></label>
 <label>Bitiş<input class="form-control" name="end" type="date" value="{{ end|date:'Y-m-d' }}"></label>
 <button class="btn btn-primary" type="submit">Filtrele</button>
-<a class="btn btn-outline-secondary" href="{% url 'business_history' %}">Temizle</a>
+<a class="btn btn-outline-secondary" href="{{ history_url }}">Temizle</a>
+<a class="btn btn-outline-success" href="?{{ page_params }}{% if page_params %}&amp;{% endif %}export=xlsx">Excel indir</a>
 </form>
 <p class="history-count">{{ entries.paginator.count }} kayıt</p>
 {% for entry in entries %}
@@ -30,6 +35,8 @@
 <span class="history-badges"><span class="history-badge">{{ entry.category }}</span><span class="history-badge history-{{ entry.action }}">{{ entry.get_action_display }}</span></span>
 </summary>
 <div class="history-details">
+{% if entry.operation_count > 1 and not operation %}<p><a href="?operation={{ entry.operation_id }}">Aynı işlem grubundaki {{ entry.operation_count }} kaydı gör</a></p>{% endif %}
+{% if entry.target_url %}<p><a href="{{ entry.target_url }}">İlgili kayda git</a></p>{% endif %}
 {% if entry.preview_actor %}<p>İşlemi yapan oturum: <strong>{{ entry.actor }}</strong>. Personel görünümü: <strong>{{ entry.preview_actor }}</strong>.</p>{% endif %}
 {% if entry.fields %}
 <table class="history-fields"><thead><tr><th>Alan</th><th>Önceki değer</th><th>Yeni değer</th></tr></thead><tbody>

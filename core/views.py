@@ -2200,7 +2200,8 @@ def product_cost_list(request):
         elif action in ("deactivate", "activate"):
             pk = request.POST.get("id")
             if pk and str(pk).isdigit():
-                ProductCost.objects.filter(pk=pk).update(is_active=(action == "activate"))
+                from core.business_history import update_product_cost_active
+                update_product_cost_active(ProductCost.objects.filter(pk=pk), action == "activate")
             return redirect(request.get_full_path())
 
     # 📋 Listele (sayfalama ile)

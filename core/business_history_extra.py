@@ -9,6 +9,50 @@ from django.utils import timezone
 from app_settings.permission_registry import FEATURE_GROUPS
 
 SPECS = {
+    "CashOpeningBalance": ("core.CashOpeningBalance", "Kasa açılış bakiyesi", {
+        "cashbook": "Kasa", "currency": "Para birimi", "date": "Başlangıç tarihi", "amount": "Tutar",
+    }),
+    "CustomerPricingRule": ("core.CustomerPricingRule", "Müşteri fiyat kuralı", {
+        "active": "Durum", "base_size": "Başlangıç beden", "base_hip_max": "Başlangıç basen ölçüsü",
+        "hip_step": "Basen adımı", "size_step": "Beden adımı", "price_group_size": "Fiyat grup adedi", "price_step": "Fiyat farkı",
+    }),
+    "PriceListSettings": ("product_cards.PriceListSettings", "Fiyat listesi ayarları", {
+        "profit_rate": "Kâr oranı", "discount_rate": "İndirim oranı", "monthly_term_rate": "Aylık vade farkı",
+        "usd_try": "USD kuru", "eur_try": "EUR kuru", "gbp_try": "GBP kuru",
+    }),
+    "ProductCost": ("core.ProductCost", "Onaylı ürün maliyeti", {
+        "urun_kodu": "Ürün kodu", "maliyet": "Maliyet", "para_birimi": "Para birimi", "is_active": "Durum",
+    }),
+    "Warehouse": ("product_cards.Warehouse", "Depo kartı", {"kod": "Depo kodu", "ad": "Depo adı", "aktif": "Durum"}),
+    "SalaryProfile": ("attendance.SalaryProfile", "Maaş tanımı", {
+        "monthly_net": "Net maaş", "visible_in_salary": "Maaş listesinde görünür",
+    }),
+    "SalaryPeriod": ("attendance.SalaryPeriod", "Maaş dönemi", {
+        "base_net": "Net maaş", "adjustment": "Ek ödeme", "deduction": "Kesinti", "locked": "Kesinleştirildi",
+    }),
+    "SalaryTransaction": ("attendance.SalaryTransaction", "Maaş / avans ödemesi", {
+        "amount": "Tutar (TL)", "paid_on": "Ödeme tarihi", "method": "Ödeme şekli", "kind": "Ödeme türü", "voided_at": "İptal zamanı", "note": "Not",
+    }),
+    "SalaryRate": ("attendance.SalaryRate", "Maaş ücret dönemi", {
+        "monthly_net": "Net maaş", "start_date": "Başlangıç tarihi", "end_date": "Bitiş tarihi",
+    }),
+    "SalaryPaymentPlan": ("attendance.SalaryPaymentPlan", "Planlanan maaş / avans", {
+        "planned_on": "Planlanan gün", "amount": "Tutar (TL)", "kind": "Tür", "method": "Ödeme şekli", "completed": "Gerçekleştirildi",
+    }),
+    "AttendanceAccountingMark": ("attendance.AttendanceAccountingMark", "Puantaj muhasebe kararı", {
+        "decision": "Muhasebe durumu", "attendance_status": "Puantaj durumu",
+    }),
+    "AttendancePeriodNote": ("attendance.AttendancePeriodNote", "Puantaj aylık notu", {
+        "color": "Renk", "note": "Not",
+    }),
+    "AnnualLeaveOpeningUsage": ("attendance.AnnualLeaveOpeningUsage", "Yıllık izin açılış kaydı", {
+        "days": "Kullanılmış gün", "effective_on": "Geçerlilik tarihi",
+    }),
+    "InvoiceManualLine": ("product_cards.InvoiceManualLine", "Fatura kalemi", {
+        "quantity": "Miktar", "unit_price": "Birim fiyat", "vat_rate": "KDV oranı", "description": "Açıklama",
+    }),
+    "InvoiceFreeDelivery": ("product_cards.InvoiceFreeDelivery", "Faturasız teslim kararı", {}),
+    "LegacyInvoiceAcknowledgement": ("product_cards.LegacyInvoiceAcknowledgement", "Geçmiş fatura işareti", {}),
     "ShowroomDraft": ("product_cards.ShowroomDraft", "Sipariş föyü", {
         "status": "Föy durumu", "customer_id": "Müşteri", "delivery_date": "Teslim tarihi",
         "invoice_shipment_release_on": "Sevkiyat / fatura serbest bırakma tarihi",
@@ -107,8 +151,16 @@ def route(context):
 
 def eligible(kind, context):
     url = route(context)
+    if kind in {"SalaryProfile", "SalaryPeriod", "SalaryTransaction", "SalaryRate", "SalaryPaymentPlan"}:
+        return url in {"salary_action", "salary_rate_action", "salary_plan_action", "salary_membership_action"}
+    if kind == "PriceListSettings":
+        return url == "save_price_list_settings"
+    if kind == "AttendancePeriodNote":
+        return url == "attendance_save_period_note"
+    if kind == "AttendanceAccountingMark":
+        return url in {"attendance_mark_accounting", "attendance_edit_record"}
     if kind == "ShowroomDraft":
-        return url in {"showroom_draft_action", "showroom_toggle_approval", "showroom_edit_save"}
+        return url in {"showroom_draft_action", "showroom_toggle_approval", "showroom_edit_save", "showroom_draft_autosave", "showroom_draft_discount_save"}
     if kind == "Material":
         return url == "material_list"  # Stock quantities have their own movement records.
     if kind == "ManualListPrice":
@@ -145,6 +197,8 @@ def format_value(obj, field, value):
         return f"#{value}"
     if field in {"check_in", "check_out"} and isinstance(value, datetime):
         return timezone.localtime(value, ZONE).strftime("%d.%m.%Y %H:%M")
+    if field in {"locked", "completed", "visible_in_salary"} and type(value) is bool:
+        return "Evet" if value else "Hayır"
     if field == "system_frozen" and type(value) is bool:
         return "Donduruldu" if value else "Açık"
     if field in {"is_superuser", "is_staff"} and type(value) is bool:
@@ -182,6 +236,31 @@ def permission_changes(old, obj):
 
 def label_for(obj):
     kind = type(obj).__name__
+    if kind == "CashOpeningBalance":
+        return f"Kasa #{obj.pk}", f"{obj.get_cashbook_display()} — {obj.get_currency_display()} açılış bakiyesi"
+    if kind == "CustomerPricingRule":
+        return f"Müşteri #{obj.customer_id}", f"{obj.customer.ad} özel fiyat kuralı"
+    if kind == "PriceListSettings":
+        return "Fiyat listesi", "Maliyetlere göre fiyat listesi ayarları"
+    if kind == "ProductCost":
+        return obj.urun_kodu, f"{obj.urun_kodu} onaylı maliyeti"
+    if kind == "Warehouse":
+        return obj.kod, f"{obj.ad} depo kartı"
+    if kind in {"SalaryProfile", "SalaryPeriod", "SalaryTransaction", "SalaryRate", "SalaryPaymentPlan",
+                "AttendanceAccountingMark", "AttendancePeriodNote", "AnnualLeaveOpeningUsage"}:
+        subject = obj.period if kind == "SalaryTransaction" else obj.record if kind == "AttendanceAccountingMark" else obj
+        period = f" — {subject.month:02d}.{subject.year}" if hasattr(subject, "month") and hasattr(subject, "year") else ""
+        if kind == "AttendanceAccountingMark":
+            period = f" — {subject.work_date:%d.%m.%Y}"
+        if kind == "AttendancePeriodNote":
+            period = f" — {obj.period_start:%m.%Y}"
+        return f"Personel #{subject.user_id}", f"{subject.user.get_username()} {SPECS[kind][1].lower()}{period}"
+    if kind in {"InvoiceFreeDelivery", "LegacyInvoiceAcknowledgement"}:
+        ref = obj.order.siparis_numarasi or f"#{obj.order_id}"
+        return ref, f"{ref} — {SPECS[kind][1].lower()}"
+    if kind == "InvoiceManualLine":
+        ref, label = label_for(obj.invoice)
+        return ref, f"{label.removesuffix(' kaydı')} — manuel satır"
     if kind == "UrunKod":
         return obj.kod, f"{obj.kod} ürün kodu"
     if kind in {"Renk", "Beden"}:
