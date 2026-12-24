@@ -318,7 +318,8 @@ def material_list(request):
             except ValueError as exc: messages.error(request,str(exc)); return redirect("material_list")
             if kod and ad:
                 with transaction.atomic():
-                    material,created=Material.objects.update_or_create(kod=kod,defaults={"ad":ad,"kategori":kategori,"kullanim_asamasi":kullanim_asamasi,"birim":birim,"kritik_stok":kritik_stok,"tedarikci":(request.POST.get("tedarikci") or "").strip(),"aciklama":(request.POST.get("aciklama") or "").strip(),"birim_maliyet":birim_maliyet,"birim_maliyet_para_birimi":para_birimi,"son_alis_tarihi":son_alis_tarihi,"aktif":True})
+                    # Supplier text is legacy read-only information; never clear or replace it from the card form.
+                    material,created=Material.objects.update_or_create(kod=kod,defaults={"ad":ad,"kategori":kategori,"kullanim_asamasi":kullanim_asamasi,"birim":birim,"kritik_stok":kritik_stok,"aciklama":(request.POST.get("aciklama") or "").strip(),"birim_maliyet":birim_maliyet,"birim_maliyet_para_birimi":para_birimi,"son_alis_tarihi":son_alis_tarihi,"aktif":True})
                     if created and stok>0 and warehouse:
                         ws,_=MaterialWarehouseStock.objects.get_or_create(material=material,warehouse=warehouse,renk=renk,defaults={"miktar":0}); before=ws.miktar; ws.miktar+=stok; ws.save(); material.sync_total_stock(); MaterialStockMovement.objects.create(material=material,warehouse=warehouse,renk=renk,movement_type="BASLANGIC",miktar=stok,onceki_stok=before,sonraki_stok=ws.miktar,aciklama="Malzeme kartı açılış stoğu",islem_yapan=request.user)
                     elif not created and stok!=material.stok_miktari: messages.warning(request,"Mevcut kartın stoğu kart kaydından değiştirilmedi. Stok için hareket ekleyin.")
@@ -335,8 +336,8 @@ def material_list(request):
                 material.son_alis_tarihi=_date_from_post(request.POST.get("son_alis_tarihi"))
             except ValueError as exc: messages.error(request,str(exc)); return redirect("material_list")
             kategori=request.POST.get("kategori") or "DIGER"; kullanim_asamasi=request.POST.get("kullanim_asamasi") or "KESIM"; para_birimi=request.POST.get("birim_maliyet_para_birimi") or "TRY"
-            material.kategori=kategori if kategori in {c[0] for c in Material.CATEGORY_CHOICES} else "DIGER"; material.kullanim_asamasi=kullanim_asamasi if kullanim_asamasi in {c[0] for c in Material.USAGE_STAGE_CHOICES} else "KESIM"; material.birim_maliyet_para_birimi=para_birimi if para_birimi in {"TRY","USD"} else "TRY"; material.tedarikci=(request.POST.get("tedarikci") or "").strip(); material.aciklama=(request.POST.get("aciklama") or "").strip()
-            material.save(update_fields=["kategori","kullanim_asamasi","kritik_stok","tedarikci","aciklama","birim_maliyet","birim_maliyet_para_birimi","son_alis_tarihi","updated_at"])
+            material.kategori=kategori if kategori in {c[0] for c in Material.CATEGORY_CHOICES} else "DIGER"; material.kullanim_asamasi=kullanim_asamasi if kullanim_asamasi in {c[0] for c in Material.USAGE_STAGE_CHOICES} else "KESIM"; material.birim_maliyet_para_birimi=para_birimi if para_birimi in {"TRY","USD"} else "TRY"; material.aciklama=(request.POST.get("aciklama") or "").strip()
+            material.save(update_fields=["kategori","kullanim_asamasi","kritik_stok","aciklama","birim_maliyet","birim_maliyet_para_birimi","son_alis_tarihi","updated_at"])
             ProductMaterial.objects.filter(material=material).update(kullanim_asamasi=material.kullanim_asamasi)
             recalculate_costs_for_material(material)
             messages.success(request,"Malzeme bilgileri güncellendi; bağlı ürün maliyetleri de yenilendi.")
