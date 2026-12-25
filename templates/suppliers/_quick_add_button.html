@@ -1,4 +1,4 @@
 {% load access_tags %}
 {% if user|is_management %}
-<button type="button" class="{{ supplier_button_class|default:'btn btn-outline-secondary btn-sm' }}" data-supplier-quick-add{% if supplier_select_id %} data-supplier-select-id="{{ supplier_select_id }}"{% endif %}><i class="bi bi-plus-lg" aria-hidden="true"></i> Yeni Tedarikçi Ekle</button>
+<button type="button" class="{{ supplier_button_class|default:'btn btn-outline-secondary btn-sm' }}" data-supplier-quick-add{% if supplier_button_icon_only %} title="Yeni Tedarikçi Ekle" aria-label="Yeni Tedarikçi Ekle"{% endif %}{% if supplier_select_id %} data-supplier-select-id="{{ supplier_select_id }}"{% endif %}><i class="bi bi-plus-lg" aria-hidden="true"></i>{% if not supplier_button_icon_only %} Yeni Tedarikçi Ekle{% endif %}</button>
 {% endif %}

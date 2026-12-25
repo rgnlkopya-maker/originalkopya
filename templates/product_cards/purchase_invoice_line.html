@@ -7,6 +7,7 @@
  <td><label class="visually-hidden" for="{{ line.quantity.id_for_label }}">Miktar</label>{{ line.quantity }}{{ line.quantity.errors }}</td>
  <td><span class="purchase-unit">—</span></td>
  <td><label class="visually-hidden" for="{{ line.unit_price.id_for_label }}">Birim fiyat</label>{{ line.unit_price }}{{ line.unit_price.errors }}</td>
+ <td class="purchase-line-currency" aria-label="Para Birimi">—</td>
  <td><label class="visually-hidden" for="{{ line.vat_rate.id_for_label }}">KDV %</label>{{ line.vat_rate }}{{ line.vat_rate.errors }}</td>
  <td><button type="button" class="btn btn-sm remove-line" data-remove aria-label="Satırı çıkar">×</button></td>
 </tr>

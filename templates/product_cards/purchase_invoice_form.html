@@ -14,7 +14,7 @@
    <div class="invoice-customer">
     <h5>Fatura Bilgileri</h5>
     <div class="invoice-meta purchase-meta-grid">
-     <div>{{ form.supplier.label_tag }}{{ form.supplier }}{{ form.supplier.errors }}{% include "suppliers/_quick_add_button.html" with supplier_select_id="id_supplier" %}</div>
+     <div><div class="invoice-party-label">{{ form.supplier.label_tag }}{% include "suppliers/_quick_add_button.html" with supplier_select_id="id_supplier" supplier_button_class="invoice-party-add" supplier_button_icon_only=True %}</div>{{ form.supplier }}{{ form.supplier.errors }}</div>
      <div>{{ form.number.label_tag }}{{ form.number }}{{ form.number.errors }}</div>
      <div>{{ form.invoice_date.label_tag }}{{ form.invoice_date }}{{ form.invoice_date.errors }}</div>
      <div>{{ form.due_date.label_tag }}{{ form.due_date }}{{ form.due_date.errors }}</div>
@@ -24,7 +24,7 @@
   </div>
   <div class="invoice-manual-table-wrapper">
    <table class="invoice-manual-table purchase-line-table">
-    <thead><tr><th>Malzeme / Hizmet</th><th>Miktar</th><th>Birim</th><th>Birim Fiyat</th><th>KDV %</th><th><span class="visually-hidden">İşlem</span></th></tr></thead>
+    <thead><tr><th>Malzeme / Hizmet</th><th>Miktar</th><th>Birim</th><th>Birim Fiyat</th><th>Para Birimi</th><th>KDV %</th><th><span class="visually-hidden">İşlem</span></th></tr></thead>
     <tbody id="purchase-lines">{% for line in lines %}{% include "product_cards/purchase_invoice_line.html" with line=line only %}{% endfor %}</tbody>
    </table>
   </div>
@@ -62,6 +62,7 @@
   function totals() {
     let subtotal=0n, vat=0n;
     for (const row of lines.children) {
+      row.querySelector(".purchase-line-currency").textContent=output.textContent || "—";
       const netCents=(scaled(fields(row,"quantity"),3)*scaled(fields(row,"unit_price"),4)+50000n)/100000n;
       subtotal+=netCents;
       vat+=(netCents*scaled(fields(row,"vat_rate"),2)+5000n)/10000n;

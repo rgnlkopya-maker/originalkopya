@@ -186,3 +186,16 @@ class SupplierPhaseOneTests(TestCase):
         self.assertContains(response, "en fazla 245 karakter")
         self.assertContains(response, "X" * 245)
         self.assertFalse(PurchaseInvoice.objects.filter(number="QA-LONG").exists())
+
+    def test_purchase_invoice_compact_add_and_currency_column(self):
+        page = self.get("purchase_invoice_create")
+        self.assertContains(page, '<div class="invoice-party-label">')
+        self.assertContains(page, 'class="invoice-party-add"')
+        self.assertContains(page, 'data-supplier-select-id="id_supplier"')
+        self.assertContains(page, '<th>Birim Fiyat</th><th>Para Birimi</th><th>KDV %</th>')
+        self.assertContains(page, 'data-currency="EUR"')
+        self.assertContains(page, 'purchase-line-currency')
+        self.assertEqual(self.invoice().status_code, 302)
+        invoice = PurchaseInvoice.objects.get()
+        detail = self.get("purchase_invoice_detail", invoice.pk)
+        self.assertContains(detail, '<td class="purchase-line-currency">EUR</td>', html=True)

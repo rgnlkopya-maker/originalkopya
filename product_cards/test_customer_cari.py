@@ -138,3 +138,15 @@ class CustomerCariTests(TestCase):
         order.save(update_fields=["satis_fiyati"])
         line.refresh_from_db();self.assertEqual(line.price,Decimal("100"))
         self.assertEqual(CustomerInvoiceDebit.objects.get().amount,Decimal("110"))
+
+    def test_invoice_currency_column_on_sales_and_proforma(self):
+        for name in ("standalone_invoice_create", "proforma_invoice_create"):
+            with self.subTest(name=name):
+                page=self.go(name)
+                self.assertEqual(page.status_code,200)
+                self.assertContains(page,'<th>Birim Fiyat</th><th>Para Birimi</th><th>KDV</th>')
+                self.assertContains(page,'data-currency="EUR"')
+                self.assertContains(page,'<td class="row-currency">—</td>',html=True)
+                self.assertNotContains(page,'currencyAtPrice')
+        draft=self.draft()
+        self.assertContains(self.go("invoice_detail",invoice_id=draft.pk), '<td class="invoice-currency">EUR</td>',html=True)

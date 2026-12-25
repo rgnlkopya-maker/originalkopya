@@ -5,12 +5,15 @@
 .purchase-paper .purchase-meta-grid label{display:block;margin-bottom:3px;font-size:11px;font-weight:700}
 .purchase-paper input:not([type=hidden]),.purchase-paper select,.purchase-paper textarea{box-sizing:border-box;width:100%;min-width:0;min-height:38px;line-height:1.3;padding:6px;font-size:14px}
 .purchase-paper .purchase-meta-grid input,.purchase-paper .purchase-meta-grid select{height:38px}
-.purchase-paper .purchase-line-table th:first-child{width:34%}
-.purchase-paper .purchase-line-table th:nth-child(2){width:13%}
-.purchase-paper .purchase-line-table th:nth-child(3){width:12%}
-.purchase-paper .purchase-line-table th:nth-child(4){width:20%}
-.purchase-paper .purchase-line-table th:nth-child(5){width:13%}
-.purchase-paper .purchase-line-table th:last-child{width:8%}
+.purchase-paper .invoice-party-label{display:flex;align-items:center;gap:5px;margin-bottom:3px}.purchase-paper .invoice-party-label label{margin:0}.purchase-paper .invoice-party-add{border:1px solid #d9e2ed;background:transparent;color:#71849a;border-radius:5px;font-size:11px;line-height:1;width:20px;height:20px;display:inline-grid;place-items:center;padding:0}.purchase-paper .invoice-party-add:hover,.purchase-paper .invoice-party-add:focus-visible{color:#315b96;border-color:#9ebfff;background:#f6f9ff}
+.purchase-paper .purchase-line-currency{font-size:12px;font-weight:650;color:#536c8b;text-align:center;white-space:nowrap}
+.purchase-paper .purchase-line-table th:first-child{width:31%}
+.purchase-paper .purchase-line-table th:nth-child(2){width:12%}
+.purchase-paper .purchase-line-table th:nth-child(3){width:10%}
+.purchase-paper .purchase-line-table th:nth-child(4){width:17%}
+.purchase-paper .purchase-line-table th:nth-child(5){width:12%}
+.purchase-paper .purchase-line-table th:nth-child(6){width:11%}
+.purchase-paper .purchase-line-table th:last-child{width:7%}
 .purchase-paper .purchase-line-table select,.purchase-paper .purchase-line-table input{height:38px}
 .purchase-paper .purchase-line-table td .purchase-description{margin-top:4px}
 .purchase-paper .purchase-line-table .purchase-description input{height:30px;min-height:30px;padding:4px 6px;font-size:12px;color:#334155}
@@ -22,7 +25,7 @@
 @media(max-width:780px){
  .purchase-paper select,.purchase-paper input:not([type=hidden]),.purchase-paper textarea{font-size:16px}
  .purchase-paper .invoice-manual-table-wrapper{overflow-x:auto}
- .purchase-paper .purchase-line-table{min-width:610px}
+ .purchase-paper .purchase-line-table{min-width:690px}
 }
 @media(max-width:380px){.purchase-paper .purchase-meta-grid{grid-template-columns:1fr}}
 @media print{.purchase-paper .purchase-line-table{min-width:0}.purchase-paper .remove-line,.purchase-paper .invoice-newline{display:none!important}}
