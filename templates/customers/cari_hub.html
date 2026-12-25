@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load access_tags %}
+{% block page_title %}<title>Cariler | MoliApp</title>{% endblock %}
+{% block content %}
+{% include "product_cards/invoice_shared_style.html" %}
+<style>
+.invoice-sections{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:16px}
+.invoice-section{display:flex;align-items:center;gap:14px;padding:21px;color:#123a98;text-decoration:none;font-size:16px;font-weight:800}
+.invoice-section:hover,.invoice-section:focus-visible{outline:2px solid #9ebfff;background:#edf5ff!important;text-decoration:none}
+.invoice-section .bi-chevron-right{margin-left:auto}
+</style>
+<main class="invoice-page">
+ <div class="invoice-head"><div><h2>Cariler</h2></div></div>
+ <div class="invoice-sections">
+  {% if user|can:'can_view_reports' %}<a href="{% url 'customer_list' %}" class="invoice-section invoice-list-card"><i class="bi bi-person-vcard" aria-hidden="true"></i>Müşteriler<i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endif %}
+  {% if user|is_management %}<a href="{% url 'supplier_list' %}" class="invoice-section invoice-list-card"><i class="bi bi-truck" aria-hidden="true"></i>Tedarikçiler<i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endif %}
+ </div>
+</main>
+{% endblock %}

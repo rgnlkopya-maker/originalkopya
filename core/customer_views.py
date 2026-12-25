@@ -6,6 +6,7 @@ from .customer_currency import choose_currency
 from .party_balances import customer_balances
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_GET
 from app_settings.access import data_scope_value, customer_scope_allows
 
 from .customer_report_views import _can_view
@@ -28,6 +29,14 @@ def _save_customer_detail(detail, post):
     for field in DETAIL_FIELDS:
         setattr(detail, field, (post.get(field) or "").strip())
     detail.save()
+
+
+@login_required
+@require_GET
+def cari_hub(request):
+    if not has_full_access(request.user):
+        return HttpResponseForbidden("Yetkiniz yok.")
+    return render(request, "customers/cari_hub.html")
 
 
 @login_required
