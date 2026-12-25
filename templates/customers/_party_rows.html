@@ -1,7 +1,7 @@
 <section class="party-list" aria-label="{{ party_label }} listesi">
   {% if directory_records %}
   <div class="party-row party-labels{% if not show_balances %} no-balances{% endif %}">
-    <span class="party-name-label">{{ party_label }}</span><span class="party-state">Durum</span>
+    <span class="party-name-label">{{ party_label }}</span>
     {% if show_balances %}<span class="party-balances">Cari bakiye</span>{% endif %}
   </div>
   {% endif %}
@@ -9,7 +9,6 @@
   <a class="party-row{% if not show_balances %} no-balances{% endif %}" href="{% url detail_route record.pk %}">
     <span class="party-avatar" aria-hidden="true">{{ record.ad|first|upper }}</span>
     <strong class="party-name">{{ record.ad }}</strong>
-    <span class="party-state"><span class="party-status{% if not record.aktif %} inactive{% endif %}">{% if record.aktif %}Aktif{% else %}Pasif{% endif %}</span></span>
     {% if show_balances %}
       <span class="party-balances">
         <span class="party-mobile-label">Cari bakiye</span>
