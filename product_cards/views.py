@@ -329,6 +329,9 @@ def _validate_new_material(post):
             field.clean(value, None)
         except (ValueError, ValidationError, InvalidOperation):
             errors[name] = f"{label} için geçerli bir değer girin."
+    kategori = (post.get("kategori") or "DIGER").strip()
+    if kategori not in {choice[0] for choice in Material.SELECTABLE_CATEGORY_CHOICES}:
+        errors["kategori"] = "Geçerli bir kategori seçin."
     for name, label in (("stok_miktari", "Başlangıç stok"), ("kritik_stok", "Kritik stok")):
         try:
             value = _decimal_from_post(post.get(name))
@@ -369,7 +372,7 @@ def material_list(request):
             if not warehouse and _decimal_from_post(request.POST.get("stok_miktari")) > 0:
                 return _new_material_error(request, {"warehouse": "Başlangıç stoğu için açılış deposu seçin."})
             if para_birimi not in {"TRY","USD"}: para_birimi="TRY"
-            if kategori not in {c[0] for c in Material.CATEGORY_CHOICES}: kategori="DIGER"
+            if kategori not in {c[0] for c in Material.SELECTABLE_CATEGORY_CHOICES}: return _new_material_error(request, {"kategori": "Geçerli bir kategori seçin."})
             if kullanim_asamasi not in {c[0] for c in Material.USAGE_STAGE_CHOICES}: kullanim_asamasi="KESIM"
             try: stok=_decimal_from_post(request.POST.get("stok_miktari")); kritik_stok=_decimal_from_post(request.POST.get("kritik_stok")); birim_maliyet=_decimal_from_post(request.POST.get("birim_maliyet")); son_alis_tarihi=_date_from_post(request.POST.get("son_alis_tarihi"))
             except ValueError as exc: return _new_material_error(request, {"birim_maliyet": str(exc)})
@@ -401,7 +404,9 @@ def material_list(request):
                 material.son_alis_tarihi=_date_from_post(request.POST.get("son_alis_tarihi"))
             except ValueError as exc: messages.error(request,str(exc)); return redirect("material_list")
             kategori=request.POST.get("kategori") or "DIGER"; kullanim_asamasi=request.POST.get("kullanim_asamasi") or "KESIM"; para_birimi=request.POST.get("birim_maliyet_para_birimi") or "TRY"
-            material.kategori=kategori if kategori in {c[0] for c in Material.CATEGORY_CHOICES} else "DIGER"; material.kullanim_asamasi=kullanim_asamasi if kullanim_asamasi in {c[0] for c in Material.USAGE_STAGE_CHOICES} else "KESIM"; material.birim_maliyet_para_birimi=para_birimi if para_birimi in {"TRY","USD"} else "TRY"; material.aciklama=(request.POST.get("aciklama") or "").strip()
+            if kategori not in {c[0] for c in Material.SELECTABLE_CATEGORY_CHOICES} and not (kategori == "ASTAR" and material.kategori == "ASTAR"):
+                messages.error(request, "Geçerli bir kategori seçin."); return redirect("material_list")
+            material.kategori=kategori; material.kullanim_asamasi=kullanim_asamasi if kullanim_asamasi in {c[0] for c in Material.USAGE_STAGE_CHOICES} else "KESIM"; material.birim_maliyet_para_birimi=para_birimi if para_birimi in {"TRY","USD"} else "TRY"; material.aciklama=(request.POST.get("aciklama") or "").strip()
             material.save(update_fields=["kategori","kullanim_asamasi","kritik_stok","aciklama","birim_maliyet","birim_maliyet_para_birimi","son_alis_tarihi","updated_at"])
             ProductMaterial.objects.filter(material=material).update(kullanim_asamasi=material.kullanim_asamasi)
             recalculate_costs_for_material(material)
@@ -457,7 +462,7 @@ def material_list(request):
             material=get_object_or_404(Material,pk=request.POST.get("id")); material.aktif=False; material.save(update_fields=["aktif"]); messages.success(request,"Malzeme pasife alındı.")
         return redirect("material_list")
     materials=Material.objects.filter(aktif=True).prefetch_related("stock_movements__warehouse","warehouse_stocks__warehouse").order_by("ad"); recent_movements=MaterialStockMovement.objects.select_related("material","warehouse","islem_yapan").filter(material__aktif=True)[:40]; critical_count=sum(1 for material in materials if material.kritik_mi)
-    return render(request,"product_cards/material_list.html",{"materials":materials,"recent_movements":recent_movements,"critical_count":critical_count,"current_rate":current_rate,"rate_error":rate_error,"category_choices":Material.CATEGORY_CHOICES,"usage_stage_choices":Material.USAGE_STAGE_CHOICES,"movement_choices":[c for c in MaterialStockMovement.MOVEMENT_CHOICES if c[0] in {"GIRIS","CIKIS","IADE","FIRE","DUZELTME_ARTI","DUZELTME_EKSI"}],"warehouses":warehouses,"colors":Renk.objects.filter(aktif=True).order_by("ad")})
+    return render(request,"product_cards/material_list.html",{"materials":materials,"recent_movements":recent_movements,"critical_count":critical_count,"current_rate":current_rate,"rate_error":rate_error,"category_choices":Material.SELECTABLE_CATEGORY_CHOICES,"usage_stage_choices":Material.USAGE_STAGE_CHOICES,"movement_choices":[c for c in MaterialStockMovement.MOVEMENT_CHOICES if c[0] in {"GIRIS","CIKIS","IADE","FIRE","DUZELTME_ARTI","DUZELTME_EKSI"}],"warehouses":warehouses,"colors":Renk.objects.filter(aktif=True).order_by("ad")})
 
 
 @login_required
