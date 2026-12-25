@@ -1,4 +1,4 @@
-<tr role="row" class="cari-movement">
+<tr role="row" class="cari-movement{% if row.debit_items and not is_supplier %} cari-movement-with-items{% endif %}">
   <td role="cell" class="cari-date cari-movement-date" data-label="Tarih">{{ row.date|date:"d.m.Y"|default:"Tarihsiz" }}</td>
   <td role="cell" class="cari-kind" data-label="İşlem">{{ row.kind }}{% if not is_supplier %}{% if row.status and row.status|lower != "cariye aktarıldı" and row.status|lower != "kaydedildi" or row.void_text or row.unposted_amount or row.undo_url and not print_mode %}<div class="cari-movement-meta">{% if row.status and row.status|lower != "cariye aktarıldı" and row.status|lower != "kaydedildi" %}<span class="cari-status{% if row.void_text %} cari-status-void{% endif %}">{{ row.status }}</span>{% endif %}
     {% if row.void_text %}<div class="cari-void-note small">{{ row.void_text }}</div>{% endif %}{% if row.unposted_amount %}<div class="cari-void-note small">Cariye işlenmedi · {{ row.unposted_amount|floatformat:"2g" }} {{ currency }}</div>{% endif %}
@@ -27,12 +27,18 @@
   <td role="cell" class="cari-number cari-amount cari-ledger-balance" data-label="Bakiye"><strong>{{ row.ledger_balance|floatformat:"2g" }} {{ currency }}</strong><small>{% if row.ledger_balance > 0 %}Alacağımız{% elif row.ledger_balance < 0 %}Borcumuz{% else %}Denk{% endif %}</small></td>
 </tr>
 {% if row.debit_items and not is_supplier %}
-<tr role="row" class="cari-items"><td role="cell" colspan="8">
+<tr role="row" class="cari-items"><td role="cell" class="cari-items-gutter"></td><td role="cell" colspan="7">
   <div class="cari-items-content">
-    <div class="cari-items-heading"><strong>Fatura kalemleri</strong><small>KDV hariç birim fiyat</small></div>
-    <ul class="cari-invoice-items">{% for item in row.debit_items %}
-      <li><span class="cari-item-description">{{ item.description }}</span><span class="cari-item-quantity">{{ item.quantity|floatformat:"-3" }} {{ item.unit }} ×</span><strong class="cari-item-price">{{ item.unit_price|floatformat:"2g" }} {{ currency }}</strong></li>
-    {% endfor %}</ul>
+    <div class="cari-items-heading"><strong>Fatura kalemleri</strong></div>
+    <div class="cari-invoice-detail-grid">
+      <div class="cari-item-label">Mal / Hizmet</div>
+      <div class="cari-item-label">Adet × Birim fiyat</div>
+      <div class="cari-item-label">KDV</div>
+      <div class="cari-item-label">Satır toplamı <small>(KDV dahil)</small></div>
+      <ul class="cari-invoice-items">{% for item in row.debit_items %}
+        <li><span class="cari-item-description">{{ item.description }}</span><span class="cari-item-quantity">{{ item.quantity|floatformat:"-3" }} {{ item.unit }} × <strong class="cari-item-price">{{ item.unit_price|floatformat:"2g" }} {{ currency }}</strong></span><span class="cari-item-vat">{% if item.vat_known %}%{{ item.vat_rate|floatformat:"-2" }}{% else %}–{% endif %}</span><strong class="cari-item-total">{% if item.gross_known %}{{ item.gross_total|floatformat:"2g" }} {{ currency }}{% else %}–{% endif %}</strong></li>
+      {% endfor %}</ul>
+    </div>
   </div>
 </td></tr>
 {% endif %}

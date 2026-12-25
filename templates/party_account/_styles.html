@@ -116,4 +116,22 @@
 .cari-table .cari-ledger-balance{background:rgba(225,235,247,.38);border-left:1px solid #e2e8f0}
 .cari-ledger-balance small{display:block;color:#64748b;font-size:.70rem;font-weight:500;margin-top:.12rem}
 .cari-table .cari-ledger-credit,.cari-table .cari-ledger-debit,.cari-table .cari-ledger-balance{white-space:nowrap;min-width:6.2rem}
+
+/* Indent under the movement type, leaving the date column clear. */
+.cari-table .cari-movement-with-items>td{padding-bottom:0!important}
+.cari-table .cari-items>td{padding-top:0!important;padding-bottom:.6rem!important}
+.cari-table .cari-items-gutter{border:0}
+.cari-table .cari-items-content{width:max-content;max-width:100%;margin:0;padding:.32rem .65rem .35rem}
+.cari-items-heading{margin-bottom:.15rem}
+.cari-invoice-detail-grid{display:grid;grid-template-columns:minmax(7rem,max-content) max-content max-content max-content;gap:0 .85rem;align-items:baseline}
+.cari-item-label{font-size:.68rem;color:#64748b;font-weight:600;white-space:nowrap}
+.cari-item-label small{font-size:.64rem;color:#64748b}
+.cari-table .cari-invoice-items,.cari-table .cari-invoice-items li{display:contents}
+.cari-invoice-items li>span,.cari-invoice-items li>strong{padding:.25rem 0;font-size:.82rem;white-space:nowrap}
+.cari-invoice-items li>.cari-item-description{white-space:normal;overflow-wrap:anywhere;max-width:20rem}
+.cari-invoice-items li+li>*{border-top:1px solid #e3eaf3}
+.cari-item-vat{color:#52627a}.cari-item-total{font-variant-numeric:tabular-nums;text-align:right;color:#20344d}
+.cari-invoice-detail-grid>.cari-item-label:last-of-type{text-align:right}
+@media(max-width:600px){.cari-invoice-detail-grid{gap:0 .5rem}.cari-item-label{font-size:.65rem}.cari-invoice-items li>span,.cari-invoice-items li>strong{font-size:.75rem}.cari-invoice-items li>.cari-item-description{max-width:12rem;grid-column:auto}}
+@media print{.cari-table .cari-items-content{width:max-content;max-width:100%}.cari-table .cari-movement-with-items>td{padding-bottom:0!important}.cari-table .cari-items>td{padding-top:0!important}}
 </style>

@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from django.template.loader import render_to_string
 from django.test import SimpleTestCase, RequestFactory
-from core.party_account import ledger_rows, render_account
+from core.party_account import ledger_rows, render_account, statement_invoice_items
 from io import BytesIO
 from openpyxl import load_workbook
 
@@ -15,13 +15,18 @@ class CariTableLayoutTests(SimpleTestCase):
         row = dict(date=date(2026, 12, 18), kind="Satış faturası", reference="FT-QA",
                    invoice_link="/invoice/1/", currency="TRY", status="Cariye Aktarıldı",
                    amount=Decimal("25300"), debit_items=[
-                       dict(description="SERI-QA · 8100", quantity=1, unit="Adet", unit_price=Decimal("23000"))])
+                       dict(description="SERI-QA · 8100", quantity=1, unit="Adet", unit_price=Decimal("23000"), vat="10")])
         for print_mode in (False, True):
             html = self.render_table([row], print_mode=print_mode)
             self.assertEqual(html.count('scope="col"'), 8)
             self.assertNotIn('>Durum</th>', html)
             self.assertNotIn("Cariye Aktarıldı", html)
-            self.assertIn('colspan="8"', html)
+            self.assertIn('colspan="7"', html)
+            self.assertIn('class="cari-items-gutter"', html)
+            self.assertIn("Mal / Hizmet", html)
+            self.assertIn("%10", html)
+            self.assertIn("Satır toplamı", html)
+            self.assertIn('class="cari-item-total">25.300,00 TL', html)
             self.assertIn('class="cari-invoice-items"', html)
             self.assertIn('SERI-QA · 8100', html)
             self.assertIn("23.000,00 TL", html)
@@ -89,3 +94,16 @@ class CariTableLayoutTests(SimpleTestCase):
                                  rows, template="party_account/print.html", name="QA")
         self.assertContains(printed, "70,00 TL")
         self.assertNotContains(printed, "100,00 TL")
+
+    def test_vat_gross_calculates_from_snapshot_and_does_not_mutate(self):
+        raw = [dict(description="Malzeme", quantity="2.5", unit_price="100", vat="20"),
+               dict(description="KDV sıfır", quantity="2", unit_price="40", vat="0"),
+               dict(description="Eski kayıt", quantity="1", unit_price="50"),
+               dict(description="Hatalı veri", quantity="1", unit_price="50", vat="NaN")]
+        details = statement_invoice_items(raw)
+        self.assertEqual(details[0]["gross_total"], Decimal("300.00"))
+        self.assertEqual(details[1]["gross_total"], Decimal("80.00"))
+        self.assertTrue(details[1]["vat_known"])
+        self.assertFalse(details[2]["gross_known"])
+        self.assertFalse(details[3]["vat_known"])
+        self.assertNotIn("gross_total", raw[0])

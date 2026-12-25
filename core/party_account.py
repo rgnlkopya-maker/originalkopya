@@ -26,6 +26,35 @@ def account_query(params, is_supplier):
     return urlencode(values)
 
 
+def statement_invoice_items(items):
+    """Calculate displayed line details from the immutable posted invoice snapshot."""
+    from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
+    result = []
+    for source in items or ():
+        if not isinstance(source, dict):
+            continue
+        item = dict(source)
+        item.update(vat_known=False, gross_known=False)
+        try:
+            vat = Decimal(str(item["vat"]))
+            if not vat.is_finite() or not 0 <= vat <= 100:
+                raise ValueError("Invalid VAT")
+            item.update(vat_known=True, vat_rate=vat)
+            quantity = Decimal(str(item["quantity"]))
+            price = Decimal(str(item["unit_price"]))
+            if not quantity.is_finite() or not price.is_finite() or quantity <= 0 or price < 0:
+                raise ValueError("Invalid quantity or price")
+            with localcontext() as ctx:
+                ctx.prec = 40
+                gross = (quantity * price * (1 + vat / Decimal(100))).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP)
+            item.update(gross_known=True, gross_total=gross)
+        except (KeyError, InvalidOperation, ValueError, TypeError, OverflowError):
+            pass
+        result.append(item)
+    return result
+
+
 def ledger_rows(rows, is_supplier):
     """Read existing accounting effects, never post or alter an entry.
 
@@ -39,6 +68,8 @@ def ledger_rows(rows, is_supplier):
     result = []
     for source in reversed(rows):
         row = dict(source)
+        if row.get("debit_items"):
+            row["debit_items"] = statement_invoice_items(row["debit_items"])
         if is_supplier:
             # Supplier purchase increases our payable, payment reduces it.
             effect = (row.get("paid") or zero) - (row.get("debt") or zero)
@@ -79,6 +110,8 @@ def _excel(rows, is_supplier, filename):
         return "\n".join(
             f"{item.get('description', '')} · {item.get('quantity', '')} "
             f"{item.get('unit', '')} × {item.get('unit_price', '')}"
+            + (f" · KDV %{item['vat_rate']:f}" if item.get("vat_known") else "")
+            + (f" · Satır toplamı {item['gross_total']:f}" if item.get("gross_known") else "")
             for item in items
         )
 
