@@ -34,7 +34,7 @@ def customer_account(request, customer_id):
     rows = []
     for debit in debits.order_by("-invoice_date", "-pk"):
         invoice = debit.draft or debit.standalone
-        rows.append(dict(date=debit.invoice_date, kind="Satış faturası", reference=f"FT-{debit.ft_number}",
+        rows.append(dict(date=debit.invoice_date, sequence_at=debit.posted_at, kind="Satış faturası", reference=f"FT-{debit.ft_number}",
                          invoice_link=reverse("invoice_detail" if debit.draft_id else "standalone_invoice_edit", kwargs={"invoice_id":invoice.pk}),
                          due=invoice.due_date, status="Cariye Aktarıldı", amount=debit.amount, currency=debit.currency, debit_items=debit.items))
     rows.extend(settlement_rows(customer))

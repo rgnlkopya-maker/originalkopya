@@ -96,7 +96,7 @@ def instrument_rows(party):
             day=record.transaction_date
             effective=record.status in CUSTOMER_STATES
         if not day:continue
-        row=dict(date=day,kind=("Ciro / Evrak ödemesi" if is_supplier else "Çek / Senet tahsilatı"),
+        row=dict(date=day,sequence_at=record.created_at,kind=("Ciro / Evrak ödemesi" if is_supplier else "Çek / Senet tahsilatı"),
                  reference=record.document_number or f"Evrak #{record.pk}",method=record.get_kind_display(),
                  invoice_link=reverse("instrument_detail",kwargs={"pk":record.pk}),due=record.due_date,
                  description=record.get_kind_display()+" · "+record.get_status_display(),status=record.get_status_display(),

@@ -58,7 +58,7 @@ def statement_invoice_items(items):
 def ledger_rows(rows, is_supplier):
     """Read existing accounting effects, never post or alter an entry.
 
-    Rows arrive newest first. Accumulate oldest first across the full history
+    Accumulate oldest first across the full history
     before filtering or pagination; currencies must never be added together.
     """
     from collections import defaultdict
@@ -66,7 +66,12 @@ def ledger_rows(rows, is_supplier):
     zero = Decimal(0)
     balances = defaultdict(Decimal)
     result = []
-    for source in reversed(rows):
+    # Stable same-day ordering by the actual recording time when available.
+    def chronology(row):
+        stamp = row.get("sequence_at")
+        return (row.get("date") or date.min, stamp.timestamp() if stamp else float("-inf"))
+
+    for source in sorted(reversed(rows), key=chronology):
         row = dict(source)
         if row.get("debit_items"):
             row["debit_items"] = statement_invoice_items(row["debit_items"])
@@ -82,7 +87,7 @@ def ledger_rows(rows, is_supplier):
         row.update(ledger_debit=max(effect, zero), ledger_credit=max(-effect, zero),
                    ledger_balance=balances[currency])
         result.append(row)
-    return list(reversed(result))
+    return result
 
 
 def _excel(rows, is_supplier, filename):
@@ -99,8 +104,8 @@ def _excel(rows, is_supplier, filename):
                    "Birim Fiyat", "Alacak", "Borç", "Bakiye", "Para Birimi")
         widths = (15, 22, 34, 42, 12, 12, 16, 17, 17, 17, 15)
     else:
-        headers = ("Tarih", "İşlem", "Belge", "Yöntem", "Vade", "Alacak", "Borç", "Bakiye", "Para Birimi", "Açıklama / Fatura Kalemleri")
-        widths = (15, 24, 20, 17, 15, 17, 17, 17, 15, 60)
+        headers = ("Tarih", "İşlem", "Belge", "Yöntem", "Alacak", "Borç", "Bakiye", "Para Birimi", "Açıklama / Fatura Kalemleri")
+        widths = (15, 24, 20, 17, 17, 17, 17, 15, 60)
     sheet.append(headers)
     for cell in sheet[1]:
         cell.font = Font(bold=True, color="FFFFFF")
@@ -127,7 +132,7 @@ def _excel(rows, is_supplier, filename):
                 details.append(row["status"])
             if row.get("unposted_amount"):
                 details.append(f"Cariye işlenmedi: {row['unposted_amount']} {row.get('currency', '')}")
-            values = prefix + tuple(row.get(k) for k in ("method", "due")) + money + (row.get("currency"), "\n".join(filter(None, details)))
+            values = prefix + (row.get("method"),) + money + (row.get("currency"), "\n".join(filter(None, details)))
         sheet.append([ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v, str) else v for v in values])
         for cell in sheet[row_number]:
             if isinstance(cell.value, str):
@@ -137,7 +142,7 @@ def _excel(rows, is_supplier, filename):
                     cell.alignment = Alignment(wrap_text=True, vertical="top")
             elif isinstance(cell.value, date):
                 cell.number_format = "dd.mm.yyyy"
-        for col in ((7, 8, 9, 10) if is_supplier else (6, 7, 8)):
+        for col in ((7, 8, 9, 10) if is_supplier else (5, 6, 7)):
             cell = sheet.cell(row_number, col)
             cell.number_format = '#,##0.00##' if is_supplier and col == 7 else '#,##0.00'
     for col, width in enumerate(widths, 1):

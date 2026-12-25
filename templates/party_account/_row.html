@@ -20,14 +20,13 @@
   </td>
   {% else %}
   <td role="cell" data-label="Yöntem">{{ row.method|default:"–" }}{% if row.description %}<div class="small text-muted">{{ row.description }}</div>{% endif %}</td>
-  <td role="cell" class="cari-date" data-label="Vade">{{ row.due|date:"d.m.Y"|default:"–" }}</td>
   {% endif %}
   <td role="cell" class="cari-number cari-amount cari-ledger-credit" data-label="Alacak">{% if row.ledger_credit %}<strong>{{ row.ledger_credit|floatformat:"2g" }} {{ currency }}</strong>{% else %}–{% endif %}</td>
   <td role="cell" class="cari-number cari-amount cari-ledger-debit" data-label="Borç">{% if row.ledger_debit %}<strong>{{ row.ledger_debit|floatformat:"2g" }} {{ currency }}</strong>{% else %}–{% endif %}</td>
   <td role="cell" class="cari-number cari-amount cari-ledger-balance" data-label="Bakiye"><strong>{{ row.ledger_balance|floatformat:"2g" }} {{ currency }}</strong><small>{% if row.ledger_balance > 0 %}Alacağımız{% elif row.ledger_balance < 0 %}Borcumuz{% else %}Denk{% endif %}</small></td>
 </tr>
 {% if row.debit_items and not is_supplier %}
-<tr role="row" class="cari-items"><td role="cell" class="cari-items-gutter"></td><td role="cell" colspan="7">
+<tr role="row" class="cari-items"><td role="cell" class="cari-items-gutter"></td><td role="cell" colspan="6">
   <div class="cari-items-content">
     <div class="cari-items-heading"><strong>Fatura kalemleri</strong></div>
     <div class="cari-invoice-detail-grid">

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from django.template.loader import render_to_string
 from django.test import SimpleTestCase, RequestFactory
@@ -18,10 +18,11 @@ class CariTableLayoutTests(SimpleTestCase):
                        dict(description="SERI-QA · 8100", quantity=1, unit="Adet", unit_price=Decimal("23000"), vat="10")])
         for print_mode in (False, True):
             html = self.render_table([row], print_mode=print_mode)
-            self.assertEqual(html.count('scope="col"'), 8)
+            self.assertEqual(html.count('scope="col"'), 7)
             self.assertNotIn('>Durum</th>', html)
             self.assertNotIn("Cariye Aktarıldı", html)
-            self.assertIn('colspan="7"', html)
+            self.assertIn('colspan="6"', html)
+            self.assertNotIn('>Vade</th>', html)
             self.assertIn('class="cari-items-gutter"', html)
             self.assertIn("Mal / Hizmet", html)
             self.assertIn("%10", html)
@@ -51,7 +52,7 @@ class CariTableLayoutTests(SimpleTestCase):
         self.assertIn("Alacak", supplier)
         self.assertIn("Borç", supplier)
         self.assertIn("-80,00 TL", supplier)
-        self.assertIn('colspan="8"', self.render_table([]))
+        self.assertIn('colspan="7"', self.render_table([]))
         self.assertIn('colspan="7"', self.render_table([], is_supplier=True))
 
     def test_customer_running_balance_currency_and_reversal(self):
@@ -62,10 +63,10 @@ class CariTableLayoutTests(SimpleTestCase):
             dict(date=date(2026, 12, 18), currency="TRY", amount=Decimal("100"), cari_effect=Decimal("100")),
         ]
         actual = ledger_rows(rows, False)
-        self.assertEqual([r["ledger_balance"] for r in actual], [70, 70, 50, 100])
-        self.assertEqual(actual[1]["ledger_credit"], 30)
-        self.assertEqual(actual[1]["ledger_debit"], 0)
-        self.assertEqual(actual[3]["ledger_debit"], 100)
+        self.assertEqual([r["ledger_balance"] for r in actual], [100, 50, 70, 70])
+        self.assertEqual(actual[2]["ledger_credit"], 30)
+        self.assertEqual(actual[2]["ledger_debit"], 0)
+        self.assertEqual(actual[0]["ledger_debit"], 100)
         self.assertNotIn("ledger_balance", rows[0])
 
     def test_supplier_runs_in_reverse_direction(self):
@@ -74,9 +75,9 @@ class CariTableLayoutTests(SimpleTestCase):
             dict(date=date(2026, 12, 24), currency="TRY", debt=Decimal("100")),
         ]
         actual = ledger_rows(rows, True)
-        self.assertEqual([r["ledger_balance"] for r in actual], [-70, -100])
-        self.assertEqual(actual[0]["ledger_debit"], 30)
-        self.assertEqual(actual[1]["ledger_credit"], 100)
+        self.assertEqual([r["ledger_balance"] for r in actual], [-100, -70])
+        self.assertEqual(actual[1]["ledger_debit"], 30)
+        self.assertEqual(actual[0]["ledger_credit"], 100)
 
     def test_filter_keeps_prior_balance_in_excel_and_print(self):
         rows = [
@@ -88,8 +89,8 @@ class CariTableLayoutTests(SimpleTestCase):
         sheet = load_workbook(BytesIO(excel.content)).active
         values = list(sheet.values)
         self.assertEqual(len(values), 2)
-        self.assertEqual(values[0][5:8], ("Alacak", "Borç", "Bakiye"))
-        self.assertEqual(values[1][5:8], (30, 0, 70))
+        self.assertEqual(values[0][4:7], ("Alacak", "Borç", "Bakiye"))
+        self.assertEqual(values[1][4:7], (30, 0, 70))
         printed = render_account(RequestFactory().get("/", {"start": "2026-12-25", "format": "print"}),
                                  rows, template="party_account/print.html", name="QA")
         self.assertContains(printed, "70,00 TL")
@@ -107,3 +108,23 @@ class CariTableLayoutTests(SimpleTestCase):
         self.assertFalse(details[2]["gross_known"])
         self.assertFalse(details[3]["vat_known"])
         self.assertNotIn("gross_total", raw[0])
+
+    def test_same_day_new_record_at_bottom_and_no_due_column(self):
+        day = date(2026, 12, 25)
+        older = dict(date=day, sequence_at=datetime(2026, 12, 25, 8, tzinfo=timezone.utc),
+                     currency="TRY", reference="FT-QA", amount=Decimal("100"), cari_effect=Decimal("100"))
+        newer = dict(date=day, sequence_at=datetime(2026, 12, 25, 9, tzinfo=timezone.utc),
+                     currency="TRY", reference="Tahsilat #1", method="Nakit",
+                     due=date(2027, 1, 1), amount=Decimal("-20"), cari_effect=Decimal("-20"))
+        actual = ledger_rows([older, newer], False)
+        self.assertEqual([r["reference"] for r in actual], ["FT-QA", "Tahsilat #1"])
+        self.assertEqual([r["ledger_balance"] for r in actual], [100, 80])
+        html = self.render_table([older, newer])
+        self.assertLess(html.index("FT-QA"), html.index("Tahsilat #1"))
+        self.assertNotIn(">Vade</th>", html)
+        self.assertNotIn("01.01.2027", html)
+        response = render_account(RequestFactory().get("/", {"format": "excel"}),
+                                  [older, newer], template="party_account/print.html", name="QA")
+        sheet = list(load_workbook(BytesIO(response.content)).active.values)
+        self.assertNotIn("Vade", sheet[0])
+        self.assertEqual([r[2] for r in sheet[1:]], ["FT-QA", "Tahsilat #1"])

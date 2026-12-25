@@ -87,10 +87,10 @@ def settlement_rows(party):
     queryset = party.account_cash_entries.order_by("-date", "-pk")
     for entry in queryset:
         undone = bool(entry.voided_at)
-        label = entry.get_cashbook_display()
-        row = dict(date=entry.date, kind="Banka ödemesi" if is_supplier and entry.cashbook=="BANK" else
+        row = dict(date=entry.date, sequence_at=entry.created_at, kind="Banka ödemesi" if is_supplier and entry.cashbook=="BANK" else
                    "Kasa ödemesi" if is_supplier else "Banka tahsilatı" if entry.cashbook=="BANK" else "Kasa tahsilatı",
-                   reference=label, method=label, description=entry.description,
+                   reference=f"Ödeme #{entry.pk}" if is_supplier else f"Tahsilat #{entry.pk}",
+                   method="Banka" if entry.cashbook=="BANK" else "Nakit", description=entry.description,
                    currency=entry.currency, status="Geri alındı" if undone else "Kaydedildi",
                    void_text=(f"{entry.void_reason} · {entry.amount} {entry.get_currency_display()}" if undone else ""),
                    key=(entry.date, entry.pk, 2), undo_url=None if undone else reverse("party_cash_undo", kwargs={"pk":entry.pk}))

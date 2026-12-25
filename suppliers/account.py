@@ -6,7 +6,7 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
-from django.db.models import F, Q
+from django.db.models import F, Q, Max
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -108,17 +108,17 @@ def _write_purchase(supplier, user, data):
 def _account_rows(supplier):
     rows = []
     for purchase in supplier.purchases.all():
-        rows.append({"date": purchase.date, "kind": "Mal alışı", "reference": f"{purchase.material_code} – {purchase.material_name}",
+        rows.append({"date": purchase.date, "sequence_at": purchase.created_at, "kind": "Mal alışı", "reference": f"{purchase.material_code} – {purchase.material_name}",
                      "quantity": purchase.quantity, "unit": purchase.unit, "unit_price": purchase.unit_price, "description": purchase.description,
                      "currency": purchase.currency, "debt": purchase.total, "key": (purchase.date, purchase.pk, 0)})
-    for invoice in supplier.purchase_invoices.filter(cari_posted=True, deleted_at__isnull=True).prefetch_related("lines"):
+    for invoice in supplier.purchase_invoices.filter(cari_posted=True, deleted_at__isnull=True).annotate(cari_sequence_at=Max("cari_events__created_at", filter=Q(cari_events__action="POST"))).prefetch_related("lines"):
         parts = [
             f"{line.description} · {_localized_decimal(line.quantity)} {line.material_unit}".strip()
             + f" × {_localized_decimal(line.unit_price)} {invoice.get_currency_display()}"
             for line in invoice.lines.all()
         ]
         rows.append({
-            "date": invoice.invoice_date, "kind": "Alış faturası", "reference": invoice.number,
+            "date": invoice.invoice_date, "sequence_at": invoice.cari_sequence_at or invoice.created_at, "kind": "Alış faturası", "reference": invoice.number,
             "invoice_link": reverse("purchase_invoice_detail", kwargs={"pk": invoice.pk}),
             "description": "\n".join(parts), "currency": invoice.currency, "debt": invoice.total,
             "key": (invoice.invoice_date, invoice.pk, 3),
