@@ -84,6 +84,7 @@
       <label>Durum<select name="status" multiple class="form-select">{% for key,label in statuses %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
       <label>Banka<select name="bank" multiple class="form-select">{% for bank in banks %}<option value="{{ bank }}">{{ bank }}</option>{% endfor %}</select></label>
       <label>Müşteri<select name="customer" multiple class="form-select">{% for c in customers %}<option value="{{ c.id }}">{{ c.ad }}</option>{% endfor %}</select></label>
+      <label>Tedarikçi<select name="supplier" data-supplier-select multiple class="form-select">{% for supplier in filter_suppliers %}<option value="{{ supplier.pk }}"{% if supplier.pk in selected_supplier_ids %} selected{% endif %}>{{ supplier.ad }}{% if not supplier.aktif %} (pasif){% endif %}</option>{% endfor %}</select></label>
       <label>Para Birimi<select name="currency" multiple class="form-select">{% for code,title in currencies %}<option value="{{ code }}">{{ title }}</option>{% endfor %}</select></label>
       <label>Alınan Tarih<div class="instrument-date-pair"><input type="date" name="received_from" class="form-control"><input type="date" name="received_to" class="form-control"></div></label>
       <label>Vade Tarihi<div class="instrument-date-pair"><input type="date" name="due_from" class="form-control"><input type="date" name="due_to" class="form-control"></div></label>
@@ -168,6 +169,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <style>
 .instrument-table{min-width:1700px;table-layout:auto}.instrument-table th{white-space:nowrap;font-size:12px;color:#57709c}
 .instrument-table td{min-width:85px;vertical-align:middle}.instrument-table .form-control,.instrument-table .form-select{font-size:12px;min-height:34px}
+.instrument-currency-locked{background-color:#eef2f6!important;color:#536785!important;cursor:not-allowed}
 .instrument-table .customer-picker{position:relative;min-width:220px}
 .customer-options{display:none;position:absolute;z-index:2000;background:#fff;border:1px solid #d8e0ed;box-shadow:0 12px 25px #15224324;border-radius:9px;width:100%;max-height:230px;overflow-y:auto}
 .customer-options.open{display:block}.customer-options button{display:block;width:100%;text-align:left;border:0;background:white;padding:8px 11px;font-size:12px}
@@ -252,8 +254,8 @@ document.addEventListener('DOMContentLoaded',function(){
 .instrument-page .instrument-table tbody tr[id^="instrument-row-"] td:first-child>.check-gallery-open{font-size:14px!important}
 </style>
 <div class="table-responsive instrument-table-wrap"><table class="table table-hover align-middle instrument-table">
-<thead><tr><th><button type="button" class="instrument-sort-btn" data-col="0" aria-sort="ascending" aria-label="Sıra No sütununa göre sırala" title="Sıra No sütununa göre sırala">Sıra No <span class="sort-icon" aria-hidden="true">↑</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="1" aria-label="Tür sütununa göre sırala" title="Tür sütununa göre sırala">Tür <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="2" aria-label="Banka sütununa göre sırala" title="Banka sütununa göre sırala">Banka <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="3" aria-label="Evrak No sütununa göre sırala" title="Evrak No sütununa göre sırala">Evrak No <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="4" aria-label="Alınan Tarih sütununa göre sırala" title="Alınan Tarih sütununa göre sırala">Alınan Tarih <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="5" aria-label="Müşteri sütununa göre sırala" title="Müşteri sütununa göre sırala">Müşteri <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="6" aria-label="Tutar sütununa göre sırala" title="Tutar sütununa göre sırala">Tutar <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="7" aria-label="Vade sütununa göre sırala" title="Vade sütununa göre sırala">Vade <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="8" aria-label="Durum sütununa göre sırala" title="Durum sütununa göre sırala">Durum <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="9" aria-label="Verilen Tarih sütununa göre sırala" title="Verilen Tarih sütununa göre sırala">Verilen Tarih <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="10" aria-label="Verilen Firma / Banka sütununa göre sırala" title="Verilen Firma / Banka sütununa göre sırala">Verilen Firma / Banka <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th scope="col">İşlemler<br><span class="fw-normal">BizimHesap takibi</span></th></tr></thead><tbody>
-<tr id="newInstrumentRow" style="display:none;background:#f3f6ff">
+<thead><tr><th><button type="button" class="instrument-sort-btn" data-col="0" aria-sort="ascending" aria-label="Sıra No sütununa göre sırala" title="Sıra No sütununa göre sırala">Sıra No <span class="sort-icon" aria-hidden="true">↑</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="1" aria-label="Tür sütununa göre sırala" title="Tür sütununa göre sırala">Tür <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="2" aria-label="Banka sütununa göre sırala" title="Banka sütununa göre sırala">Banka <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="3" aria-label="Evrak No sütununa göre sırala" title="Evrak No sütununa göre sırala">Evrak No <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="4" aria-label="Alınan Tarih sütununa göre sırala" title="Alınan Tarih sütununa göre sırala">Alınan Tarih <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="5" aria-label="Müşteri sütununa göre sırala" title="Müşteri sütununa göre sırala">Müşteri <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="6" aria-label="Tutar sütununa göre sırala" title="Tutar sütununa göre sırala">Tutar <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="7" aria-label="Vade sütununa göre sırala" title="Vade sütununa göre sırala">Vade <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="8" aria-label="Durum sütununa göre sırala" title="Durum sütununa göre sırala">Durum <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="9" aria-label="Verilen Tarih sütununa göre sırala" title="Verilen Tarih sütununa göre sırala">Verilen Tarih <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th><button type="button" class="instrument-sort-btn" data-col="10" aria-label="Tedarikçi sütununa göre sırala" title="Tedarikçi sütununa göre sırala">Tedarikçi <span class="sort-icon" aria-hidden="true">↕&#xFE0E;</span></button></th><th scope="col">İşlemler<br><span class="fw-normal">BizimHesap takibi</span></th></tr></thead><tbody>
+<tr id="newInstrumentRow" data-currency-mode="new" style="display:none;background:#f3f6ff">
 <td class="text-muted text-center">Yeni</td>
 <td><select name="kind" form="inlineInstrumentForm" class="form-select form-select-sm">{% for key,label in kinds %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></td>
 <td><input name="bank" form="inlineInstrumentForm" list="instrumentBankChoices" autocomplete="off" style="text-transform:uppercase" maxlength="200" class="form-control form-control-sm" placeholder="Banka ara / seç"></td>
@@ -265,11 +267,11 @@ document.addEventListener('DOMContentLoaded',function(){
 <td><input name="due_date" form="inlineInstrumentForm" type="date" class="form-control form-control-sm" required></td>
 <td><select name="status" form="inlineInstrumentForm" class="form-select form-select-sm">{% for key,label in statuses %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></td>
 <td><input name="given_date" form="inlineInstrumentForm" title="Önce Ciro edildi durumunu seçin" disabled type="date" class="form-control form-control-sm"></td>
-<td><input name="given_to" form="inlineInstrumentForm" title="Önce Ciro edildi durumunu seçin" disabled maxlength="250" class="form-control form-control-sm" placeholder="Diğer firma / banka"><select name="supplier" form="inlineInstrumentForm" class="form-select form-select-sm mt-1" disabled><option value="">Tedarikçi seçin</option>{% for supplier in suppliers %}<option value="{{ supplier.pk }}">{{ supplier.ad }}</option>{% endfor %}</select></td>
+<td><input name="given_to" form="inlineInstrumentForm" type="hidden" disabled><select name="supplier" id="supplier-inline" data-supplier-select form="inlineInstrumentForm" class="form-select form-select-sm mt-1" disabled><option value="">Tedarikçi seçin</option>{% for supplier in suppliers %}<option value="{{ supplier.pk }}">{{ supplier.ad }}</option>{% endfor %}</select>{% include "suppliers/_quick_add_button.html" with supplier_select_id="supplier-inline" supplier_button_class="btn btn-outline-secondary btn-sm mt-1" %}</td>
 <td class="text-nowrap"><button class="btn btn-sm btn-primary" type="submit" form="inlineInstrumentForm">Kaydet</button> <button class="btn btn-sm btn-light" type="button" id="cancelInstrumentRow">İptal</button></td>
 </tr>
 {% for record in records %}
-<tr id="instrument-row-{{ record.pk }}">
+<tr id="instrument-row-{{ record.pk }}" data-currency-mode="{% if record.credited_to_customer or record.supplier_id and record.status == 'ENDORSED' or record.supplier_id and record.status == 'PAID' %}locked{% else %}legacy{% endif %}">
 <td class="text-center fw-semibold"><button type="button" class="btn btn-link btn-sm p-0 text-decoration-none check-gallery-open" data-id="{{ record.pk }}" title="Çek görsellerini aç">{{ record.pk }}</button></td>
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.get_kind_display }}</summary><div class="instrument-cell-popover"><select name="kind" form="movement{{ record.pk }}" class="form-select form-select-sm">{% if record.kind == "CHECK" %}<option value="CHECK" selected>Çek (eski kayıt)</option>{% elif record.kind == "NOTE" %}<option value="NOTE" selected>Senet (eski kayıt)</option>{% endif %}{% for key,label in kinds %}<option value="{{ key }}" {% if record.kind == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div></details></td>
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.bank|default:'—' }}</summary><div class="instrument-cell-popover"><input name="bank" form="movement{{ record.pk }}" list="instrumentBankChoices" autocomplete="off" value="{{ record.bank }}" maxlength="200" class="form-control form-control-sm" placeholder="Banka ara / seç"></div></details></td>
@@ -281,7 +283,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.due_date|date:'d.m.Y' }}</summary><div class="instrument-cell-popover"><input name="due_date" form="movement{{ record.pk }}" type="date" value="{{ record.due_date|date:'Y-m-d' }}" class="form-control form-control-sm"></div></details></td>
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.get_status_display }}</summary><div class="instrument-cell-popover"><select name="status" form="movement{{ record.pk }}" class="form-select form-select-sm">{% for key,label in statuses %}<option value="{{ key }}" {% if record.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div></details></td>
 <td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.given_date|date:'d.m.Y'|default:'—' }}</summary><div class="instrument-cell-popover"><input name="given_date" form="movement{{ record.pk }}" title="Önce Ciro edildi durumunu seçin"{% if record.status != "ENDORSED" %} disabled{% endif %} type="date" value="{{ record.given_date|date:'Y-m-d' }}" class="form-control form-control-sm"></div></details></td>
-<td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{{ record.given_to|default:'—' }}</summary><div class="instrument-cell-popover"><input name="given_to" form="movement{{ record.pk }}" title="Önce Ciro edildi durumunu seçin"{% if record.status != "ENDORSED" %} disabled{% endif %} value="{{ record.given_to }}" maxlength="250" class="form-control form-control-sm" placeholder="Diğer firma / banka"><select name="supplier" form="movement{{ record.pk }}" class="form-select form-select-sm mt-1"{% if record.status != "ENDORSED" %} disabled{% endif %}><option value="">Tedarikçi seçin</option>{% if record.supplier and not record.supplier.aktif %}<option value="{{ record.supplier.pk }}" selected>{{ record.supplier.ad }} (pasif)</option>{% endif %}{% for supplier in suppliers %}<option value="{{ supplier.pk }}" {% if record.supplier_id == supplier.pk %}selected{% endif %}>{{ supplier.ad }}</option>{% endfor %}</select></div></details></td>
+<td><details class="instrument-cell-editor"><summary title="Düzenlemek için tıklayın">{% if record.supplier %}{{ record.supplier.ad }}{% else %}{{ record.given_to|default:'—' }}{% endif %}</summary><div class="instrument-cell-popover"><input name="given_to" type="hidden" form="movement{{ record.pk }}"{% if record.status != "ENDORSED" %} disabled{% endif %} value="{{ record.given_to }}" data-original-recipient="{% if not record.supplier_id %}{{ record.given_to }}{% endif %}">{% if record.given_to and not record.supplier_id %}<div class="small text-muted mb-1" title="Önceki kayıttaki alıcı">Mevcut alıcı: {{ record.given_to }}</div>{% endif %}<select name="supplier" id="supplier-{{ record.pk }}" data-supplier-select form="movement{{ record.pk }}" class="form-select form-select-sm mt-1"{% if record.status != "ENDORSED" %} disabled{% endif %}><option value="">Tedarikçi seçin</option>{% if record.supplier and not record.supplier.aktif %}<option value="{{ record.supplier.pk }}" selected>{{ record.supplier.ad }} (pasif)</option>{% endif %}{% for supplier in suppliers %}<option value="{{ supplier.pk }}" {% if record.supplier_id == supplier.pk %}selected{% endif %}>{{ supplier.ad }}</option>{% endfor %}</select>{% with row_id=record.pk|stringformat:"s" %}{% with select_id="supplier-"|add:row_id %}{% include "suppliers/_quick_add_button.html" with supplier_select_id=select_id supplier_button_class="btn btn-outline-secondary btn-sm mt-1" %}{% endwith %}{% endwith %}</div></details></td>
 <td class="text-nowrap">
  <form id="movement{{ record.pk }}" method="post" action="{% url 'instrument_inline_status_update' record.pk %}">{% csrf_token %}<input type="hidden" name="filters" value="{{ request.GET.urlencode }}"></form>
  {% include "core/instrument_list_posting.html" %}
@@ -334,7 +336,7 @@ document.addEventListener('DOMContentLoaded',function(){
  </div>
 </div>
 <datalist id="instrumentBankChoices">{% for bank in banks %}<option value="{{ bank }}"></option>{% endfor %}</datalist>
-<div hidden id="customerSource">{% for customer in customers %}<span data-id="{{ customer.id }}" data-name="{{ customer.ad }}"></span>{% endfor %}</div>
+<div hidden id="customerSource">{% for customer in customers %}<span data-id="{{ customer.id }}" data-name="{{ customer.ad }}" data-currency="{{ customer.currency }}" data-active="{% if customer.aktif %}1{% else %}0{% endif %}"></span>{% endfor %}</div>
 </div>
 <script>
 document.addEventListener('DOMContentLoaded', function(){
@@ -368,11 +370,16 @@ document.addEventListener('DOMContentLoaded', function(){
     const quickAdd=supplier?.closest('td')?.querySelector('[data-supplier-quick-add]');
     const refreshEndorsement=()=>{
       const disabled=status?.value!=='ENDORSED';
+      if(supplier)supplier.required=!disabled && form.id==='inlineInstrumentForm';
       [date,recipient,supplier,quickAdd].forEach(field=>{
         if(field)field.disabled=disabled;
       });
     };
     status?.addEventListener('change',refreshEndorsement);
+    if(form.id==='inlineInstrumentForm')supplier?.addEventListener('change',()=>{
+      if(supplier.value)recipient.value=supplier.selectedOptions[0].textContent;
+      else recipient.value='';
+    });
     form.addEventListener('reset',()=>setTimeout(refreshEndorsement,0));
     refreshEndorsement();
   });
@@ -389,9 +396,9 @@ document.addEventListener('DOMContentLoaded', function(){
       const supplier=form.elements.namedItem('supplier');
       if(recipient && !recipient.value.trim() && !(supplier&&supplier.value)){
         event.preventDefault();
-        alert('Ciro edildi durumunda Verilen Firma / Banka alanını doldurun.');
-        recipient.closest('details')?.setAttribute('open','');
-        recipient.focus();
+        alert('Ciro edildi durumunda tedarikçiyi listeden seçin.');
+        supplier?.closest('details')?.setAttribute('open','');
+        supplier?.focus();
       } else if(date && !date.value){
         event.preventDefault();
         alert('Ciro edildi durumunda Verilen Tarih alanını doldurun.');
@@ -437,6 +444,11 @@ document.querySelectorAll('.instrument-cell-editor').forEach(function(details){
         const decimal=amount.match(/^(\d+)(?:\.(\d{0,2}))?$/);
         const display=decimal ? decimal[1].replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+(decimal[2]||'').padEnd(2,'0') : (amount||'—');
         summary.textContent=display+' '+currency;
+      }else if(field.name==='supplier'){
+        const recipient=details.querySelector('[name=given_to]');
+        if(field.value)recipient.value=field.selectedOptions[0].textContent.replace(/ \(pasif\)$/,'');
+        else recipient.value=recipient.dataset.originalRecipient||'';
+        summary.textContent=recipient.value||'—';
       }else if(field.tagName==='SELECT') summary.textContent=field.selectedOptions[0].textContent;
       else summary.textContent=field.value||'—';
       details.open=false;
@@ -495,22 +507,50 @@ document.getElementById('checkGalleryPrint').addEventListener('click',()=>{
  document.body.classList.add('check-gallery-print');window.print();
 });
 window.addEventListener('afterprint',()=>document.body.classList.remove('check-gallery-print'));
-const customers=[...document.querySelectorAll('#customerSource span')].map(e=>({id:e.dataset.id,name:e.dataset.name}));
+const customers=[...document.querySelectorAll('#customerSource span')].map(e=>({id:e.dataset.id,name:e.dataset.name,currency:e.dataset.currency,active:e.dataset.active==='1'}));
+function syncInstrumentCurrency(form, customerChanged=false){
+ const row=form.id==='inlineInstrumentForm'?document.getElementById('newInstrumentRow'):form.closest('tr');
+ const mode=row.dataset.currencyMode;
+ const kind=form.elements.namedItem('kind').value;
+ const currency=form.elements.namedItem('currency');
+ const customer=form.elements.namedItem('customer');
+ const own=['CK_OWN','NT_OWN'].includes(kind);
+ const card=customers.find(c=>c.id===customer.value);
+ let locked=mode==='locked';
+ let value=currency.value;
+ if(!locked && !own && (mode==='new'||customerChanged||currency.dataset.cardLocked==='1')){
+  locked=!!card;
+  if(locked)value=card.currency||'';
+ }
+ currency.dataset.cardLocked=locked&&mode!=='locked'?'1':'0';
+ let blank=currency.querySelector('option[value=""]');
+ if(locked && !value && !blank){blank=new Option('Para birimi seçilmemiş','');currency.prepend(blank);}
+ if(blank && (value||!locked))blank.remove();
+ if(!locked && !currency.value) value='TRY';
+ if(value || locked) currency.value=value;
+ for(const option of currency.options)option.disabled=locked && option.value!==value;
+ currency.classList.toggle('instrument-currency-locked',locked);
+ currency.title=locked?(value?'Para birimi cari kartından gelir, değiştirilemez.':'Önce müşteri kartından para birimini seçin.'):'';
+ if(mode!=='new' && customerChanged && currency.value)currency.dispatchEvent(new Event('change',{bubbles:true}));
+}
+
 for(const picker of document.querySelectorAll('.customer-picker')){
  const input=picker.querySelector('.customer-search'), hidden=picker.querySelector('.customer-id'),menu=picker.querySelector('.customer-options');
  function show(){
   const q=input.value.trim().toLocaleLowerCase('tr-TR');menu.replaceChildren();
-  let count=0;for(const c of customers){if(q&&!c.name.toLocaleLowerCase('tr-TR').includes(q))continue;
+  let count=0;for(const c of customers){if(!c.active||q&&!c.name.toLocaleLowerCase('tr-TR').includes(q))continue;
     const b=document.createElement('button');b.type='button';b.textContent=c.name;
-    b.addEventListener('click',()=>{input.value=c.name;hidden.value=c.id;input.classList.remove('invalid');menu.classList.remove('open');const editor=picker.closest('.instrument-cell-editor');if(editor){editor.querySelector('summary').textContent=c.name;editor.open=false;}});
+    b.addEventListener('click',()=>{input.value=c.name;hidden.value=c.id;syncInstrumentCurrency(form,true);input.classList.remove('invalid');menu.classList.remove('open');const editor=picker.closest('.instrument-cell-editor');if(editor){editor.querySelector('summary').textContent=c.name;editor.open=false;}});
     menu.appendChild(b);if(++count>=35)break;}
   if(!count){const no=document.createElement('div');no.className='p-2 text-muted small';no.textContent='Kayıtlı müşteri bulunamadı';menu.appendChild(no);}
   menu.classList.add('open');
  }
  input.addEventListener('focus',show);
- input.addEventListener('input',()=>{hidden.value='';input.classList.add('invalid');show();});
+ input.addEventListener('input',()=>{hidden.value='';if(form.id==='inlineInstrumentForm')syncInstrumentCurrency(form);input.classList.add('invalid');show();});
  document.addEventListener('click',e=>{if(!picker.contains(e.target))menu.classList.remove('open');});
  const form=document.getElementById(hidden.getAttribute('form'));
+ syncInstrumentCurrency(form);
+ form.elements.namedItem('kind').addEventListener('change',()=>syncInstrumentCurrency(form));
  form.addEventListener('submit',e=>{
    const kind=document.querySelector('select[name="kind"][form="'+form.id+'"]');
    if(kind&&['CK_OWN','NT_OWN'].includes(kind.value)){hidden.value='';input.value='';return;}
@@ -529,12 +569,13 @@ kindSelect.addEventListener('change',()=>{
  picker.querySelector('.customer-search').disabled=own;
  picker.querySelector('.customer-search').placeholder=own?'Kendi evrakımız — müşteri gerekmez':'Müşteri ara / seç';
  if(own){picker.querySelector('.customer-search').value='';picker.querySelector('.customer-id').value='';}
+ syncInstrumentCurrency(inlineForm);
 });
 inlineForm.addEventListener('submit',syncDirection);
 syncDirection();
 kindSelect.dispatchEvent(new Event('change'));
 add.addEventListener('click',()=>{row.style.display='';add.disabled=true;row.scrollIntoView({behavior:'smooth',block:'nearest'});});
-cancel.addEventListener('click',()=>{row.style.display='none';add.disabled=false;document.getElementById('inlineInstrumentForm').reset();const picker=row.querySelector('.customer-picker');picker.querySelector('.customer-search').value='';picker.querySelector('.customer-id').value='';});
+cancel.addEventListener('click',()=>{row.style.display='none';add.disabled=false;document.getElementById('inlineInstrumentForm').reset();const picker=row.querySelector('.customer-picker');picker.querySelector('.customer-search').value='';picker.querySelector('.customer-id').value='';kindSelect.dispatchEvent(new Event('change'));});
 })();
 </script><style>
 .instrument-sort-btn{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:inherit;font:inherit;font-weight:inherit;text-transform:inherit;padding:2px 0;cursor:pointer;white-space:nowrap}
@@ -622,5 +663,6 @@ cancel.addEventListener('click',()=>{row.style.display='none';add.disabled=false
   schedule();
 })();
 </script>
+{% include "suppliers/_quick_add_dialog.html" %}
 {% endif %}
 {% endblock %}

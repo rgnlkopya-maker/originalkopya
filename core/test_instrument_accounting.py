@@ -18,7 +18,7 @@ class InstrumentBookkeepingTests(TestCase):
         cls.customer = Musteri.objects.create(ad="Deneme Cari")
         cls.received = NegotiableInstrument.objects.create(
             kind="CK_CUST", direction="IN", customer=cls.customer,
-            issuer_name=cls.customer.ad, received_from=cls.customer.ad, amount="1250.00",
+            issuer_name=cls.customer.ad, received_from=cls.customer.ad, given_to="Deneme Alıcı", amount="1250.00",
             due_date=date(2026, 12, 31), transaction_date=date(2026, 12, 1),
             document_number="TEST-ENTRY", created_by=cls.manager,
         )
@@ -88,18 +88,18 @@ class InstrumentBookkeepingTests(TestCase):
         self.assertEqual(self.received.movements.filter(action="BH_IN_UNMARKED").count(), 1)
         self.assertIn(self.received.pk, self.pending_ids())
 
-    def test_changes_to_ciro_recipient_do_not_reset_receipt(self):
+    def test_historical_recipient_cannot_be_overwritten_and_amount_edit_resets_marks(self):
         self.mark(self.received, "IN")
         self.ciro()
         self.mark(self.received, "OUT")
         self.ciro(given_to="Başka Alıcı")
-        self.assertIn(self.received.pk, self.pending_ids())
-        self.assertEqual(self.received.movements.filter(action="BH_OUT_UNMARKED").count(), 1)
+        self.assertEqual(self.received.given_to, "Deneme Alıcı")
+        self.assertNotIn(self.received.pk, self.pending_ids())
+        self.assertFalse(self.received.movements.filter(action="BH_OUT_UNMARKED").exists())
         self.assertFalse(self.received.movements.filter(action="BH_IN_UNMARKED").exists())
-        self.mark(self.received, "OUT")
         self.ciro(amount="1550.00")
         self.assertTrue(self.received.movements.filter(action="BH_IN_UNMARKED").exists())
-        self.assertEqual(self.received.movements.filter(action="BH_OUT_UNMARKED").count(), 2)
+        self.assertEqual(self.received.movements.filter(action="BH_OUT_UNMARKED").count(), 1)
 
     def test_detail_edit_invalidates_stale_confirmation(self):
         self.mark(self.received, "IN")

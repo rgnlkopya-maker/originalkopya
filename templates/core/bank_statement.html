@@ -66,7 +66,7 @@
       <td>{% if row.folio_receipt %}{{ row.folio_receipt.get_method_display }} · <a href="{% url 'showroom_detail_page' row.folio_receipt.draft_id %}">Föy #{{ row.folio_receipt.draft_id }}</a>{% elif row.customer_id %}Cari tahsilat{% elif row.supplier_id %}Tedarikçi ödemesi{% else %}Banka {{ row.get_direction_display|lower }} hareketi{% endif %}</td>
       <td>{{ row.description }}</td>
       <td class="amount {% if row.direction == 'IN' %}text-success{% else %}text-danger{% endif %}">{% if row.direction == 'IN' %}+{% else %}−{% endif %}{{ row.amount|floatformat:"2g" }} {{ row.get_currency_display }}</td>
-      <td>{% if row.voided_at %}<strong>Geri alındı</strong>{% if row.void_reason %}<div class="small">{{ row.void_reason }}</div>{% endif %}{% else %}Kaydedildi{% endif %}</td>
+      <td>{% if row.voided_at %}<strong>Geri alındı</strong>{% if row.void_reason %}<div class="small">{{ row.void_reason }}</div>{% endif %}{% else %}Kaydedildi<div><a class="bank-daily small" href="{% url 'cash_page' %}?defter=BANK&amp;kasa={{ row.currency }}&amp;gun={{ row.date|date:'Y-m-d' }}#kasa-hareketleri">Günlük hareketi aç</a></div>{% endif %}</td>
      </tr>
     {% empty %}<tr><td colspan="6" class="text-secondary py-4">Bu aralıkta banka hareketi yok.</td></tr>{% endfor %}
     </tbody>

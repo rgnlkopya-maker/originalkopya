@@ -21,7 +21,7 @@
 .cash-table{border-collapse:collapse;width:100%;min-width:535px}
 .cash-table th{background:#f8fafd;color:#6f7e96;font-size:10px;padding:12px 9px;text-align:left}
 .cash-table td{padding:12px 9px;border-top:1px solid #eef1f6;font-size:12px;overflow-wrap:anywhere}
-.cash-money{font-variant-numeric:tabular-nums;font-weight:750;white-space:nowrap}
+.cash-table .cash-voided td{background:#f8fafc;color:#758198}.cash-table .cash-voided .cash-amount{text-decoration:line-through;color:#758198!important}.cash-undo{font-size:11px;white-space:nowrap}.cash-undo summary{cursor:pointer;color:#a24343}.cash-undo form{min-width:180px;max-width:250px;margin-top:6px;white-space:normal}.cash-undo-note{font-size:11px;color:#758198;margin-top:4px;overflow-wrap:anywhere}.cash-money{font-variant-numeric:tabular-nums;font-weight:750;white-space:nowrap}
 #kasa-hareketleri{scroll-margin-top:80px}
 @media(max-width:700px){#mainContent .cash-title{font-size:21px}.cash-accounts{grid-template-columns:repeat(2,minmax(0,1fr))}.cash-account{padding:13px 15px}}
 .cash-book-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
@@ -81,12 +81,18 @@
   <section class="cash-panel overflow-hidden">
     <div class="p-3"><h2 class="cash-panel-title">{{ day|date:"d.m.Y" }} · {{ selected_total.label }} kasa hareketleri</h2></div>
     <div class="table-responsive"><table class="cash-table">
-      <thead><tr><th scope="col">Hareket</th><th scope="col">Kaynak</th><th scope="col">Açıklama</th><th scope="col" class="text-end">Tutar</th><th scope="col" class="text-end">İşlem sonrası bakiye</th></tr></thead>
+      <thead><tr><th scope="col">Hareket</th><th scope="col">Kaynak</th><th scope="col">Açıklama</th><th scope="col" class="text-end">Tutar</th><th scope="col" class="text-end">İşlem sonrası bakiye</th><th scope="col">İşlem</th></tr></thead>
       <tbody>
       {% for entry in entries %}
-        <tr><td>{{ entry.title }}</td><td>{{ entry.source }}</td><td>{{ entry.description|default:"—" }}</td>
-        <td class="text-end cash-money {% if entry.direction == 'IN' %}text-success{% else %}text-danger{% endif %}">{% if entry.direction == 'IN' %}+{% else %}−{% endif %}{{ entry.amount|floatformat:2 }} {{ entry.currency_label }}</td><td class="text-end cash-money">{% if entry.balance is not None %}{{ entry.balance|floatformat:2 }} {{ entry.currency_label }}{% else %}—{% endif %}</td></tr>
-      {% empty %}<tr><td colspan="5" class="text-secondary py-4">Bu tarih için kayıtlı {% if cashbook == "BANK" %}banka{% else %}nakit{% endif %} hareketi yok.</td></tr>{% endfor %}
+        <tr{% if entry.voided_at %} class="cash-voided"{% endif %}><td>{{ entry.title }}{% if entry.voided_at %}<div class="cash-undo-note">Geri alındı</div>{% endif %}</td><td>{{ entry.source }}</td><td>{{ entry.description|default:"—" }}</td>
+        <td class="text-end cash-money cash-amount {% if entry.direction == 'IN' %}text-success{% else %}text-danger{% endif %}">{% if entry.direction == 'IN' %}+{% else %}−{% endif %}{{ entry.amount|floatformat:2 }} {{ entry.currency_label }}</td><td class="text-end cash-money">{% if entry.balance is not None %}{{ entry.balance|floatformat:2 }} {{ entry.currency_label }}{% else %}—{% endif %}</td>
+        <td>{% if entry.can_undo %}<details class="cash-undo"><summary>İşlemi Geri Al</summary>
+          <form method="post" action="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ selected_total.code }}&amp;defter={{ cashbook }}">
+          {% csrf_token %}<input type="hidden" name="action" value="undo"><input type="hidden" name="entry_id" value="{{ entry.entry_id }}"><input type="hidden" name="cashbook" value="{{ cashbook }}"><input type="hidden" name="currency" value="{{ selected_total.code }}">
+          <label for="undo-{{ entry.entry_id }}">Geri alma nedeni</label><input id="undo-{{ entry.entry_id }}" class="form-control form-control-sm" name="reason" maxlength="200" required>
+          <button type="submit" class="btn btn-outline-danger btn-sm mt-1">Geri Almayı Onayla</button></form></details>
+        {% elif entry.voided_at %}<div class="cash-undo-note">{{ entry.voided_at|date:"d.m.Y H:i" }} · {{ entry.voided_by|default:"—" }}<br>{{ entry.void_reason }}</div>{% else %}—{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="6" class="text-secondary py-4">Bu tarih için kayıtlı {% if cashbook == "BANK" %}banka{% else %}nakit{% endif %} hareketi yok.</td></tr>{% endfor %}
       </tbody>
     </table></div>
     <footer class="border-top px-3 py-2">
@@ -102,9 +108,9 @@
         </div>
         <div class="modal-body">
           <form method="post" action="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ selected_total.code }}&amp;defter={{ cashbook }}" class="row g-3">
-            {% csrf_token %}<input type="hidden" name="cashbook" value="{{ cashbook }}">{{ entry_form.submission_key }}{{ entry_form.submission_key.errors }}{{ entry_form.non_field_errors }}
+            {% csrf_token %}<input type="hidden" name="cashbook" value="{{ cashbook }}"><input type="hidden" name="currency" value="{{ selected_total.code }}">{{ entry_form.submission_key }}{{ entry_form.submission_key.errors }}{{ entry_form.non_field_errors }}
             {% for field in entry_form.visible_fields %}
-            <div class="{% if field.name == 'description' %}col-12{% else %}col-12 col-sm-6{% endif %}">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+            <div class="{% if field.name == 'description' or field.name == 'supplier' %}col-12{% else %}col-12 col-sm-6{% endif %}">{{ field.label_tag }}{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{{ field.errors }}</div>
             {% endfor %}
             <div class="col-12"><button class="btn btn-primary" type="submit">Hareketi kaydet</button></div>
           </form>
@@ -117,6 +123,21 @@
 {% endblock %}
 {% block extra_js %}
 {{ block.super }}
+{% if cashbook %}
+<script>
+  const cashDirection = document.getElementById("id_direction");
+  const cashSupplier = document.getElementById("id_supplier");
+  function updateCashSupplier() {
+    if (!cashDirection || !cashSupplier) return;
+    if (cashDirection.value !== "OUT") cashSupplier.value = "";
+    cashSupplier.disabled = cashDirection.value !== "OUT";
+  }
+  if (cashDirection && cashSupplier) {
+    cashDirection.addEventListener("change", updateCashSupplier);
+    updateCashSupplier();
+  }
+</script>
+{% endif %}
 {% if entry_form.errors or open_entry %}
 <script>
   const cashInvalidForm = document.getElementById("cash-entry-modal");

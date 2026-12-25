@@ -114,7 +114,7 @@ class InstrumentForm(forms.ModelForm):
             "currency": "Para Birimi", "issue_date": "Düzenleme Tarihi", "transaction_date": "İşlem Tarihi", "given_date": "Verilen Tarih",
             "due_date": "Vade Tarihi", "status": "Durum", "note": "Açıklama",
         }
-        widgets = {"issue_date":forms.DateInput(attrs={"type":"date"}), "transaction_date":forms.DateInput(attrs={"type":"date"}), "given_date":forms.DateInput(attrs={"type":"date"}), "paid_date":forms.DateInput(attrs={"type":"date"}), "due_date":forms.DateInput(attrs={"type":"date"}), "note":forms.Textarea(attrs={"rows":3})}
+        widgets = {"given_to":forms.HiddenInput(), "issue_date":forms.DateInput(attrs={"type":"date"}), "transaction_date":forms.DateInput(attrs={"type":"date"}), "given_date":forms.DateInput(attrs={"type":"date"}), "paid_date":forms.DateInput(attrs={"type":"date"}), "due_date":forms.DateInput(attrs={"type":"date"}), "note":forms.Textarea(attrs={"rows":3})}
 
     def clean_bank(self):
         submitted = bank_caps(self.cleaned_data.get("bank"))
@@ -136,14 +136,24 @@ class InstrumentForm(forms.ModelForm):
             elif self.instance.credited_to_customer:
                 if any(f in self.changed_data for f in ("customer","direction","kind","amount","currency","transaction_date","document_number")):
                     raise ValueError("Müşteri carisine işlenmiş evrakın ana bilgileri değiştirilemez.")
+            if self.instance.pk and not self.instance.credited_to_customer and "customer" in self.changed_data and cleaned.get("direction") == "IN":
+                from .customer_currency import card_currency
+                card_currency(cleaned.get("customer"), cleaned.get("currency"))
             validate_supplier(cleaned, self.instance if self.instance.pk else None)
             if self.instance.supplier_id and self.instance.status in ("ENDORSED","PAID") and any(f in self.changed_data for f in ("supplier","direction","kind","amount","currency","given_date","document_number")):
                 raise ValueError("Tedarikçi carisine işlenmiş evrakın ana bilgileri değiştirilemez.")
         except ValueError as exc:
             self.add_error(None,str(exc))
+        # No free-text recipient can create a new supplier endorsement.
+        # Only a recipient already stored on this historical record may be retained.
+        if not cleaned.get("supplier"):
+            cleaned["given_to"] = self.instance.given_to if self.instance.pk and not self.instance.supplier_id else ""
         if cleaned.get("status") == "ENDORSED":
-            if not cleaned.get("supplier") and not (cleaned.get("given_to") or "").strip():
-                self.add_error("given_to", "Ciro edilen tedarikçi / firma / banka zorunludur.")
+            if not cleaned.get("supplier") and (
+                not self.instance.pk or self.instance.supplier_id
+                or not (self.instance.given_to or "").strip()
+            ):
+                self.add_error("supplier", "Ciro edildiğinde tedarikçiyi listeden seçin.")
             if not cleaned.get("given_date"):
                 self.add_error("given_date", "Ciro edildiğinde verilen tarih zorunludur.")
         if cleaned.get("status")=="PAID" and cleaned.get("direction")=="OUT":
@@ -165,6 +175,8 @@ class InstrumentForm(forms.ModelForm):
         self.fields["customer"].empty_label = "Cari seçilmedi"
         self.fields["supplier"].queryset = Supplier.objects.filter(Q(aktif=True)|Q(pk=self.instance.supplier_id)).order_by("ad")
         self.fields["supplier"].empty_label = "Tedarikçi seçilmedi"
+        self.fields["supplier"].widget.attrs["data-supplier-select"] = ""
+
 
 
 _SEARCH_FOLD = str.maketrans("ÇçĞğİıÖöŞşÜü", "ccggiioossuu")
@@ -203,12 +215,14 @@ def instrument_list(request):
     statuses = [v for v in request.GET.getlist("status") if v in dict(NegotiableInstrument.STATUS)]
     banks = [v for v in request.GET.getlist("bank") if v in BANK_CHOICES]
     customers = [v for v in request.GET.getlist("customer") if v.isdigit()]
+    supplier_ids = [int(v) for v in request.GET.getlist("supplier") if v.isascii() and v.isdecimal() and len(v) <= 18]
     currencies = [v for v in request.GET.getlist("currency") if v in ("TRY", "USD", "EUR", "GBP")]
     if directions: records = records.filter(direction__in=directions)
     if kinds: records = records.filter(kind__in=kinds)
     if statuses: records = records.filter(status__in=statuses)
     if banks: records = records.filter(bank__in=banks)
     if customers: records = records.filter(customer_id__in=customers)
+    if supplier_ids: records = records.filter(supplier_id__in=supplier_ids)
     if currencies: records = records.filter(currency__in=currencies)
     for field, param in (("transaction_date", "received"), ("due_date", "due"), ("given_date", "given")):
         for suffix, lookup in (("from", "gte"), ("to", "lte")):
@@ -265,9 +279,11 @@ def instrument_list(request):
         "bh_pending": pending, "bh_toggle_query": toggle_query.urlencode(),
         "kinds": NegotiableInstrument.KIND_OPTIONS, "statuses": NegotiableInstrument.STATUS,
         "customers": Musteri.objects.all().order_by("ad"), "suppliers": Supplier.objects.filter(aktif=True).order_by("ad"),
+        "filter_suppliers": Supplier.objects.filter(Q(aktif=True)|Q(cari_instruments__isnull=False)).distinct().order_by("ad"),
+        "selected_supplier_ids": supplier_ids,
         "currencies": NegotiableInstrument._meta.get_field("currency").choices,
         "drive_connected": drive_is_connected(), "banks": BANK_CHOICES,
-        "filter_count": len(directions)+len(kinds)+len(statuses)+len(banks)+len(customers)+len(currencies)+sum(bool(request.GET.get(k)) for k in ("received_from","received_to","due_from","due_to","given_from","given_to")),
+        "filter_count": len(directions)+len(kinds)+len(statuses)+len(banks)+len(customers)+len(supplier_ids)+len(currencies)+sum(bool(request.GET.get(k)) for k in ("received_from","received_to","due_from","due_to","given_from","given_to")),
     })
 
 
@@ -275,7 +291,7 @@ def instrument_list(request):
 def _return_to_instrument_list(request, pk=None):
     """Keep list filters and let the browser return to the saved row."""
     allowed = {
-        "q", "direction", "kind", "status", "bank", "customer", "currency",
+        "q", "direction", "kind", "status", "bank", "customer", "supplier", "currency",
         "received_from", "received_to", "due_from", "due_to", "given_from", "given_to", "bh_pending",
     }
     try:
@@ -305,6 +321,8 @@ def instrument_inline_add(request):
     if data["status"] != "ENDORSED":
         for field in ("given_date", "given_to", "supplier"):
             data.pop(field, None)
+    elif not data.get("supplier"):
+        data["given_to"] = ""
     customer_id = data.get("customer", "")
     customer = Musteri.objects.filter(pk=customer_id, aktif=True).first() if customer_id.isdigit() else None
     own = data.get("kind") in ("CK_OWN", "NT_OWN")
@@ -358,6 +376,8 @@ def instrument_inline_status_update(request, pk):
             data["supplier"] = record.supplier_id or ""
         if "supplier" not in data:
             data["supplier"] = record.supplier_id or ""
+        if not data.get("supplier"):
+            data["given_to"] = record.given_to if not record.supplier_id else ""
         before = snapshot(record)
         own = data.get("kind") in ("CK_OWN", "NT_OWN")
         customer_id = data.get("customer")
@@ -417,8 +437,16 @@ def instrument_edit(request, pk=None):
             instrument = get_object_or_404(NegotiableInstrument.objects.select_for_update(), pk=pk) if pk else None
             before = snapshot(instrument)
             data = request.POST.copy()
-            if instrument and "supplier" not in data:
-                data["supplier"]=instrument.supplier_id or ""
+            # Endorsement-only fields are disabled outside Ciro edildi. Preserve
+            # historical fields on edits rather than silently wiping them.
+            if data.get("status") != "ENDORSED":
+                data["supplier"] = instrument.supplier_id or "" if instrument else ""
+                data["given_to"] = instrument.given_to or "" if instrument else ""
+                data["given_date"] = instrument.given_date.isoformat() if instrument and instrument.given_date else ""
+            elif instrument and "supplier" not in data:
+                data["supplier"] = instrument.supplier_id or ""
+            if not data.get("supplier"):
+                data["given_to"] = instrument.given_to if instrument and not instrument.supplier_id else ""
             if instrument and "paid_date" not in data:
                 data["paid_date"]=instrument.paid_date.isoformat() if instrument.paid_date else ""
             form = InstrumentForm(data, instance=instrument)
@@ -450,7 +478,13 @@ def instrument_edit(request, pk=None):
         customer=Musteri.objects.filter(pk=target,aktif=True).first() if not instrument and target.isdecimal() and len(target)<=18 else None
         initial={"customer":customer.pk,"direction":"IN","currency":customer.currency,"issuer_name":customer.ad,"transaction_date":timezone.localdate()} if customer else {}
         form = InstrumentForm(instance=instrument,initial=initial)
-    return render(request, "core/instrument_form.html", {"form": form, "instrument": instrument})
+    return render(request, "core/instrument_form.html", {
+        "form": form, "instrument": instrument,
+        "customer_currencies": dict(Musteri.objects.values_list("pk", "currency")),
+        "currency_locked": bool(instrument and (
+            instrument.credited_to_customer or (instrument.supplier_id and instrument.status in ("ENDORSED", "PAID"))
+        )),
+    })
 
 
 @login_required

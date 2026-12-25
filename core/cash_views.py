@@ -6,16 +6,19 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Q, Sum
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from app_settings.access import has_full_access
+from app_settings.access import has_full_access, customer_scope_allows
 from attendance.models import SalaryTransaction
 from product_cards.payment_models import ShowroomPayment
 from .models import CashEntry, CashOpeningBalance
+from .party_payment_views import save_payment
+from suppliers.models import Supplier
 
 
 CASHBOOKS = dict(CashEntry.CASHBOOKS)
@@ -24,6 +27,7 @@ VISIBLE_CASHBOOKS = tuple(code for code, _ in CashEntry.CASHBOOKS if code != "TO
 
 class CashEntryForm(forms.ModelForm):
     submission_key = forms.UUIDField(widget=forms.HiddenInput)
+    supplier = forms.ModelChoiceField(queryset=Supplier.objects.none(), required=False, label="Tedarikçi (isteğe bağlı)", empty_label="Cari bağlantısı yok", widget=forms.Select(attrs={"class": "form-select"}))
 
     class Meta:
         model = CashEntry
@@ -38,10 +42,20 @@ class CashEntryForm(forms.ModelForm):
         }
         localized_fields = ()
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, currency, **kwargs):
+        self.currency = currency
         super().__init__(*args, **kwargs)
+        self.fields["supplier"].queryset = Supplier.objects.filter(aktif=True, currency=currency).order_by("ad", "pk")
+        self.fields["supplier"].help_text = "Yalnızca seçili kasanın para birimindeki aktif tedarikçiler. Ödeme hem kasaya hem cariye işlenir."
+        self.order_fields(("date", "direction", "supplier", "amount", "description", "submission_key"))
         for name in self.Meta.fields:
             self.fields[name].widget.attrs["class"] = "form-select" if name == "direction" else "form-control"
+
+    def clean(self):
+        data = super().clean()
+        if data.get("supplier") and data.get("direction") != "OUT":
+            self.add_error("supplier", "Tedarikçi ödemesi için Çıkış seçin.")
+        return data
 
     def clean_amount(self):
         amount = self.cleaned_data["amount"]
@@ -93,8 +107,8 @@ def _opening_on(seed, day, cashbook):
     return seed.amount + collections - payroll + (manual["cash_in"] or 0) - (manual["cash_out"] or 0)
 
 
-def _manual(cashbook):
-    entries = CashEntry.objects.filter(voided_at__isnull=True)
+def _manual(cashbook, include_voided=False):
+    entries = CashEntry.objects.all() if include_voided else CashEntry.objects.filter(voided_at__isnull=True)
     return entries.exclude(cashbook="BANK") if cashbook == "TOTAL" else entries.filter(cashbook=cashbook)
 
 
@@ -113,10 +127,13 @@ def cash_day(date, seeds=None, cashbook="TOTAL"):
             "amount": payment.amount, "title": payment.get_kind_display(),
             "source": "Maaşlar", "description": "",
         })
-    for entry in _manual(cashbook).filter(date=date).select_related("customer", "supplier"):
+    for entry in _manual(cashbook, include_voided=True).filter(date=date).select_related("customer", "supplier", "voided_by"):
         entries.append({
             "time": entry.created_at, "sort_id": (2, entry.pk), "direction": entry.direction, "currency": entry.currency,
             "amount": entry.amount, "title": entry.get_direction_display(),
+            "entry_id": entry.pk, "entry_book": entry.cashbook, "voided_at": entry.voided_at,
+            "void_reason": entry.void_reason, "voided_by": entry.voided_by,
+            "customer": entry.customer,
             "source": (f"Müşteri: {entry.customer.ad}" if entry.customer_id else f"Tedarikçi: {entry.supplier.ad}" if entry.supplier_id else ("Kasa" if entry.cashbook == "TOTAL" else CASHBOOKS[entry.cashbook])), "description": entry.description,
         })
     entries.sort(key=lambda entry: (entry["time"], entry["sort_id"]))
@@ -125,7 +142,8 @@ def cash_day(date, seeds=None, cashbook="TOTAL"):
         currency = entry["currency"]
         entry["currency_label"] = "TL" if currency == "TRY" else currency
         total = totals.setdefault(currency, {"in": Decimal(0), "out": Decimal(0), "net": Decimal(0)})
-        total["in" if entry["direction"] == "IN" else "out"] += entry["amount"]
+        if not entry.get("voided_at"):
+            total["in" if entry["direction"] == "IN" else "out"] += entry["amount"]
         total["net"] = total["in"] - total["out"]
     by_currency = {seed.currency: seed for seed in seeds}
     # Retail and wholesale can start with a normal cash entry, without a separate opening record.
@@ -157,7 +175,7 @@ def cash_day(date, seeds=None, cashbook="TOTAL"):
     running = {total["code"]: total["opening"] for total in result}
     for entry in entries:
         code = entry["currency"]
-        if running.get(code) is not None:
+        if running.get(code) is not None and not entry.get("voided_at"):
             running[code] += entry["amount"] if entry["direction"] == "IN" else -entry["amount"]
         entry["balance"] = running.get(code)
     return entries, result
@@ -199,8 +217,27 @@ def cash_page(request):
         messages.error(request, "Açılış tutarını yeni bir nakit giriş hareketi olarak ekleyin.")
         return cash_redirect(day, selected)
     valid_book_post = request.POST.get("cashbook") == cashbook
+    if request.method == "POST" and request.POST.get("action") == "undo":
+        reason = (request.POST.get("reason") or "").strip()
+        entry_id = request.POST.get("entry_id") or ""
+        if not valid_book_post or requested_currency not in currencies or request.POST.get("currency") != selected or not entry_id.isascii() or not entry_id.isdigit() or len(entry_id) > 18 or not reason or len(reason) > 200:
+            messages.error(request, "Geçerli kasa hareketini ve geri alma nedenini girin (en fazla 200 karakter).")
+            return cash_redirect(day, selected)
+        with transaction.atomic():
+            entry = CashEntry.objects.select_for_update().filter(pk=entry_id, cashbook=cashbook, currency=selected, date=day).first()
+            if not entry or (entry.customer_id and not customer_scope_allows(request.user, entry.customer)):
+                messages.error(request, "Seçili kasada geri alınabilecek hareket bulunamadı.")
+            elif entry.voided_at:
+                messages.info(request, "Bu hareket daha önce geri alınmış.")
+            else:
+                entry.voided_at = timezone.now()
+                entry.voided_by = request.user
+                entry.void_reason = reason
+                entry.save(update_fields=["voided_at", "voided_by", "void_reason"])
+                messages.success(request, "Kasa hareketi geri alındı. Bağlı cari varsa o da güncellendi.")
+        return cash_redirect(day, selected)
     entry_form = CashEntryForm(
-        request.POST if request.method == "POST" else None,
+        request.POST if request.method == "POST" else None, currency=selected,
         initial={"date": min(day, today), "direction": "OUT", "submission_key": uuid4()},
     )
     if request.method == "POST" and entry_form.is_valid():
@@ -208,6 +245,18 @@ def cash_page(request):
             entry_form.add_error(None, "Geçerli bir kasa seçin.")
         elif request.POST.get("currency", selected) != selected:
             entry_form.add_error(None, "Seçili kasa değişti. Sayfayı yenileyip tekrar deneyin.")
+        elif entry_form.cleaned_data.get("supplier"):
+            data = entry_form.cleaned_data
+            try:
+                existing = CashEntry.objects.filter(submission_key=data["submission_key"]).first()
+                if existing and existing.voided_at:
+                    raise ValueError("Bu hareket geri alınmış. Yeni işlem için sayfayı yenileyin.")
+                created = save_payment(data["supplier"], request.user, {**data, "cashbook": cashbook, "currency": selected})
+            except ValueError as exc:
+                entry_form.add_error(None, str(exc))
+            else:
+                messages.success(request, "Tedarikçi ödemesi kasa ve cariye kaydedildi." if created else "Bu kayıt daha önce işlendi.")
+                return cash_redirect(data["date"], selected)
         else:
             entry, created = CashEntry.objects.get_or_create(
                 submission_key=entry_form.cleaned_data["submission_key"],
@@ -222,6 +271,9 @@ def cash_page(request):
     entries, totals = cash_day(day, seeds, cashbook)
     selected_total = next(total for total in totals if total["code"] == selected)
     entries = [entry for entry in entries if entry["currency"] == selected]
+    for entry in entries:
+        entry["can_undo"] = bool(entry.get("entry_id") and not entry.get("voided_at") and entry.get("entry_book") == cashbook and
+                                 (not entry.get("customer") or customer_scope_allows(request.user, entry["customer"])))
     return render(request, "core/cash.html", {
         "day_form": day_form, "entry_form": entry_form, "day": day, "entries": entries, "totals": totals,
         "selected_total": selected_total, "is_today": day == today,

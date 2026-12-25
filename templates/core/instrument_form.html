@@ -1,1 +1,71 @@
-{% extends "base.html" %}{% block content %}<div class="container py-4" style="max-width:960px"><div class="d-flex justify-content-between mb-3"><h3>{% if instrument %}Çek / Senet Düzenle{% else %}Yeni Çek / Senet{% endif %}</h3><a class="btn btn-light" href="{% url 'instrument_list' %}">Listeye Dön</a></div><div class="card p-4 border-0 shadow-sm"><form method="post">{% csrf_token %}{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}<div class="row g-3">{% for field in form %}<div class="col-md-{% if field.name == 'note' %}12{% else %}6{% endif %}"><label class="form-label fw-semibold">{{ field.label }}</label><div class="instrument-input">{{ field }}</div>{% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}</div>{% endfor %}</div><p class="text-muted small mt-3">Alınan çek/senette Müşteri, çeki aldığımız ve cari hesabına işleyeceğimiz kişidir. Müşteri eşleştirmesi ortak BizimHesap kaydından okunur. Bu işlem BizimHesap'a mali kayıt göndermez.</p><button type="submit" class="btn btn-primary mt-2">Kaydet</button></form></div></div><style>.instrument-input input,.instrument-input select,.instrument-input textarea{width:100%;padding:9px 12px;border:1px solid #dce2ec;border-radius:9px;background:#fff}</style>{% endblock %}
+{% extends "base.html" %}{% block content %}
+<div class="container py-4" style="max-width:960px">
+  <div class="d-flex justify-content-between mb-3"><h3>{% if instrument %}Çek / Senet Düzenle{% else %}Yeni Çek / Senet{% endif %}</h3><a class="btn btn-light" href="{% url 'instrument_list' %}">Listeye Dön</a></div>
+  <div class="card p-4 border-0 shadow-sm"><form method="post" id="instrumentDetailForm">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="row g-3">
+      {% for field in form %}
+      {% if field.is_hidden %}{{ field }}{% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}{% else %}
+      <div class="col-md-{% if field.name == 'note' %}12{% else %}6{% endif %}">
+        <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}</label>
+        <div class="instrument-input">{{ field }}</div>
+        {% if field.name == 'supplier' %}{% if instrument.given_to and not instrument.supplier_id %}<div class="text-muted small mt-1">Mevcut alıcı: {{ instrument.given_to }}</div>{% endif %}{% include "suppliers/_quick_add_button.html" with supplier_select_id="id_supplier" supplier_button_class="btn btn-outline-secondary btn-sm mt-1" %}{% endif %}
+        {% if field.name == 'currency' %}<div class="text-muted small mt-1" id="instrumentCurrencyHelp" aria-live="polite"></div>{% endif %}
+        {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+    <p class="text-muted small mt-3">Alınan çek/senette Müşteri, çeki aldığımız ve cari hesabına işleyeceğimiz kişidir. Müşteri eşleştirmesi ortak BizimHesap kaydından okunur. Bu işlem BizimHesap'a mali kayıt göndermez.</p>
+    <button type="submit" class="btn btn-primary mt-2">Kaydet</button>
+  </form></div>
+</div>
+<style>.instrument-input input,.instrument-input select,.instrument-input textarea{width:100%;padding:9px 12px;border:1px solid #dce2ec;border-radius:9px;background:#fff}.instrument-input .currency-locked,.instrument-input :disabled{background:#eef2f6;color:#536785;cursor:not-allowed}</style>
+{{ customer_currencies|json_script:"instrumentCustomerCurrencies" }}
+<script>
+(()=>{
+ const form=document.getElementById('instrumentDetailForm');
+ const {kind,direction,customer,currency,status,supplier,given_to,given_date}=form.elements;
+ const help=document.getElementById('instrumentCurrencyHelp');
+ const cards=JSON.parse(document.getElementById('instrumentCustomerCurrencies').textContent);
+ const existing={% if instrument %}true{% else %}false{% endif %};
+ const originalRecipient={% if instrument and not instrument.supplier_id %}given_to.value{% else %}''{% endif %};
+ const historicalLock={% if currency_locked %}true{% else %}false{% endif %};
+ let cardLocked=false;
+ function syncCurrency(customerChanged=false){
+   const own=['CK_OWN','NT_OWN'].includes(kind.value);
+   const received=!own && (['CK_CUST','CK_END','NT_CUST','NT_END'].includes(kind.value)||direction.value==='IN');
+   let locked=historicalLock,value=currency.value;
+   if(!locked && received && (!existing||customerChanged||cardLocked)){
+     locked=!!customer.value;
+     if(locked)value=cards[customer.value]||'';
+   }
+   cardLocked=locked&&!historicalLock;
+   let blank=currency.querySelector('option[value=""]');
+   if(locked&&!value&&!blank){blank=new Option('Para birimi seçilmemiş','');currency.prepend(blank);}
+   if(blank&&(value||!locked))blank.remove();
+   if(!locked&&!currency.value)value='TRY';
+   currency.value=value;
+   for(const option of currency.options)option.disabled=locked&&option.value!==value;
+   currency.classList.toggle('currency-locked',locked);
+   help.textContent=locked?(value?'Cari kartındaki para birimi sabittir.':'Önce müşteri kartından para birimini seçin.'):'';
+ }
+ function syncStatus(){
+   // Existing own paid records retain their stored supplier and given date.
+   const disabled=status.value!=='ENDORSED';
+   const button=form.querySelector('[data-supplier-quick-add]');
+   supplier.required=!disabled&&!originalRecipient;
+   [supplier,given_to,given_date,button].forEach(field=>{if(field)field.disabled=disabled;});
+ }
+ kind.addEventListener('change',()=>syncCurrency());
+ direction.addEventListener('change',()=>syncCurrency());
+ customer.addEventListener('change',()=>syncCurrency(true));
+ status.addEventListener('change',syncStatus);
+ supplier.addEventListener('change',()=>{
+   given_to.value=supplier.value?supplier.selectedOptions[0].textContent:originalRecipient;
+ });
+ syncCurrency();syncStatus();
+})();
+</script>
+{% include "suppliers/_quick_add_dialog.html" %}
+{% endblock %}
