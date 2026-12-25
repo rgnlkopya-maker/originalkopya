@@ -1,7 +1,7 @@
 <tr class="purchase-line">
  <td>
   <label class="visually-hidden" for="{{ line.material.id_for_label }}">Malzeme</label>{{ line.material }}{{ line.material.errors }}
-  <div class="purchase-description"><label class="visually-hidden" for="{{ line.description.id_for_label }}">Hizmet / Açıklama</label>{{ line.description }}{{ line.description.errors }}</div>
+  <div class="purchase-description"><label class="visually-hidden" for="{{ line.description.id_for_label }}">Açıklama</label>{{ line.description }}{{ line.description.errors }}</div>
   {{ line.non_field_errors }}
  </td>
  <td><label class="visually-hidden" for="{{ line.quantity.id_for_label }}">Miktar</label>{{ line.quantity }}{{ line.quantity.errors }}</td>

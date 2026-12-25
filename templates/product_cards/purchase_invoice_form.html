@@ -85,7 +85,9 @@
     for (const row of lines.children) {
       const material=fields(row,"material");
       row.querySelector(".purchase-unit").textContent=material.selectedOptions[0]?.dataset.unit || "—";
-      row.querySelector(".purchase-description").hidden=Boolean(material.value);
+      const description=fields(row,"description");
+      description.placeholder=material.value ? "Açıklama" : "Hizmet / açıklama";
+      description.setAttribute("aria-label",material.value ? "Açıklama" : "Hizmet / Açıklama");
       row.querySelector("[data-remove]").disabled = lines.children.length <= 1;
     }
     totals();

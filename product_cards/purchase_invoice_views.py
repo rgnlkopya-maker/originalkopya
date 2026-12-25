@@ -67,8 +67,8 @@ class LineForm(forms.Form):
         queryset=Material.objects.filter(aktif=True).order_by("kod").only("kod", "ad", "birim"),
         widget=MaterialSelect(),
     )
-    description = forms.CharField(label="Hizmet / Açıklama", required=False, max_length=245,
-                                  widget=forms.TextInput(attrs={"placeholder": "Malzeme seçilmediyse yazın"}))
+    description = forms.CharField(label="Açıklama", required=False, max_length=245,
+                                  widget=forms.TextInput(attrs={"placeholder": "Hizmet / açıklama"}))
     quantity = forms.DecimalField(label="Miktar", max_digits=12, decimal_places=3, min_value=Decimal("0.001"))
     unit_price = forms.DecimalField(label="Birim fiyat", max_digits=12, decimal_places=4, min_value=0)
     vat_rate = forms.TypedChoiceField(
@@ -80,9 +80,16 @@ class LineForm(forms.Form):
     def clean(self):
         data = super().clean()
         material = data.get("material")
-        if material:
-            data["description"] = str(material)
-        elif not data.get("description") and "material" not in self.errors:
+        if material and "description" not in self.errors:
+            extra = data.get("description", "")
+            label = str(material)
+            if extra:
+                label = f"{label} – {extra}"
+            if len(label) > PurchaseInvoiceLine._meta.get_field("description").max_length:
+                self.add_error("description", "Malzeme adıyla birlikte açıklama en fazla 245 karakter olabilir.")
+            else:
+                data["description"] = label
+        elif not material and not data.get("description") and "material" not in self.errors and "description" not in self.errors:
             self.add_error("description", "Malzeme seçin veya hizmet açıklaması yazın.")
         return data
 
