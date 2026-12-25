@@ -93,4 +93,27 @@
 .cari-top-card .cari-filter-panel .cari-filter-panel-buttons>*{flex:0 0 auto}
 @media(max-width:980px){.cari-top-card .cari-compact-toolbar{width:100%}}
 @media(max-width:600px){.cari-top-card .cari-compact-toolbar{justify-content:flex-end!important}.cari-tool-group{width:max-content;max-width:100%}.cari-tool-group .cari-tool{padding:5px 8px;min-height:36px;font-size:11px;gap:4px}.cari-tool-group .cari-tool span{white-space:nowrap}.cari-filter-panel{width:290px}}
+
+/* Keep exceptional statuses and reversal controls with the movement; present invoice lines as a clear inset list. */
+.cari-movement-meta:empty{display:none}
+.cari-movement-meta{font-weight:400;font-size:.76rem;color:#64748b;margin-top:4px}
+.cari-movement-meta .cari-status{display:inline-block;font-weight:500;color:#52627a;font-size:.76rem}
+.cari-movement-meta .cari-status-void{color:#943b35}
+.cari-movement-meta .cari-void-note{overflow-wrap:anywhere;max-width:14rem}
+.cari-movement-meta .cari-undo summary{font-size:.76rem;cursor:pointer;color:#315d8f}
+.cari-table .cari-items td{padding:0 .7rem .65rem!important}
+.cari-table .cari-items-content{max-width:42rem;margin:0;border:1px solid #e1e8f0;border-left:3px solid #a6bdd8;border-radius:7px;background:#f7f9fc;padding:.48rem .70rem;color:#233952}
+.cari-items-heading{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem .65rem;margin:0 0 .25rem;font-size:.78rem}
+.cari-items-heading small{color:#64748b;font-size:.7rem}
+.cari-table .cari-invoice-items{margin:0;padding:0;list-style:none}
+.cari-table .cari-invoice-items li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.65rem;align-items:baseline;list-style:none;margin:0;padding:.28rem 0;font-size:.85rem}
+.cari-table .cari-invoice-items li+li{margin:0;border-top:1px solid #e3eaf3}
+.cari-item-description{overflow-wrap:anywhere;font-weight:600}
+.cari-item-quantity{color:#596b82;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cari-item-price{font-weight:650;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.cari-table .cari-invoice-items li{grid-template-columns:auto 1fr;gap:.15rem .5rem}.cari-item-description{grid-column:1/-1}.cari-item-price{text-align:left}}
+@media print{.cari-table .cari-items-content{background:#fff;max-width:none;box-shadow:none}.cari-table .cari-items td{padding:0 4pt 4pt!important}.cari-movement-meta .cari-undo{display:none}}
+.cari-table .cari-ledger-balance{background:rgba(225,235,247,.38);border-left:1px solid #e2e8f0}
+.cari-ledger-balance small{display:block;color:#64748b;font-size:.70rem;font-weight:500;margin-top:.12rem}
+.cari-table .cari-ledger-credit,.cari-table .cari-ledger-debit,.cari-table .cari-ledger-balance{white-space:nowrap;min-width:6.2rem}
 </style>

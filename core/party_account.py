@@ -26,6 +26,34 @@ def account_query(params, is_supplier):
     return urlencode(values)
 
 
+def ledger_rows(rows, is_supplier):
+    """Read existing accounting effects, never post or alter an entry.
+
+    Rows arrive newest first. Accumulate oldest first across the full history
+    before filtering or pagination; currencies must never be added together.
+    """
+    from collections import defaultdict
+    from decimal import Decimal
+    zero = Decimal(0)
+    balances = defaultdict(Decimal)
+    result = []
+    for source in reversed(rows):
+        row = dict(source)
+        if is_supplier:
+            # Supplier purchase increases our payable, payment reduces it.
+            effect = (row.get("paid") or zero) - (row.get("debt") or zero)
+        else:
+            effect = row.get("amount") or zero
+        currency = (row.get("currency") or "").strip().upper()
+        if currency in ("TL", "₺"):
+            currency = "TRY"
+        balances[currency] += effect
+        row.update(ledger_debit=max(effect, zero), ledger_credit=max(-effect, zero),
+                   ledger_balance=balances[currency])
+        result.append(row)
+    return list(reversed(result))
+
+
 def _excel(rows, is_supplier, filename):
     from openpyxl import Workbook
     from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
@@ -37,11 +65,11 @@ def _excel(rows, is_supplier, filename):
     sheet.title = "Cari Hesap Hareketleri"
     if is_supplier:
         headers = ("Tarih", "İşlem", "Malzeme / Evrak", "Açıklama", "Miktar", "Birim",
-                   "Birim Fiyat", "Alış Tutarı", "Ödeme Tutarı", "Para Birimi")
-        widths = (15, 22, 34, 42, 12, 12, 16, 17, 17, 15)
+                   "Birim Fiyat", "Alacak", "Borç", "Bakiye", "Para Birimi")
+        widths = (15, 22, 34, 42, 12, 12, 16, 17, 17, 17, 15)
     else:
-        headers = ("Tarih", "İşlem", "Belge", "Yöntem", "Vade", "Durum", "Tutar", "Para Birimi", "Açıklama / Fatura Kalemleri")
-        widths = (15, 24, 20, 17, 15, 22, 17, 15, 60)
+        headers = ("Tarih", "İşlem", "Belge", "Yöntem", "Vade", "Alacak", "Borç", "Bakiye", "Para Birimi", "Açıklama / Fatura Kalemleri")
+        widths = (15, 24, 20, 17, 15, 17, 17, 17, 15, 60)
     sheet.append(headers)
     for cell in sheet[1]:
         cell.font = Font(bold=True, color="FFFFFF")
@@ -56,13 +84,17 @@ def _excel(rows, is_supplier, filename):
 
     for row_number, row in enumerate(rows, 2):
         prefix = tuple(row.get(k) for k in ("date", "kind", "reference"))
+        money = tuple(row.get(k) for k in ("ledger_credit", "ledger_debit", "ledger_balance"))
         if is_supplier:
-            description = "\n".join(filter(None,[row.get("description"),row.get("void_text")]))
-            values = prefix + (description,) + tuple(row.get(k) for k in (
-                "quantity", "unit", "unit_price", "debt", "paid", "currency"))
+            description = "\n".join(filter(None, [row.get("description"), row.get("void_text")]))
+            values = prefix + (description,) + tuple(row.get(k) for k in ("quantity", "unit", "unit_price")) + money + (row.get("currency"),)
         else:
-            values = prefix + tuple(row.get(k) for k in ("method", "due", "status", "amount", "currency"))
-            values += ("\n".join(filter(None,[row.get("description"),row.get("void_text"),invoice_items(row.get("debit_items") or [])])),)
+            details = [row.get("description"), row.get("void_text"), invoice_items(row.get("debit_items") or [])]
+            if row.get("status") not in (None, "", "Cariye Aktarıldı", "Kaydedildi"):
+                details.append(row["status"])
+            if row.get("unposted_amount"):
+                details.append(f"Cariye işlenmedi: {row['unposted_amount']} {row.get('currency', '')}")
+            values = prefix + tuple(row.get(k) for k in ("method", "due")) + money + (row.get("currency"), "\n".join(filter(None, details)))
         sheet.append([ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v, str) else v for v in values])
         for cell in sheet[row_number]:
             if isinstance(cell.value, str):
@@ -72,7 +104,7 @@ def _excel(rows, is_supplier, filename):
                     cell.alignment = Alignment(wrap_text=True, vertical="top")
             elif isinstance(cell.value, date):
                 cell.number_format = "dd.mm.yyyy"
-        for col in ((7, 8, 9) if is_supplier else (7,)):
+        for col in ((7, 8, 9, 10) if is_supplier else (6, 7, 8)):
             cell = sheet.cell(row_number, col)
             cell.number_format = '#,##0.00##' if is_supplier and col == 7 else '#,##0.00'
     for col, width in enumerate(widths, 1):
@@ -87,6 +119,7 @@ def _excel(rows, is_supplier, filename):
 
 
 def render_account(request, rows, *, template, name, is_supplier=False, **extra):
+    rows = ledger_rows(rows, is_supplier)
     params = request.GET
     period = AccountPeriod({key: params.get(key, "") for key in ("start", "end")})
     valid = period.is_valid()
