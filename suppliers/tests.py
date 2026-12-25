@@ -199,3 +199,16 @@ class SupplierPhaseOneTests(TestCase):
         invoice = PurchaseInvoice.objects.get()
         detail = self.get("purchase_invoice_detail", invoice.pk)
         self.assertContains(detail, '<td class="purchase-line-currency">EUR</td>', html=True)
+
+    def test_purchase_row_total_includes_stored_net_and_vat(self):
+        page=self.get("purchase_invoice_create")
+        self.assertContains(page,"Satır Toplamı")
+        self.assertContains(page,'class="purchase-line-total"')
+        self.assertEqual(self.invoice(**{"lines-0-quantity":"100","lines-0-unit_price":"0.29","lines-0-vat_rate":"20"}).status_code,302)
+        invoice=PurchaseInvoice.objects.get()
+        line=invoice.lines.get()
+        self.assertEqual(line.total_with_vat,Decimal("34.80"))
+        self.assertEqual(invoice.total,Decimal("34.80"))
+        self.assertContains(self.get("purchase_invoice_detail",invoice.pk), "Satır Toplamı")
+        with override("tr"):
+            self.assertContains(self.get("purchase_invoice_detail",invoice.pk), "34,80")

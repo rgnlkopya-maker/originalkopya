@@ -38,9 +38,9 @@
  </div>
  <div class="invoice-manual-table-wrapper">
   <table class="invoice-manual-table purchase-line-table">
-   <thead><tr><th>Malzeme / Hizmet</th><th>Miktar</th><th>Birim</th><th>Birim Fiyat</th><th>Para Birimi</th><th>KDV %</th></tr></thead>
+   <thead><tr><th>Malzeme / Hizmet</th><th>Miktar</th><th>Birim</th><th>Birim Fiyat</th><th>Para Birimi</th><th>KDV %</th><th class="purchase-line-total-head">Satır Toplamı <small>(KDV dahil)</small></th></tr></thead>
    <tbody>{% for line in invoice.lines.all %}
-    <tr><td style="overflow-wrap:anywhere">{{ line.description }}</td><td>{{ line.quantity|floatformat:"-3" }}</td><td>{{ line.material_unit|default:"—" }}</td><td>{{ line.unit_price|floatformat:"-4" }}</td><td class="purchase-line-currency">{{ invoice.get_currency_display }}</td><td>{{ line.vat_rate|floatformat:"-2" }}</td></tr>
+    <tr><td style="overflow-wrap:anywhere">{{ line.description }}</td><td>{{ line.quantity|floatformat:"-3" }}</td><td>{{ line.material_unit|default:"—" }}</td><td>{{ line.unit_price|floatformat:"-4" }}</td><td class="purchase-line-currency">{{ invoice.get_currency_display }}</td><td>{{ line.vat_rate|floatformat:"-2" }}</td><td class="purchase-line-total">{{ line.total_with_vat|floatformat:2 }} {{ invoice.get_currency_display }}</td></tr>
    {% endfor %}</tbody>
   </table>
  </div>

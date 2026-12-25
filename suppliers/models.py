@@ -111,6 +111,10 @@ class PurchaseInvoiceLine(models.Model):
     net = models.DecimalField(max_digits=24, decimal_places=2, editable=False)
     vat = models.DecimalField(max_digits=24, decimal_places=2, editable=False)
 
+    @property
+    def total_with_vat(self):
+        return self.net + self.vat
+
     class Meta:
         ordering = ["pk"]
         constraints = [

@@ -24,7 +24,7 @@
   </div>
   <div class="invoice-manual-table-wrapper">
    <table class="invoice-manual-table purchase-line-table">
-    <thead><tr><th>Malzeme / Hizmet</th><th>Miktar</th><th>Birim</th><th>Birim Fiyat</th><th>Para Birimi</th><th>KDV %</th><th><span class="visually-hidden">İşlem</span></th></tr></thead>
+    <thead><tr><th>Malzeme / Hizmet</th><th>Miktar</th><th>Birim</th><th>Birim Fiyat</th><th>Para Birimi</th><th>KDV %</th><th class="purchase-line-total-head">Satır Toplamı <small>(KDV dahil)</small></th><th><span class="visually-hidden">İşlem</span></th></tr></thead>
     <tbody id="purchase-lines">{% for line in lines %}{% include "product_cards/purchase_invoice_line.html" with line=line only %}{% endfor %}</tbody>
    </table>
   </div>
@@ -65,7 +65,9 @@
       row.querySelector(".purchase-line-currency").textContent=output.textContent || "—";
       const netCents=(scaled(fields(row,"quantity"),3)*scaled(fields(row,"unit_price"),4)+50000n)/100000n;
       subtotal+=netCents;
-      vat+=(netCents*scaled(fields(row,"vat_rate"),2)+5000n)/10000n;
+      const vatCents=(netCents*scaled(fields(row,"vat_rate"),2)+5000n)/10000n;
+      vat+=vatCents;
+      row.querySelector(".purchase-line-total").textContent=money(netCents+vatCents);
     }
     document.getElementById("purchase-subtotal").textContent=money(subtotal);
     document.getElementById("purchase-vat").textContent=money(vat);

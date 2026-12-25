@@ -150,3 +150,16 @@ class CustomerCariTests(TestCase):
                 self.assertNotContains(page,'currencyAtPrice')
         draft=self.draft()
         self.assertContains(self.go("invoice_detail",invoice_id=draft.pk), '<td class="invoice-currency">EUR</td>',html=True)
+
+    def test_sales_row_total_column_on_new_and_existing_invoice(self):
+        for name in ("standalone_invoice_create","proforma_invoice_create"):
+            page=self.go(name)
+            self.assertContains(page,"Satır Toplamı")
+            self.assertContains(page,'class="vatIncluded"')
+        invoice=StandaloneInvoice.objects.create(customer=self.customer,currency="EUR",invoice_date=self.day,created_by=self.user)
+        StandaloneInvoiceLine.objects.create(invoice=invoice,description="QA line",quantity=2,unit_price=Decimal("100"),vat_rate=20)
+        page=self.go("standalone_invoice_edit",invoice_id=invoice.pk)
+        self.assertContains(page,"Satır Toplamı")
+        self.assertContains(page,'class="vatIncluded"')
+        draft=self.draft()
+        self.assertContains(self.go("invoice_detail",invoice_id=draft.pk),"Satır Toplamı")
