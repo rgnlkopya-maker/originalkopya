@@ -111,7 +111,7 @@
           <form method="post" action="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ selected_total.code }}&amp;defter={{ cashbook }}" class="row g-3">
             {% csrf_token %}<input type="hidden" name="cashbook" value="{{ cashbook }}"><input type="hidden" name="currency" value="{{ selected_total.code }}">{{ entry_form.submission_key }}{{ entry_form.submission_key.errors }}{{ entry_form.non_field_errors }}
             {% for field in entry_form.visible_fields %}
-            <div class="{% if field.name == 'description' or field.name == 'supplier' %}col-12{% else %}col-12 col-sm-6{% endif %}">{{ field.label_tag }}{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{{ field.errors }}</div>
+            <div class="{% if field.name == 'description' or field.name == 'supplier' or field.name == 'customer' %}col-12{% else %}col-12 col-sm-6{% endif %}"{% if field.name == "customer" or field.name == "supplier" %} data-cash-party="{{ field.name }}"{% endif %}>{{ field.label_tag }}{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{{ field.errors }}</div>
             {% endfor %}
             <div class="col-12"><button class="btn btn-primary" type="submit">Hareketi kaydet</button></div>
           </form>
@@ -128,14 +128,21 @@
 <script>
   const cashDirection = document.getElementById("id_direction");
   const cashSupplier = document.getElementById("id_supplier");
-  function updateCashSupplier() {
-    if (!cashDirection || !cashSupplier) return;
-    if (cashDirection.value !== "OUT") cashSupplier.value = "";
-    cashSupplier.disabled = cashDirection.value !== "OUT";
+  const cashCustomer = document.getElementById("id_customer");
+  function updateCashParties() {
+    if (!cashDirection) return;
+    for (const [field, direction] of [[cashCustomer, "IN"], [cashSupplier, "OUT"]]) {
+      if (!field) continue;
+      const visible = cashDirection.value === direction;
+      if (!visible) field.value = "";
+      field.disabled = !visible;
+      const wrapper = field.closest("[data-cash-party]");
+      if (wrapper) wrapper.hidden = !visible && !wrapper.querySelector(".errorlist");
+    }
   }
-  if (cashDirection && cashSupplier) {
-    cashDirection.addEventListener("change", updateCashSupplier);
-    updateCashSupplier();
+  if (cashDirection) {
+    cashDirection.addEventListener("change", updateCashParties);
+    updateCashParties();
   }
 </script>
 {% endif %}

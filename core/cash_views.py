@@ -16,7 +16,7 @@ from django.views.decorators.http import require_http_methods
 from app_settings.access import has_full_access, customer_scope_allows
 from attendance.models import SalaryTransaction
 from product_cards.payment_models import ShowroomPayment
-from .models import CashEntry, CashOpeningBalance
+from .models import CashEntry, CashOpeningBalance, Musteri
 from .cash_transfer_views import transfer_for_entry
 from .party_payment_views import save_payment
 from suppliers.models import Supplier
@@ -28,6 +28,7 @@ VISIBLE_CASHBOOKS = tuple(code for code, _ in CashEntry.CASHBOOKS if code != "TO
 
 class CashEntryForm(forms.ModelForm):
     submission_key = forms.UUIDField(widget=forms.HiddenInput)
+    customer = forms.ModelChoiceField(queryset=Musteri.objects.none(), required=False, label="Müşteri (isteğe bağlı)", empty_label="Cari bağlantısı yok", widget=forms.Select(attrs={"class": "form-select"}))
     supplier = forms.ModelChoiceField(queryset=Supplier.objects.none(), required=False, label="Tedarikçi (isteğe bağlı)", empty_label="Cari bağlantısı yok", widget=forms.Select(attrs={"class": "form-select"}))
 
     class Meta:
@@ -46,14 +47,18 @@ class CashEntryForm(forms.ModelForm):
     def __init__(self, *args, currency, **kwargs):
         self.currency = currency
         super().__init__(*args, **kwargs)
+        self.fields["customer"].queryset = Musteri.objects.filter(aktif=True, currency=currency).order_by("ad", "pk")
+        self.fields["customer"].help_text = "Yalnızca seçili kasanın para birimindeki aktif müşteriler. Tahsilat hem kasaya hem cariye işlenir."
         self.fields["supplier"].queryset = Supplier.objects.filter(aktif=True, currency=currency).order_by("ad", "pk")
         self.fields["supplier"].help_text = "Yalnızca seçili kasanın para birimindeki aktif tedarikçiler. Ödeme hem kasaya hem cariye işlenir."
-        self.order_fields(("date", "direction", "supplier", "amount", "description", "submission_key"))
+        self.order_fields(("date", "direction", "customer", "supplier", "amount", "description", "submission_key"))
         for name in self.Meta.fields:
             self.fields[name].widget.attrs["class"] = "form-select" if name == "direction" else "form-control"
 
     def clean(self):
         data = super().clean()
+        if data.get("customer") and data.get("direction") != "IN":
+            self.add_error("customer", "Müşteri tahsilatı için Giriş seçin.")
         if data.get("supplier") and data.get("direction") != "OUT":
             self.add_error("supplier", "Tedarikçi ödemesi için Çıkış seçin.")
         return data
@@ -244,24 +249,28 @@ def cash_page(request):
         return cash_redirect(day, selected)
     entry_form = CashEntryForm(
         request.POST if request.method == "POST" else None, currency=selected,
-        initial={"date": min(day, today), "direction": "OUT", "submission_key": uuid4()},
+        initial={"date": min(day, today), "direction": "IN" if request.GET.get("yon") == "IN" else "OUT", "submission_key": uuid4()},
     )
     if request.method == "POST" and entry_form.is_valid():
         if not valid_book_post or requested_currency not in currencies:
             entry_form.add_error(None, "Geçerli bir kasa seçin.")
         elif request.POST.get("currency", selected) != selected:
             entry_form.add_error(None, "Seçili kasa değişti. Sayfayı yenileyip tekrar deneyin.")
-        elif entry_form.cleaned_data.get("supplier"):
+        elif entry_form.cleaned_data.get("supplier") or entry_form.cleaned_data.get("customer"):
             data = entry_form.cleaned_data
+            party = data.get("supplier") or data["customer"]
+            if data.get("customer") and not customer_scope_allows(request.user, party):
+                raise PermissionDenied
             try:
                 existing = CashEntry.objects.filter(submission_key=data["submission_key"]).first()
                 if existing and existing.voided_at:
                     raise ValueError("Bu hareket geri alınmış. Yeni işlem için sayfayı yenileyin.")
-                created = save_payment(data["supplier"], request.user, {**data, "cashbook": cashbook, "currency": selected})
+                created = save_payment(party, request.user, {**data, "cashbook": cashbook, "currency": selected})
             except ValueError as exc:
                 entry_form.add_error(None, str(exc))
             else:
-                messages.success(request, "Tedarikçi ödemesi kasa ve cariye kaydedildi." if created else "Bu kayıt daha önce işlendi.")
+                message = "Tedarikçi ödemesi" if data.get("supplier") else "Müşteri tahsilatı"
+                messages.success(request, f"{message} kasa ve cariye kaydedildi." if created else "Bu kayıt daha önce işlendi.")
                 return cash_redirect(data["date"], selected)
         else:
             entry, created = CashEntry.objects.get_or_create(
