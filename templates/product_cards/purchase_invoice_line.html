@@ -1,5 +1,6 @@
-<tr class="purchase-line">
+<tr class="purchase-line"{% if line.original_line %} data-original-material="{{ line.original_line.material_id|default_if_none:"" }}" data-original-unit="{{ line.original_line.material_unit }}"{% endif %}>
  <td>
+  {{ line.line_id }}{{ line.line_id.errors }}
   <label class="visually-hidden" for="{{ line.material.id_for_label }}">Malzeme</label>{{ line.material }}{{ line.material.errors }}
   <div class="purchase-description"><label class="visually-hidden" for="{{ line.description.id_for_label }}">Açıklama</label>{{ line.description }}{{ line.description.errors }}</div>
   {{ line.non_field_errors }}

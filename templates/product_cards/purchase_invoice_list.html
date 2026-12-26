@@ -52,7 +52,7 @@
      <td data-label="Cari Durumu">{% if invoice.cari_posted %}<span class="badge text-bg-success">Cariye Aktarıldı</span>{% else %}<span class="text-muted">Aktarılmadı</span>{% endif %}</td>
      <td data-label="İşlem"><div class="d-flex gap-2 flex-wrap align-items-center">
        <a href="{% url 'purchase_invoice_detail' invoice.pk %}">Detay</a>
-       {% if not invoice.cari_posted %}<a class="btn btn-sm purchase-invoice-remove" href="{% url 'purchase_invoice_delete' invoice.pk %}{% if delete_query %}?{{ delete_query }}{% endif %}">Sil</a>{% endif %}
+       {% if not invoice.cari_posted %}{% if not invoice.ever_posted %}<a href="{% url 'purchase_invoice_edit' invoice.pk %}">Düzenle</a>{% endif %}<a class="btn btn-sm purchase-invoice-remove" href="{% url 'purchase_invoice_delete' invoice.pk %}{% if delete_query %}?{{ delete_query }}{% endif %}">Sil</a>{% endif %}
      </div></td>
     </tr>
    {% endfor %}</tbody>

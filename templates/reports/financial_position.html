@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block page_title %}<title>Finans Durumu | MoliApp</title>{% endblock %}
+{% block extra_css %}
+<style>
+.fin{max-width:1180px;margin:18px auto;padding:0 14px 32px;color:#25324b}.fin a{color:#244c9c;text-decoration:none}.fin a:hover{text-decoration:underline}.fin a:focus-visible{outline:2px solid #305bba;outline-offset:3px}
+.fin h1{font-size:24px;font-weight:800;margin:4px 0}.fin h2{font-size:16px;font-weight:800;margin:0 0 12px}.fin .fin-muted{color:#65748b;font-size:12px}.fin-top,.fin-card{background:#fff;border:1px solid #e1e8f2;border-radius:16px;box-shadow:0 4px 16px #20315a0a}.fin-top{padding:17px 20px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}.fin-back,.fin-link{font-size:12px;font-weight:700}.fin-links{display:flex;gap:12px;flex-wrap:wrap}.fin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fin-card{padding:16px;min-width:0}.fin-card h3{font-size:13px;font-weight:750;margin:12px 0 5px}.fin-cash-link{display:inline-block;text-decoration:underline!important}.fin-money{list-style:none;padding:0;margin:5px 0 0;display:grid;gap:6px}.fin-money li{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;font-size:13px}.fin-money strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}.fin-money .fin-value{text-align:right}.fin-secondary{margin-top:12px;border-top:1px solid #e6ebf4;padding-top:8px}.fin-card .fin-explain{margin:8px 0;line-height:1.5}.fin-money small{display:block;font-size:10px;line-height:1.2;color:#65748b}.fin-plus{color:#067647}.fin-minus{color:#b42318}
+@media(max-width:600px){.fin{padding:0 8px 24px}.fin-card,.fin-top{padding:12px}.fin-grid{grid-template-columns:minmax(0,1fr);gap:10px}.fin h1{font-size:22px}}
+</style>
+{% endblock %}
+{% block content %}
+<main class="fin">
+  <header class="fin-top">
+    <div><div class="fin-links"><a class="fin-back" href="{% url 'dashboard' %}">← Raporlar</a><a class="fin-back" href="{% url 'cash_page' %}">Kasalar</a></div><h1>Finans Durumu</h1>
+      <p class="fin-muted mb-0"><time datetime="{{ today|date:'Y-m-d' }}">{{ today|date:'d.m.Y' }}</time> · Mevcut cari kayıtları, kasalar ve çek/senet durumu. Para birimleri ayrı gösterilir.</p>
+    </div>
+  </header>
+  <div class="fin-grid">
+    <section class="fin-card">
+      <h2><a href="{% url 'customer_list' %}?durum=tumu">Cari Alacaklar</a></h2>
+      <ul class="fin-money">{% for row in receivables %}<li><span>{{ row.label }}</span><strong class="fin-plus">{{ row.amount|floatformat:"2g" }}</strong></li>{% empty %}<li class="fin-muted">Açık alacak yok.</li>{% endfor %}</ul>
+      {% if customer_credit %}<div class="fin-secondary"><h3>Müşteri lehine bakiyeler</h3><ul class="fin-money">{% for row in customer_credit %}<li><span>{{ row.label }}</span><strong>{{ row.amount|floatformat:"2g" }}</strong></li>{% endfor %}</ul></div>{% endif %}
+      <p class="fin-muted fin-explain">Aktif ve pasif müşterilerin carilerine işlenen mevcut bakiyeleri içerir.</p>
+    </section>
+    <section class="fin-card">
+      <h2><a href="{% url 'supplier_list' %}?durum=tumu">Cari Borçlar</a></h2>
+      <ul class="fin-money">{% for row in payables %}<li><span>{{ row.label }}</span><strong class="fin-minus">{{ row.amount|floatformat:"2g" }}</strong></li>{% empty %}<li class="fin-muted">Açık borç yok.</li>{% endfor %}</ul>
+      {% if supplier_credit %}<div class="fin-secondary"><h3>Bizim lehimize bakiyeler</h3><ul class="fin-money">{% for row in supplier_credit %}<li><span>{{ row.label }}</span><strong>{{ row.amount|floatformat:"2g" }}</strong></li>{% endfor %}</ul></div>{% endif %}
+      <p class="fin-muted fin-explain">Aktif ve pasif tedarikçilerin carilerine işlenen mevcut bakiyeleri içerir.</p>
+    </section>
+    <section class="fin-card">
+      <h2><a href="{% url 'cash_page' %}">Kasa ve Banka</a></h2>
+      {% for book in cash|add:bank_cards %}
+        <h3><a class="fin-cash-link" {% if book.code == 'BANK' %}href="{% url 'bank_statement' %}?baslangic=&amp;bitis={{ today|date:'Y-m-d' }}" title="Kaydedilen banka hareketleri"{% else %}href="{% url 'cash_page' %}?gun={{ today|date:'Y-m-d' }}&amp;defter={{ book.code }}"{% endif %}>{{ book.label }}</a></h3>
+        <ul class="fin-money">{% for row in book.balances %}
+          <li><span>{{ row.label }}</span><div class="fin-value"><strong>{% if row.amount is None %}—{% else %}{{ row.amount|floatformat:"2g" }}{% endif %}</strong><small>{% if row.amount is None %}Açılış bilinmiyor{% elif row.is_balance %}Kayıtlı bakiye{% else %}Hareket neti · açılış kaydı yok{% endif %}</small></div></li>
+        {% endfor %}</ul>
+      {% endfor %}
+      <p class="fin-muted fin-explain">Kasalar uygulamadaki kayıtlarla gösterilir; banka kartı gerçek banka hesabı bakiyesi değildir.</p>
+    </section>
+    <section class="fin-card">
+      <h2><a href="{% url 'instrument_list' %}">Çek ve Senet</a></h2>
+      <h3><a href="{% url 'instrument_list' %}?direction=IN&amp;status=PORTFOLIO">Portföyde ({{ portfolio.count }})</a></h3>
+      <ul class="fin-money">{% for row in portfolio.amounts %}<li><span>{{ row.label }}</span><strong>{{ row.amount|floatformat:"2g" }}</strong></li>{% empty %}<li class="fin-muted">Evrak yok.</li>{% endfor %}</ul>
+      <h3><a href="{% url 'instrument_list' %}?direction=IN&amp;status=BANK">Bankada bekleyen ({{ at_bank.count }})</a></h3>
+      <ul class="fin-money">{% for row in at_bank.amounts %}<li><span>{{ row.label }}</span><strong>{{ row.amount|floatformat:"2g" }}</strong></li>{% empty %}<li class="fin-muted">Evrak yok.</li>{% endfor %}</ul>
+      <h3><a href="{% url 'instrument_list' %}?direction=OUT&amp;status=ISSUED&amp;status=ENDORSED">Ödenecek kendi evrakımız ({{ outgoing.count }})</a></h3>
+      <ul class="fin-money">{% for row in outgoing.amounts %}<li><span>{{ row.label }}</span><strong>{{ row.amount|floatformat:"2g" }}</strong></li>{% empty %}<li class="fin-muted">Evrak yok.</li>{% endfor %}</ul>
+      <p class="fin-muted fin-explain">Evrak durumları cari bakiyelerden ayrı gösterilir; yeniden alacak veya borç toplamına eklenmez.</p>
+    </section>
+  </div>
+</main>
+{% endblock %}

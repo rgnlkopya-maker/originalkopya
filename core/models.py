@@ -876,7 +876,7 @@ class AssistantConversation(models.Model):
 
 
 # Register accounting instruments with the core Django app.
-from .instrument_models import NegotiableInstrument, InstrumentEndorser, InstrumentMovement, InstrumentPhoto, InstrumentAttachment, InstrumentDriveAuthorization, InstrumentBackupRun, InstrumentDriveHealth
+from .instrument_models import NegotiableInstrument, InstrumentEndorser, InstrumentMovement, InstrumentPhoto, InstrumentAttachment, InstrumentDriveAuthorization, InstrumentBackupRun, InstrumentDriveHealth, InstrumentCariCorrection
 
 from .backup_center_models import BackupPolicy, BackupExecution
 
@@ -1012,8 +1012,11 @@ class CashOpeningBalance(models.Model):
             models.UniqueConstraint(fields=["cashbook", "currency"], name="cash_opening_cashbook_currency"),
         ]
 
+from .cash_transfer_models import CashTransfer  # noqa: E402,F401
+
+
 # Register the self-contained retail models with Django.
-from .retail_models import RetailActivity, RetailDress, RetailRecord
+from .retail_models import RetailActivity, RetailCollection, RetailDress, RetailRecord
 
 
 class ShippingBox(models.Model):

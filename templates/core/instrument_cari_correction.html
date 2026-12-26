@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block page_title %}<title>Çek / Senet Cari Düzeltmesi</title>{% endblock %}
+{% block content %}
+<main class="container py-3" style="max-width:760px">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Cari Düzeltmesi</h3>
+    <a class="btn btn-sm btn-light" href="{% url 'instrument_detail' record.pk %}">Evraka Dön</a>
+  </div>
+  <div class="card border-0 shadow-sm p-3 p-md-4">
+    <h5>{{ record.get_kind_display }} · {{ record.document_number|default:record.pk }}</h5>
+    <div class="mb-2"><strong>{{ record.amount|floatformat:"2g" }} {{ record.currency }}</strong> · {{ record.get_status_display }}</div>
+    <p class="text-muted small">Asıl hareket silinmez. Düzeltme seçilen tarihte ayrı bir hareket olarak işlenir. Kasa, banka ve dış muhasebe hesabına kayıt gönderilmez.</p>
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    <form method="post">{% csrf_token %}
+      {{ form.expected_version }}
+      {% if form.expected_version.errors %}<div class="text-danger">{{ form.expected_version.errors }}</div>{% endif %}
+      <div class="mb-3">{{ form.action.label_tag }} {{ form.action }} {{ form.action.errors }}</div>
+      <div id="correctionImpact" class="alert alert-light border small" aria-live="polite">
+        <div id="customerImpact" {% if not customer_reversal %}hidden{% endif %}>Müşteri ({{ record.customer }}): <strong>{{ record.amount|floatformat:"2g" }} {{ record.currency }}</strong> yeniden alacak olarak eklenir.</div>
+        <div id="supplierImpact" {% if not supplier_reversal %}hidden{% endif %}>Tedarikçi ({{ record.supplier }}): <strong>{{ record.amount|floatformat:"2g" }} {{ record.currency }}</strong> yeniden borç olarak eklenir.</div>
+        {% if supplier_return %}<div id="supplierReturnImpact" hidden>Tedarikçi iadesinde evrak yeniden portföye alınır. Müşteri carisi değişmez.</div>{% endif %}
+        {% if not customer_reversal and not supplier_reversal %}Bu evrakın aktif bir cari hareketi yoktur. Yalnızca durum ve işlem geçmişi kaydedilir.{% endif %}
+      </div>
+      <div class="mb-3">{{ form.correction_date.label_tag }} {{ form.correction_date }} {{ form.correction_date.errors }}</div>
+      <div class="mb-3">{{ form.reason.label_tag }} {{ form.reason }} {{ form.reason.errors }}</div>
+      <div class="form-check mb-3">{{ form.confirm }} {{ form.confirm.label_tag }} {{ form.confirm.errors }}</div>
+      <button type="submit" class="btn btn-primary">Cari Düzeltmesini Kaydet</button>
+    </form>
+  </div>
+</main>
+<script>
+(() => {
+  const action=document.getElementById('id_action'), client=document.getElementById('customerImpact'), explanation=document.getElementById('supplierReturnImpact'), confirm=document.getElementById('id_confirm');
+  if (!action) return;
+  const sync=(reset=false) => {
+    const returned=action.value==='SUPPLIER_RETURN';
+    if (client) client.hidden=returned||{% if customer_reversal %}false{% else %}true{% endif %};
+    if (explanation) explanation.hidden=!returned;
+    if (reset && confirm) confirm.checked=false;
+  };
+  action.addEventListener('change',()=>sync(true)); sync();
+})();
+</script>
+{% endblock %}

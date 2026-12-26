@@ -2,15 +2,15 @@
 {% block content %}
 {% include "product_cards/purchase_invoice_paper_style.html" %}
 <div class="invoice-actions manual-invoice-top-actions">
- <a href="{% url 'purchase_invoice_list' %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-left me-1"></i>Alış Faturaları</a>
- <button class="btn btn-sm btn-outline-primary manual-save-btn" type="submit" form="purchaseInvoice"><i class="bi bi-check2-circle me-1"></i>Faturayı Kaydet</button>
+ {% if invoice %}<a href="{% url 'purchase_invoice_detail' invoice.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Faturaya Dön</a>{% else %}<a href="{% url 'purchase_invoice_list' %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-left me-1"></i>Alış Faturaları</a>{% endif %}
+ <button class="btn btn-sm btn-outline-primary manual-save-btn" type="submit" form="purchaseInvoice"><i class="bi bi-check2-circle me-1"></i>{% if invoice %}Değişiklikleri Kaydet{% else %}Faturayı Kaydet{% endif %}</button>
 </div>
 <form id="purchaseInvoice" method="post">
- {% csrf_token %}{{ form.currency_shown }}{{ lines.management_form }}
+ {% csrf_token %}{{ form.currency_shown }}{{ form.revision }}{{ lines.management_form }}
  <main class="invoice-paper purchase-paper">
-  {{ form.non_field_errors }}{{ form.currency_shown.errors }}{{ lines.non_form_errors }}
+  {{ form.non_field_errors }}{{ form.currency_shown.errors }}{{ form.revision.errors }}{{ lines.non_form_errors }}
   <div class="invoice-header">
-   <div class="invoice-company"><h2 style="font-weight:900">MOLİ TEKSTİL</h2><h1 class="h6 mt-2">Alış Faturası Ekle</h1><span class="invoice-muted">Alıcı</span></div>
+   <div class="invoice-company"><h2 style="font-weight:900">MOLİ TEKSTİL</h2><h1 class="h6 mt-2">{% if invoice %}Alış Faturasını Düzenle{% else %}Alış Faturası Ekle{% endif %}</h1><span class="invoice-muted">Alıcı</span></div>
    <div class="invoice-customer">
     <h5>Fatura Bilgileri</h5>
     <div class="invoice-meta purchase-meta-grid">
@@ -87,7 +87,9 @@
     add.disabled = lines.children.length >= 100;
     for (const row of lines.children) {
       const material=fields(row,"material");
-      row.querySelector(".purchase-unit").textContent=material.selectedOptions[0]?.dataset.unit || "—";
+      const oldMaterial=row.dataset.originalMaterial;
+      const oldUnit=row.dataset.originalUnit;
+      row.querySelector(".purchase-unit").textContent=oldMaterial !== undefined && material.value === oldMaterial && oldUnit ? oldUnit : material.selectedOptions[0]?.dataset.unit || "—";
       const description=fields(row,"description");
       description.placeholder=material.value ? "Açıklama" : "Hizmet / açıklama";
       description.setAttribute("aria-label",material.value ? "Açıklama" : "Hizmet / Açıklama");

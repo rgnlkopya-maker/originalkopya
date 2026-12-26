@@ -29,6 +29,7 @@
   <a class="bank-back" href="{% url 'cash_page' %}">← Kasalar</a>
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
    <h1 class="bank-title">Banka Kasası</h1>
+   <a class="btn btn-sm btn-outline-primary bank-daily" href="{% url 'cash_transfer' %}?source=BANK&amp;currency={{ selected_currency|default:'TRY' }}"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Kasalar Arası Virman</a>
    <a class="btn btn-sm btn-outline-primary bank-daily" href="{% url 'cash_page' %}?defter=BANK&amp;gun={{ end|default:today|date:'Y-m-d' }}&amp;kasa={{ selected_currency|default:'TRY' }}"><i class="bi bi-bank" aria-hidden="true"></i> Günlük Kasa / Hareket Ekle</a>
   </div>
   <p class="bank-muted">Uygulamaya kaydedilen banka hareketleri. Bankanızın gerçek hesap bakiyesi değildir.</p>
@@ -63,7 +64,7 @@
      <tr{% if row.voided_at %} class="voided"{% endif %}>
       <td>{{ row.date|date:"d.m.Y" }}</td>
       <td>{% if row.customer_id %}<a href="{% url 'customer_account' row.customer_id %}">{{ row.customer.ad }}</a>{% elif row.supplier_id %}<a href="{% url 'supplier_account' row.supplier_id %}">{{ row.supplier.ad }}</a>{% else %}—{% endif %}</td>
-      <td>{% if row.folio_receipt %}{{ row.folio_receipt.get_method_display }} · <a href="{% url 'showroom_detail_page' row.folio_receipt.draft_id %}">Föy #{{ row.folio_receipt.draft_id }}</a>{% elif row.customer_id %}Cari tahsilat{% elif row.supplier_id %}Tedarikçi ödemesi{% else %}Banka {{ row.get_direction_display|lower }} hareketi{% endif %}</td>
+      <td>{% if row.cash_transfer_out or row.cash_transfer_in %}Virman {{ row.get_direction_display|lower }} · <a href="{% url 'cash_transfer' %}?virman={% if row.cash_transfer_out %}{{ row.cash_transfer_out.pk }}{% else %}{{ row.cash_transfer_in.pk }}{% endif %}">Virman kaydı</a>{% elif row.folio_receipt %}{{ row.folio_receipt.get_method_display }} · <a href="{% url 'showroom_detail_page' row.folio_receipt.draft_id %}">Föy #{{ row.folio_receipt.draft_id }}</a>{% elif row.customer_id %}Cari tahsilat{% elif row.supplier_id %}Tedarikçi ödemesi{% else %}Banka {{ row.get_direction_display|lower }} hareketi{% endif %}</td>
       <td>{{ row.description }}</td>
       <td class="amount {% if row.direction == 'IN' %}text-success{% else %}text-danger{% endif %}">{% if row.direction == 'IN' %}+{% else %}−{% endif %}{{ row.amount|floatformat:"2g" }} {{ row.get_currency_display }}</td>
       <td>{% if row.voided_at %}<strong>Geri alındı</strong>{% if row.void_reason %}<div class="small">{{ row.void_reason }}</div>{% endif %}{% else %}Kaydedildi<div><a class="bank-daily small" href="{% url 'cash_page' %}?defter=BANK&amp;kasa={{ row.currency }}&amp;gun={{ row.date|date:'Y-m-d' }}#kasa-hareketleri">Günlük hareketi aç</a></div>{% endif %}</td>

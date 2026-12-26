@@ -7,6 +7,7 @@ from core.instrument_models import NegotiableInstrument
 from core.models import Musteri
 from suppliers.models import Supplier
 from suppliers.currency import supplier_currency
+from core.instrument_cari_corrections import correction_rows, supplier_sequence_at, with_supplier_credit_sequence
 
 CUSTOMER_STATES = ("PORTFOLIO", "BANK", "ENDORSED", "COLLECTED")
 SUPPLIER_STATES = Q(status="ENDORSED", given_date__isnull=False) | Q(direction="OUT", status="PAID", paid_date__isnull=False)
@@ -80,6 +81,9 @@ def instrument_rows(party):
     is_supplier=isinstance(party,Supplier)
     records=(NegotiableInstrument.objects.filter(supplier=party) if is_supplier else
              NegotiableInstrument.objects.filter(customer=party,credited_to_customer=True,direction="IN"))
+    if is_supplier:
+        records = with_supplier_credit_sequence(records)
+    records = records.prefetch_related("cari_corrections")
     for record in records:
         if is_supplier:
             if record.status=="ENDORSED":
@@ -96,7 +100,11 @@ def instrument_rows(party):
             day=record.transaction_date
             effective=record.status in CUSTOMER_STATES
         if not day:continue
-        row=dict(date=day,sequence_at=record.created_at,kind=("Ciro / Evrak ödemesi" if is_supplier else "Çek / Senet tahsilatı"),
+        if not effective and any(
+                item.supplier_id == party.pk if is_supplier else item.customer_id == party.pk
+                for item in record.cari_corrections.all()):
+            continue
+        row=dict(date=day,sequence_at=supplier_sequence_at(record) if is_supplier and effective else record.created_at,kind=("Ciro / Evrak ödemesi" if is_supplier else "Çek / Senet tahsilatı"),
                  reference=record.document_number or f"Evrak #{record.pk}",method=record.get_kind_display(),
                  invoice_link=reverse("instrument_detail",kwargs={"pk":record.pk}),due=record.due_date,
                  description=record.get_kind_display()+" · "+record.get_status_display(),status=record.get_status_display(),
@@ -104,3 +112,5 @@ def instrument_rows(party):
         if is_supplier: row["paid"]=record.amount if effective else 0
         else: row["amount"]=-record.amount if effective else 0
         yield row
+
+    yield from correction_rows(party, is_supplier=is_supplier)

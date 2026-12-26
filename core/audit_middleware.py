@@ -27,12 +27,17 @@ def _should_log(request):
 
 
 def _safe_payload(request):
+    if request.path == "/attendance/maaslar/kasa/virman/":
+        return {}  # Financial detail remains in the paired ledger and business history.
     if request.path.startswith("/yonetim/evrak-arsivi/"):
         return {}  # Keep private archive names and file details out of the shared audit log.
     if request.path in {"/attendance/punch/", "/login/", "/custom-login/"}:
         return {}
     payload = {}
     for key in request.POST.keys():
+        # A correction reason belongs to the gated instrument/cari record.
+        if key == "reason" and request.path.startswith("/muhasebe/cek-senet/") and request.path.endswith("/cari-duzeltme/"):
+            continue
         if any(part in key.lower() for part in SENSITIVE_PARTS):
             continue
         values = request.POST.getlist(key)

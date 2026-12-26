@@ -18,11 +18,11 @@ SPECS = {
     "PurchaseInvoice": ("suppliers.PurchaseInvoice", "Alış faturası", {
         "supplier_id":"Tedarikçi","number":"Fatura numarası","invoice_date":"Fatura tarihi",
         "due_date":"Vade","currency":"Para birimi","subtotal":"Ara toplam","vat":"KDV",
-        "cari_posted":"Cari kayıt durumu","deleted_at":"Fatura durumu",
+        "notes": "Not", "cari_posted":"Cari kayıt durumu","deleted_at":"Fatura durumu",
     }),
     "PurchaseInvoiceLine": ("suppliers.PurchaseInvoiceLine", "Alış faturası kalemi", {
         "material_id":"Malzeme","material_unit":"Birim","quantity":"Miktar","unit_price":"Birim fiyat",
-        "vat_rate":"KDV oranı","net":"Net tutar","vat":"KDV",
+        "description": "Açıklama", "vat_rate":"KDV oranı","net":"Net tutar","vat":"KDV",
     }),
     "CashOpeningBalance": ("core.CashOpeningBalance", "Kasa açılış bakiyesi", {
         "cashbook": "Kasa", "currency": "Para birimi", "date": "Başlangıç tarihi", "amount": "Tutar",
@@ -138,6 +138,11 @@ SPECS = {
     "MaterialStockMovement": ("product_cards.MaterialStockMovement", "Malzeme stok hareketi", {
         "movement_type": "İşlem", "miktar": "Miktar", "renk": "Renk",
         "onceki_stok": "Önceki stok", "sonraki_stok": "Yeni stok",
+    }),
+    "InstrumentCariCorrection": ("core.InstrumentCariCorrection", "Çek / senet cari düzeltmesi", {
+        "customer_id": "Müşteri", "supplier_id": "Tedarikçi", "correction_type": "Düzeltme işlemi",
+        "original_date": "Asıl hareket tarihi", "correction_date": "Düzeltme tarihi",
+        "amount": "Cari düzeltme tutarı", "currency": "Para birimi",
     }),
     "ProductStockMovement": ("inventory.ProductStockMovement", "Ürün stok hareketi", {
         "movement_type": "İşlem", "quantity": "Adet", "previous_stock": "Önceki stok", "resulting_stock": "Yeni stok",
@@ -337,6 +342,8 @@ def label_for(obj):
         return f"Stok hareketi #{obj.pk}", f"{obj.material.kod} {obj.material.ad}{location} stok hareketi"
     if kind == "ProductStockMovement":
         return f"Stok hareketi #{obj.pk}", f"{obj.product.kod} ({obj.warehouse.ad}) ürün stok hareketi"
+    if kind == "InstrumentCariCorrection":
+        return f"Çek / senet #{obj.instrument_id}", f"#{obj.instrument_id} numaralı evrak cari düzeltmesi"
     if kind == "InstrumentMovement":
         return f"Çek / senet #{obj.instrument_id}", f"#{obj.instrument_id} numaralı çek / senet muhasebe kaydı"
     return None

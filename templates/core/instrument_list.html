@@ -292,6 +292,7 @@ document.addEventListener('DOMContentLoaded',function(){
   <div class="instrument-row-actions">
    <button type="submit" form="movement{{ record.pk }}" class="btn btn-sm btn-primary">Kaydet</button>
    <a href="{% url 'instrument_detail' record.pk %}" class="btn btn-sm btn-outline-primary">Detay</a>
+   {% if record.status != "CANCELLED" and record.status != "RETURNED" and record.status != "BOUNCED" %}<a href="{% url 'instrument_cari_correction' record.pk %}" class="btn btn-sm btn-outline-secondary">Cari Düzeltme</a>{% endif %}
    {% include "core/instrument_list_posting.html" with menu_actions=True %}
   </div>
  </details>

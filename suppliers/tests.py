@@ -30,6 +30,8 @@ class SupplierPhaseOneTests(TestCase):
     def get(self, name, *args, **kwargs):
         return self.client.get(reverse(name,args=args), kwargs, secure=True)
     def post(self, name, *args, **kwargs):
+        if name == "purchase_invoice_cari_action" and kwargs.get("action") == "post" and "revision" not in kwargs:
+            kwargs["revision"] = self.get("purchase_invoice_detail", *args).context["purchase_revision"]
         return self.client.post(reverse(name,args=args), kwargs, secure=True)
     def invoice(self, supplier=None, **extra):
         supplier = supplier or self.supplier

@@ -11,6 +11,7 @@ from django import forms
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
+from django.db.models import Q, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -110,15 +111,23 @@ def iso(value):
 
 
 def data():
+    # Legacy paid amounts remain unchanged; only active new cash entries
+    # augment the retail total. A cari or cash undo immediately reopens it.
+    retail_records = RetailRecord.objects.select_related("dress").annotate(
+        posted_collections=Sum("cari_collections__cash_entry__amount", filter=Q(
+            cari_collections__cash_entry__voided_at__isnull=True))
+    )
     pieces = [{"id": x.tag, "model": x.model, "size": x.size} for x in RetailDress.objects.all()]
     records = [{
         "id": f"M-{x.pk}", "pk": x.pk, "type": x.kind, "customer": x.customer,
         "model": x.custom_model, "piece": x.dress.tag if x.dress_id else "",
         "start": iso(x.start), "end": iso(x.end), "stockFrom": iso(x.stock_from),
         "fitting": iso(x.fitting), "returnedOn": iso(x.returned_on), "readyOn": iso(x.ready_on),
-        "total": float(x.total), "paid": float(x.paid), "deposit": float(x.deposit),
+        "total": float(x.total), "paid": float(x.paid + (x.posted_collections or 0)), "deposit": float(x.deposit),
+        "legacyPaid": float(x.paid),
+        "collectionUrl": reverse("retail_collection_detail", kwargs={"pk": x.pk}),
         "depositRefunded": x.deposit_refunded, "status": x.status, "note": x.note,
-    } for x in RetailRecord.objects.select_related("dress")]
+    } for x in retail_records]
     return JsonResponse({"pieces": pieces, "rows": records, "today": iso(timezone.localdate())})
 
 
@@ -150,6 +159,8 @@ def retail_preview(request):
         return error("Geçersiz istek.")
     if not isinstance(payload, dict):
         return error("Geçersiz istek.")
+    if payload.get("action") == "payment":
+        return error("Yeni tahsilatlar için sipariş detayındaki Tahsilat bölümünü açın ve cari müşteri ile ödeme şeklini seçin.", 409)
     raw_key = payload.get("requestKey")
     try:
         request_key = UUID(raw_key) if raw_key else None
@@ -207,7 +218,7 @@ def mutate(request, payload, request_key):
                 return error("Bu gelinlik seçilen tarihte müsait değil.", 409)
             row.save()
             RetailActivity.objects.create(record=row, actor=request.user, action="created", request_key=request_key)
-    elif action in ("status","payment","refund"):
+    elif action in ("status","refund"):
         pk = payload.get("pk")
         if type(pk) is not int or not 1 <= pk <= 2**63-1:
             return error("Kayıt bulunamadı.", 404)
@@ -240,15 +251,6 @@ def mutate(request, payload, request_key):
                 row.deposit_refunded = True
                 row.save(update_fields=["deposit_refunded"])
                 event_amount = row.deposit
-            else:
-                f = PaymentForm(payload)
-                if not f.is_valid():
-                    return form_error(f)
-                event_amount = f.cleaned_data["amount"]
-                if row.status == "cancelled" or not 0 < event_amount <= row.total - row.paid:
-                    return error("Ödeme sıfırdan büyük olmalı ve kalan tutarı aşmamalı.", 409)
-                row.paid += event_amount
-                row.save(update_fields=["paid"])
             RetailActivity.objects.create(record=row, actor=request.user,
                                           action=row.status if action == "status" else action, amount=event_amount, request_key=request_key)
     else:

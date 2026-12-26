@@ -59,7 +59,7 @@ class CariHubTests(TestCase):
             ("invoice_hub", "Faturalar"), ("cari_hub", "Cariler"),
             ("product_cost_list", "Ürün Maliyetleri"), ("material_list", "Malzemeler"),
             ("instrument_list", "Çek ve Senetler"), ("salary_home", "Maaşlar"),
-            ("cash_page", "Kasa"), ("uninvoiced_shipped_orders", "Faturaya Aktarılmayanlar"),
+            ("cash_page", "Kasa"), ("financial_position", "Finans Durumu"), ("uninvoiced_shipped_orders", "Faturaya Aktarılmayanlar"),
         ]
         for user in (self.owner, self.manager):
             self.client.force_login(user)

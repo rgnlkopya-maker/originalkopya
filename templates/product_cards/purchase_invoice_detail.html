@@ -12,13 +12,14 @@
   <button class="btn btn-sm btn-outline-secondary" type="submit">Cari Kaydını Geri Al</button>
  </form>
  {% else %}
+ {% if can_edit_purchase %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'purchase_invoice_edit' invoice.pk %}"><i class="bi bi-pencil me-1"></i>Düzenle</a>{% endif %}
  <form method="post" class="manual-save-btn" id="purchase-cari-post" action="{% url 'purchase_invoice_cari_action' invoice.pk %}" onsubmit="return confirm('Fatura toplamı tedarikçi carisine borç olarak eklenecek.');">
-  {% csrf_token %}<input type="hidden" name="action" value="post"><input type="hidden" name="confirm" value="1">
+  {% csrf_token %}<input type="hidden" name="action" value="post"><input type="hidden" name="confirm" value="1"><input type="hidden" name="revision" value="{{ purchase_revision }}">
   <button class="btn btn-sm btn-outline-primary" type="submit" {% if invoice.total <= 0 %}disabled title="Fatura toplamı sıfırdan büyük olmalı."{% endif %}><i class="bi bi-journal-check me-1" aria-hidden="true"></i>Cariye Kaydet</button>
  </form>
  {% endif %}
 </div>
-{% for message in messages %}{% if 'purchase_cari' in message.tags %}<div class="invoice-actions"><div class="alert {% if 'error' in message.tags %}alert-danger{% else %}alert-success{% endif %} w-100" role="status">{{ message }}</div></div>{% endif %}{% endfor %}
+{% for message in messages %}{% if 'purchase_cari' in message.tags or 'purchase_edit' in message.tags %}<div class="invoice-actions"><div class="alert {% if 'error' in message.tags %}alert-danger{% else %}alert-success{% endif %} w-100" role="status">{{ message }}</div></div>{% endif %}{% endfor %}
 {% if possible_duplicate %}
 <div class="invoice-actions"><div class="alert alert-warning w-100 mb-0">
  Benzer bir <a href="{% url 'supplier_account' invoice.supplier_id %}">Mal Alışı kaydı</a> var. Aynı alışsa ikinci kez cariye kaydetmeyin.

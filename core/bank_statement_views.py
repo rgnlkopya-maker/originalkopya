@@ -79,7 +79,7 @@ def bank_statement(request):
         incoming = group.get("incoming") or Decimal(0)
         outgoing = group.get("outgoing") or Decimal(0)
         totals.append({**total, "range_in":incoming, "range_out":outgoing, "range_net":incoming-outgoing})
-    rows = qs.select_related("customer", "supplier", "folio_receipt", "recorded_by").order_by("-date", "-created_at", "-pk")
+    rows = qs.select_related("customer", "supplier", "folio_receipt", "recorded_by", "cash_transfer_out", "cash_transfer_in").order_by("-date", "-created_at", "-pk")
     filters = urlencode({"baslangic":start.isoformat() if start else "", "bitis":end.isoformat(), "kasa":currency})
     context.update(page=Paginator(rows, 40).get_page(request.GET.get("sayfa")), totals=totals,
                    filters=filters, start=start, end=end, selected_currency=currency or "TRY")

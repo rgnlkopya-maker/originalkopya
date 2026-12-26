@@ -68,6 +68,12 @@ def _rows(records):
             "olusturulma":item.created_at.isoformat(),"guncelleme":item.updated_at.isoformat(),
             "cirantalar":[{"sira":e.sequence,"isim":e.name,"not":e.note} for e in item.endorsers.all()],
             "hareketler":[{"islem":e.action,"aciklama":e.description,"tarih":e.created_at.isoformat(),"kullanici_id":e.actor_id} for e in item.movements.all()],
+            "cari_duzeltmeleri":[{"islem":e.correction_type,"tarih":str(e.correction_date),
+                "asıl_tarih":str(e.original_date),"asıl_kayit_zamani":e.original_sequence_at.isoformat(),
+                "asıl_durum":e.original_status,"asıl_tur":e.original_kind,"evrak":e.reference,
+                "musteri_id":e.customer_id,"tedarikci_id":e.supplier_id,"tutar":str(e.amount),
+                "para_birimi":e.currency,"neden":e.reason,"kullanici_id":e.actor_id,
+                "kayit_zamani":e.created_at.isoformat()} for e in item.cari_corrections.all()],
             "fotograflar":[{"sira":p.sequence,"dosya":p.storage_path.rsplit("/",1)[-1],"storage_path":p.storage_path} for p in item.attachments.all()],
         }
 
@@ -93,7 +99,7 @@ def instrument_backup(request):
         photos_dir=_folder(drive, root, "Fotograflar")
         excel_dir=_folder(drive, root, "Excel Yedekleri")
         data_dir=_folder(drive, root, "Veri Yedekleri")
-        records=list(NegotiableInstrument.objects.select_related("customer").prefetch_related("endorsers","movements","attachments").order_by("pk"))
+        records=list(NegotiableInstrument.objects.select_related("customer").prefetch_related("endorsers","movements","attachments","cari_corrections").order_by("pk"))
         photos_new=0
         for record in records:
             attachments=list(record.attachments.all())

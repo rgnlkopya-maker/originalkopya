@@ -1,0 +1,67 @@
+{% extends 'base.html' %}{% load static %}
+{% block page_title %}<title>Perakende Tahsilat | MoliApp</title>{% endblock %}
+{% block content %}
+<script src="{% static 'js/operation_busy.js' %}"></script>
+<main class="container py-3" style="max-width:740px">
+  <a href="{% url 'retail_preview' %}?detay=M-{{ record.pk }}" class="btn btn-outline-secondary btn-sm mb-3">← Sipariş detayına dön</a>
+  <section class="card rounded-4 shadow-sm p-3 p-md-4 mb-3">
+    <div class="d-flex justify-content-between flex-wrap align-items-center gap-2">
+      <div><small class="text-muted">Perakende M-{{ record.pk }} · {{ record.get_kind_display }}</small>
+      <h4 class="mb-1">{{ record.customer }}</h4></div>
+      {% if linked_customer %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'customer_account' linked_customer.pk %}">Cari: {{ linked_customer.ad }}</a>{% endif %}
+    </div>
+    <div class="row g-2 mt-2">
+      <div class="col-4"><div class="border rounded-3 p-2"><small class="text-muted">Toplam</small><strong class="d-block">{{ record.total|floatformat:"2g" }} TL</strong></div></div>
+      <div class="col-4"><div class="border rounded-3 p-2"><small class="text-muted">Tahsil edilen</small><strong class="d-block">{{ paid_total|floatformat:"2g" }} TL</strong></div></div>
+      <div class="col-4"><div class="border rounded-3 p-2"><small class="text-muted">Kalan</small><strong class="d-block">{{ remaining|floatformat:"2g" }} TL</strong></div></div>
+    </div>
+    {% if record.paid %}<p class="small text-muted mt-2 mb-0">Önceden kayıtlı {{ record.paid|floatformat:"2g" }} TL ödeme bu toplamda korunuyor; yeniden cariye veya kasaya aktarılmadı.</p>{% endif %}
+  </section>
+  {% if can_add %}
+  <section class="card rounded-4 shadow-sm p-3 p-md-4 mb-3">
+    <h5>Yeni tahsilat</h5>
+    <p class="small text-muted">Seçtiğiniz cari hesaba ve kasaya aynı işlem kaydedilir. Bu perakende kaydı TL olduğu için yalnızca aktif TL cari kartları seçilebilir.{% if not linked_customer %} Kaydın müşterisi {{ record.customer }}; doğru cari kartı seçtiğinizden emin olun. İlk tahsilatın ardından aynı kart kullanılacaktır.{% endif %}</p>
+    <form method="post" id="retailReceiptForm">
+      {% csrf_token %}<input type="hidden" name="action" value="add">
+      {{ form.non_field_errors }}
+      {% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+      {% for field in form.visible_fields %}<div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{{ field.errors }}</div>{% endfor %}
+      <button class="btn btn-primary w-100" type="submit">Tahsilatı Kaydet</button>
+    </form>
+  </section>
+  {% else %}
+  <section class="card rounded-4 p-3 mb-3"><p class="mb-0">{% if record.status == 'cancelled' %}İptal edilmiş kayda yeni tahsilat eklenemez.{% elif linked_customer and not linked_customer.aktif %}Bağlı cari pasif; yeni tahsilat eklenemez.{% else %}Kalan tahsilat bulunmuyor.{% endif %}</p>{{ form.non_field_errors }}{% for field in form %}{{ field.errors }}{% endfor %}</section>
+  {% endif %}
+  <section class="card rounded-4 shadow-sm p-3 p-md-4">
+    <h5>Tahsilat hareketleri</h5>
+    {% for receipt in receipts %}
+    <div class="border-top py-2">
+      <div class="d-flex justify-content-between flex-wrap gap-2">
+        <div><strong>{{ receipt.cash_entry.date|date:"d.m.Y" }} · {{ receipt.get_method_display }}</strong>{% if receipt.cash_entry.voided_at %}<span class="badge text-bg-secondary ms-2">Geri alındı</span>{% endif %}
+        <div class="small text-muted">{{ receipt.cash_entry.customer.ad }} · {{ receipt.cash_entry.get_cashbook_display }}</div>
+        <div class="small">{{ receipt.cash_entry.description }}</div></div>
+        <strong{% if receipt.cash_entry.voided_at %} class="text-decoration-line-through text-muted"{% endif %}>{{ receipt.cash_entry.amount|floatformat:"2g" }} TL</strong>
+      </div>
+      {% if receipt.cash_entry.voided_at %}<small class="text-muted">Geri alma nedeni: {{ receipt.cash_entry.void_reason }}</small>
+      {% else %}<details class="mt-2"><summary class="small text-danger">İşlemi geri al</summary>
+        <form method="post" class="retail-undo mt-2">{% csrf_token %}<input type="hidden" name="action" value="undo"><input type="hidden" name="receipt_id" value="{{ receipt.pk }}">
+          <label class="form-label small" for="reason-{{ receipt.pk }}">Geri alma nedeni</label>
+          <div class="input-group"><input id="reason-{{ receipt.pk }}" class="form-control" name="reason" maxlength="200" required><button class="btn btn-outline-danger btn-sm" type="submit">Geri al</button></div>
+        </form></details>{% endif %}
+    </div>
+    {% empty %}<p class="text-muted mb-0">Yeni cari tahsilatı bulunmuyor.</p>{% endfor %}
+  </section>
+</main>
+<script>
+(function(){
+  const form=document.querySelector("#retailReceiptForm");
+  if(form){
+    const method=form.elements.method,book=form.elements.cashbook;
+    function pickBook(){if(method.value==="CARD"||method.value==="TRANSFER")book.value="BANK";else if(method.value==="CASH"&&book.value==="BANK")book.value="RETAIL";}
+    method.addEventListener("change",pickBook);
+    window.OperationBusy?.bindForm(form,{label:"Tahsilat kaydediliyor…"});
+  }
+  document.querySelectorAll(".retail-undo").forEach(f=>window.OperationBusy?.bindForm(f,{label:"Geri alınıyor…"}));
+})();
+</script>
+{% endblock %}

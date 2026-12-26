@@ -17,6 +17,7 @@ from app_settings.access import has_full_access, customer_scope_allows
 from attendance.models import SalaryTransaction
 from product_cards.payment_models import ShowroomPayment
 from .models import CashEntry, CashOpeningBalance
+from .cash_transfer_views import transfer_for_entry
 from .party_payment_views import save_payment
 from suppliers.models import Supplier
 
@@ -127,10 +128,13 @@ def cash_day(date, seeds=None, cashbook="TOTAL"):
             "amount": payment.amount, "title": payment.get_kind_display(),
             "source": "Maaşlar", "description": "",
         })
-    for entry in _manual(cashbook, include_voided=True).filter(date=date).select_related("customer", "supplier", "voided_by"):
+    for entry in _manual(cashbook, include_voided=True).filter(date=date).select_related("customer", "supplier", "voided_by",
+            "cash_transfer_out__destination_entry", "cash_transfer_in__source_entry"):
+        transfer = transfer_for_entry(entry)
         entries.append({
             "time": entry.created_at, "sort_id": (2, entry.pk), "direction": entry.direction, "currency": entry.currency,
-            "amount": entry.amount, "title": entry.get_direction_display(),
+            "amount": entry.amount, "title": ("Virman " + entry.get_direction_display().lower()) if transfer else entry.get_direction_display(),
+            "cash_transfer_id": transfer.pk if transfer else None,
             "entry_id": entry.pk, "entry_book": entry.cashbook, "voided_at": entry.voided_at,
             "void_reason": entry.void_reason, "voided_by": entry.voided_by,
             "customer": entry.customer,
@@ -227,6 +231,8 @@ def cash_page(request):
             entry = CashEntry.objects.select_for_update().filter(pk=entry_id, cashbook=cashbook, currency=selected, date=day).first()
             if not entry or (entry.customer_id and not customer_scope_allows(request.user, entry.customer)):
                 messages.error(request, "Seçili kasada geri alınabilecek hareket bulunamadı.")
+            elif transfer_for_entry(entry):
+                messages.error(request, "Virmanın iki tarafı birlikte geri alınmalıdır. Virman Geçmişi sayfasını kullanın.")
             elif entry.voided_at:
                 messages.info(request, "Bu hareket daha önce geri alınmış.")
             else:
@@ -272,7 +278,7 @@ def cash_page(request):
     selected_total = next(total for total in totals if total["code"] == selected)
     entries = [entry for entry in entries if entry["currency"] == selected]
     for entry in entries:
-        entry["can_undo"] = bool(entry.get("entry_id") and not entry.get("voided_at") and entry.get("entry_book") == cashbook and
+        entry["can_undo"] = bool(entry.get("entry_id") and not entry.get("cash_transfer_id") and not entry.get("voided_at") and entry.get("entry_book") == cashbook and
                                  (not entry.get("customer") or customer_scope_allows(request.user, entry["customer"])))
     return render(request, "core/cash.html", {
         "day_form": day_form, "entry_form": entry_form, "day": day, "entries": entries, "totals": totals,

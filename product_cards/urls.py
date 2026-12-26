@@ -10,6 +10,7 @@ urlpatterns = [
     path("faturalar/alis/", purchase_invoice_views.purchase_list, name="purchase_invoice_list"),
     path("faturalar/alis/yeni/", purchase_invoice_views.purchase_create, name="purchase_invoice_create"),
     path("faturalar/alis/<int:pk>/", purchase_invoice_views.purchase_detail, name="purchase_invoice_detail"),
+    path("faturalar/alis/<int:pk>/duzenle/", purchase_invoice_views.purchase_edit, name="purchase_invoice_edit"),
     path("faturalar/alis/<int:pk>/cari/", purchase_invoice_views.purchase_cari_action, name="purchase_invoice_cari_action"),
     path("faturalar/alis/<int:pk>/sil/", purchase_invoice_views.purchase_delete, name="purchase_invoice_delete"),
     path("akilli-kalip/", smart_pattern_views.smart_pattern_home, name="smart_pattern_home"),

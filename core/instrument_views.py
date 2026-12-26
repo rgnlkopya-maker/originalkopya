@@ -1,3 +1,4 @@
+from copy import copy
 from urllib.parse import parse_qsl, urlencode
 
 from django import forms
@@ -12,6 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 from suppliers.models import Supplier
 from .cari_instruments import validate_new_customer, validate_supplier, before_create, link_supplier
+from .instrument_cari_corrections import correction_hint, correction_url, guard_ordinary_edit, log_new_supplier_credit
 from django.views.decorators.http import require_POST
 
 from core.models import Musteri
@@ -165,7 +167,7 @@ class InstrumentForm(forms.ModelForm):
                 if cleaned.get("supplier") and not cleaned["paid_date"]:
                     self.add_error("paid_date","Eski ödeme için gerçekleşen ödeme tarihini girin.")
         else:
-            cleaned["paid_date"]=None
+            cleaned["paid_date"] = self.instance.paid_date if self.instance.pk and self.instance.status in ("CANCELLED", "RETURNED", "BOUNCED") else None
         return cleaned
 
     def __init__(self, *args, **kwargs):
@@ -369,6 +371,10 @@ def instrument_inline_status_update(request, pk):
     data = request.POST.copy()
     with transaction.atomic():
         record = get_object_or_404(NegotiableInstrument.objects.select_for_update(), pk=pk)
+        prior_record = copy(record)
+        hint = correction_hint(prior_record, data.get("status"))
+        if hint:
+            return redirect(correction_url(record, hint))
         # Disabled endorsement-only fields must not erase historical values.
         if data.get("status") != "ENDORSED":
             data["given_date"] = record.given_date.isoformat() if record.given_date else ""
@@ -414,11 +420,13 @@ def instrument_inline_status_update(request, pk):
         updated.received_from = "" if own else customer.ad
         if changed or record.received_from != updated.received_from:
             try:
+                guard_ordinary_edit(prior_record, updated)
                 link_supplier(updated)
             except ValueError as exc:
                 messages.error(request,str(exc),extra_tags="instrument_notice")
                 return _return_to_instrument_list(request,pk)
             updated.save()
+            log_new_supplier_credit(prior_record, updated, request.user)
             recheck_edited_movements(updated, before, request.user)
             InstrumentMovement.objects.create(
                 instrument=updated, actor=request.user, action="UPDATED",
@@ -436,7 +444,12 @@ def instrument_edit(request, pk=None):
         with transaction.atomic():
             instrument = get_object_or_404(NegotiableInstrument.objects.select_for_update(), pk=pk) if pk else None
             before = snapshot(instrument)
+            prior_record = copy(instrument) if instrument is not None else None
             data = request.POST.copy()
+            if prior_record:
+                hint = correction_hint(prior_record, data.get("status"))
+                if hint:
+                    return redirect(correction_url(instrument, hint))
             # Endorsement-only fields are disabled outside Ciro edildi. Preserve
             # historical fields on edits rather than silently wiping them.
             if data.get("status") != "ENDORSED":
@@ -462,12 +475,15 @@ def instrument_edit(request, pk=None):
                     try:
                         if was_new:
                             before_create(record)
+                        else:
+                            guard_ordinary_edit(prior_record, record)
                         link_supplier(record)
                     except ValueError as exc:
                         form.add_error(None,str(exc))
                     else:
                         record.save()
                         if not was_new:
+                            log_new_supplier_credit(prior_record, record, request.user)
                             recheck_edited_movements(record, before, request.user)
                         InstrumentMovement.objects.create(instrument=record, actor=request.user, action="CREATED" if was_new else "UPDATED", description="Çek/senet kaydı oluşturuldu." if was_new else "Çek/senet bilgileri güncellendi.")
                         messages.success(request, "Çek/senet kaydedildi.", extra_tags="instrument_notice")

@@ -105,3 +105,47 @@ class InstrumentDriveHealth(models.Model):
     message = models.CharField(max_length=250, blank=True, default="")
     checked_at = models.DateTimeField(null=True, blank=True)
     last_success_at = models.DateTimeField(null=True, blank=True)
+
+
+class InstrumentCariCorrection(models.Model):
+    """Immutable snapshot of one prior cari leg and its compensating movement.
+
+    Existing instrument statuses still determine the current balance. These
+    paired rows restore the original chronology without importing legacy debt.
+    """
+    ACTIONS = [
+        ("BOUNCED", "Karşılıksız"),
+        ("RETURNED", "İade"),
+        ("CANCELLED", "İptal"),
+        ("SUPPLIER_RETURN", "Tedarikçiden iade (portföye dönüş)"),
+    ]
+    instrument = models.ForeignKey(NegotiableInstrument, on_delete=models.PROTECT, related_name="cari_corrections")
+    customer = models.ForeignKey("core.Musteri", on_delete=models.PROTECT, null=True, blank=True, related_name="instrument_cari_corrections")
+    supplier = models.ForeignKey("suppliers.Supplier", on_delete=models.PROTECT, null=True, blank=True, related_name="instrument_cari_corrections")
+    amount = models.DecimalField(max_digits=18, decimal_places=2)
+    currency = models.CharField(max_length=3)
+    original_date = models.DateField()
+    original_sequence_at = models.DateTimeField()
+    original_status = models.CharField(max_length=16)
+    original_kind = models.CharField(max_length=8)
+    reference = models.CharField(max_length=140)
+    correction_type = models.CharField(max_length=20, choices=ACTIONS)
+    correction_date = models.DateField()
+    reason = models.CharField(max_length=200)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["correction_date", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(customer__isnull=False, supplier__isnull=True) |
+                           models.Q(customer__isnull=True, supplier__isnull=False)),
+                name="instrument_correction_one_party",
+            ),
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="instrument_correction_positive"),
+            models.CheckConstraint(
+                condition=models.Q(correction_date__gte=models.F("original_date")),
+                name="instrument_correction_date_order",
+            ),
+        ]

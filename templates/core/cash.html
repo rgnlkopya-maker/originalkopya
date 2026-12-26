@@ -45,6 +45,7 @@
 <div class="cash-page">
   {% if cashbook %}<a class="cash-back" href="{% url 'cash_page' %}?gun={{ day|date:'Y-m-d' }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Kasalar</a>{% endif %}
   <h1 class="cash-title">{{ cashbook_label|default:"Kasa" }}</h1>
+  <a class="btn btn-sm btn-outline-primary mb-3" href="{% url 'cash_transfer' %}{% if cashbook %}?source={{ cashbook }}&amp;currency={{ selected_total.code }}{% endif %}"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Kasalar Arası Virman</a>
   {% if cashbook == "BANK" %}<a class="cash-back" href="{% url 'bank_statement' %}">Banka hareketleri listesi <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
   {% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
   {% if not cashbook %}
@@ -84,7 +85,7 @@
       <thead><tr><th scope="col">Hareket</th><th scope="col">Kaynak</th><th scope="col">Açıklama</th><th scope="col" class="text-end">Tutar</th><th scope="col" class="text-end">İşlem sonrası bakiye</th><th scope="col">İşlem</th></tr></thead>
       <tbody>
       {% for entry in entries %}
-        <tr{% if entry.voided_at %} class="cash-voided"{% endif %}><td>{{ entry.title }}{% if entry.voided_at %}<div class="cash-undo-note">Geri alındı</div>{% endif %}</td><td>{{ entry.source }}</td><td>{{ entry.description|default:"—" }}</td>
+        <tr{% if entry.voided_at %} class="cash-voided"{% endif %}><td>{{ entry.title }}{% if entry.voided_at %}<div class="cash-undo-note">Geri alındı</div>{% endif %}</td><td>{{ entry.source }}{% if entry.cash_transfer_id %}<br><a class="small" href="{% url 'cash_transfer' %}?virman={{ entry.cash_transfer_id }}">Virman #{{ entry.cash_transfer_id }}</a>{% endif %}</td><td>{{ entry.description|default:"—" }}</td>
         <td class="text-end cash-money cash-amount {% if entry.direction == 'IN' %}text-success{% else %}text-danger{% endif %}">{% if entry.direction == 'IN' %}+{% else %}−{% endif %}{{ entry.amount|floatformat:2 }} {{ entry.currency_label }}</td><td class="text-end cash-money">{% if entry.balance is not None %}{{ entry.balance|floatformat:2 }} {{ entry.currency_label }}{% else %}—{% endif %}</td>
         <td>{% if entry.can_undo %}<details class="cash-undo"><summary>İşlemi Geri Al</summary>
           <form method="post" action="?gun={{ day|date:'Y-m-d' }}&amp;kasa={{ selected_total.code }}&amp;defter={{ cashbook }}">

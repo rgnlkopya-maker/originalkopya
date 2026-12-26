@@ -1,3 +1,4 @@
+from core.instrument_cari_corrections import instrument_cari_correction
 from core.gallery_links import gallery_links, gallery_link_save, gallery_cover_image, gallery_group_cover_image, gallery_group_save, gallery_customer_add, gallery_note_add, gallery_note_delete
 from django.contrib import admin
 from django.urls import include, path
@@ -19,8 +20,11 @@ from core.privacy_policy_views import privacy_policy
 from core.backup_center_views import backup_center, backup_policy_update
 from core import document_archive_views, shipping_box_views
 from core.cash_views import cash_page
+from core.cash_transfer_views import cash_transfer
 from core.bank_statement_views import bank_statement
+from core.financial_position_views import financial_position
 from core.retail_preview import retail_preview
+from core.retail_collection_views import retail_collection_detail
 from core.backup_scheduler_views import scheduler_tick
 from core.instrument_drive_oauth import connect as instrument_drive_connect, callback as instrument_drive_callback, disconnect as instrument_drive_disconnect
 from core.print_tracking_views import mark_order_print, reset_order_print
@@ -89,9 +93,12 @@ urlpatterns = [
     path("yonetim/yedekleme-merkezi/", backup_center, name="backup_center"),
     path("yonetim/evrak-arsivi/", document_archive_views.archive_index, name="document_archive"),
     path("attendance/maaslar/kasa/", cash_page, name="cash_page"),
+    path("attendance/maaslar/kasa/virman/", cash_transfer, name="cash_transfer"),
     path("attendance/maaslar/kasa/banka/", bank_statement, name="bank_statement"),
+    path("attendance/maaslar/kasa/finans-durumu/", financial_position, name="financial_position"),
     path("cari/kasa/<int:pk>/geri-al/", party_cash_undo, name="party_cash_undo"),
     path("perakende/", retail_preview, name="retail_preview"),
+    path("perakende/<int:pk>/tahsilat/", retail_collection_detail, name="retail_collection_detail"),
     path("yonetim/evrak-arsivi/klasor/yeni/", document_archive_views.archive_create_folder, name="document_archive_create_folder"),
     path("yonetim/evrak-arsivi/yukle/", document_archive_views.archive_upload, name="document_archive_upload"),
     path("yonetim/evrak-arsivi/klasor/<uuid:folder_id>/", document_archive_views.archive_index, name="document_archive_folder"),
@@ -116,6 +123,7 @@ urlpatterns = [
     path("muhasebe/cek-senet/<int:pk>/fotograflar/<int:attachment_id>/sil/", attachment_delete, name="instrument_attachment_delete"),
     path("muhasebe/cek-senet/<int:pk>/", instrument_detail, name="instrument_detail"),
     path("muhasebe/cek-senet/<int:pk>/duzenle/", instrument_edit, name="instrument_edit"),
+    path("muhasebe/cek-senet/<int:pk>/cari-duzeltme/", instrument_cari_correction, name="instrument_cari_correction"),
     path("muhasebe/cek-senet/<int:pk>/ciranta-ekle/", instrument_endorser_add, name="instrument_endorser_add"),
     path("muhasebe/cek-senet/<int:pk>/cari-eslestir/", instrument_mapping_save, name="instrument_mapping_save"),
     path("kalip-cad/", cad_lab, name="cad_lab"),

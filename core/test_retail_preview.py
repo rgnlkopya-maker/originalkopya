@@ -15,7 +15,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.retail_preview import retail_preview
-from core.retail_models import RetailActivity, RetailDress, RetailRecord
+from core.retail_models import RetailActivity, RetailCollection, RetailDress, RetailRecord
+from core.models import CashEntry, Musteri
 
 
 class RetailFixture:
@@ -93,24 +94,37 @@ class RetailTests(RetailFixture, TestCase):
         self.assertEqual(self.write(action="refund", pk=row.pk).status_code, 409)
         self.assertEqual(self.write(action="status", pk=row.pk, status="closed").status_code, 200)
         self.assertEqual(self.write(**future).status_code, 200)
-        self.assertEqual(self.write(action="payment", pk=row.pk, amount="900.00").status_code, 200)
-        self.assertEqual(self.write(action="payment", pk=row.pk, amount="1.00").status_code, 409)
+        # Legacy amount-only POST cannot bypass the new linked cari flow.
+        self.assertEqual(self.write(action="payment", pk=row.pk, amount="900.00").status_code, 409)
+        customer=Musteri.objects.create(ad="Örnek müşteri", currency="TRY")
+        payment_url=reverse("retail_collection_detail", args=[row.pk])
+        payload={"action":"add", "customer":customer.pk, "method":"CASH", "cashbook":"RETAIL",
+                 "date":self.today.isoformat(), "amount":"900.00", "description":"Ödeme", "submission_key":str(uuid4())}
+        self.assertEqual(self.client.post(payment_url,payload).status_code,302)
+        self.assertEqual(self.client.post(payment_url,{**payload,"amount":"1.00","submission_key":str(uuid4())}).status_code,200)
         row.refresh_from_db()
-        self.assertEqual(row.paid, 1000)
+        self.assertEqual(row.paid,100)  # no rewrite of historical aggregate
+        self.assertEqual(RetailCollection.objects.get(record=row).cash_entry.amount,900)
+        self.assertEqual(self.client.get(self.url+"?data=1").json()["rows"][0]["paid"],1000)
         self.assertTrue(row.deposit_refunded)
-        self.assertEqual(list(RetailActivity.objects.filter(record=row).order_by("pk").values_list("action", flat=True)), ["created","out","cleaning","refund","closed","payment"])
+        self.assertEqual(list(RetailActivity.objects.filter(record=row).order_by("pk").values_list("action", flat=True)), ["created","out","cleaning","refund","closed","cari_payment"])
 
     def test_retry_does_not_duplicate_payment_or_custom_sale(self):
         signup = {**self.base(), "kind":"sale", "piece":"", "model":"Özel dikim", "end":"", "requestKey": str(uuid4())}
         for _ in range(2):
             self.assertEqual(self.write(**signup).status_code, 200)
         row = RetailRecord.objects.get()
-        payment = dict(action="payment", pk=row.pk, amount="200.00", requestKey=str(uuid4()))
+        customer=Musteri.objects.create(ad="Örnek müşteri", currency="TRY")
+        payment_url=reverse("retail_collection_detail", args=[row.pk])
+        payment={"action":"add", "customer":customer.pk, "method":"CASH", "cashbook":"RETAIL",
+                 "date":self.today.isoformat(), "amount":"200.00", "submission_key":str(uuid4())}
         for _ in range(2):
-            self.assertEqual(self.write(**payment).status_code, 200)
+            self.assertEqual(self.client.post(payment_url,payment).status_code,302)
         row.refresh_from_db()
-        self.assertEqual(row.paid, 300)
-        self.assertEqual(RetailActivity.objects.filter(record=row).count(), 2)
+        self.assertEqual(row.paid,100)
+        self.assertEqual(CashEntry.objects.get().amount,200)
+        self.assertEqual(self.client.get(self.url+"?data=1").json()["rows"][0]["paid"],300)
+        self.assertEqual(RetailActivity.objects.filter(record=row).count(),2)
 
     def test_sale_reserves_stock_without_creating_wholesale_order(self):
         from core.models import Order

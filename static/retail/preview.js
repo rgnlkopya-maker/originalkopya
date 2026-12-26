@@ -40,7 +40,7 @@ async function save(payload,onSuccess,onError){
   finally{busy=false}
 }
 async function load(){
-  try{await request();render()}catch{$('#pane').textContent='Kayıtlar yüklenemedi. Sayfayı yenileyin.'}
+  try{await request();render();const reopen=openParams.get('detay');if(reopen)detail(reopen)}catch{$('#pane').textContent='Kayıtlar yüklenemedi. Sayfayı yenileyin.'}
 }
 function toast(s){$('#toast').textContent=s;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').textContent='',2400)}
 const closed=r=>['delivered','closed','cancelled'].includes(r.status);
@@ -216,7 +216,7 @@ function detail(id){
   const upcoming=steps[r.type][r.status]||[];
   const actionNames={fitting:'Provaya al',alteration:'Tadilata al',ready:'Teslime hazır',delivered:'Teslim et',out:'Teslim et',cleaning:'İadeyi al',closed:'Temizlik tamam'};
   $('#detail-body').innerHTML='<div class="dialog-head"><h2 id="retail-detail-title">'+safe(r.customer)+'</h2><button type="button" class="close" data-close="detail" aria-label="Kapat">×</button></div><div class="detailgrid">'+pair('Durum',pill(r))+pair('Gelinlik',safe(clothing(r))+(r.piece?' · '+safe(r.piece):''))+pair('Prova',fmt(r.fitting))+pair('Teslim',fmt(r.start))+(r.end?pair('Planlanan iade',fmt(r.end)):'')+(r.returnedOn?pair('İade alındı',fmt(r.returnedOn)):'')+pair('Toplam',money(r.total))+pair('Ödenen',money(r.paid))+pair('Kalan',money(r.total-r.paid))+(r.type==='rent'?pair('İade depozitosu',money(r.deposit)+(r.depositRefunded?' · İade edildi':'')):'')+(r.note?pair('Not',safe(r.note)):'')+'</div>'+
-   (r.total>r.paid&&r.status!=='cancelled'?'<div class="chooser"><label>Tahsilat (TL)<input id="payment" type="number" min="0.01" step="0.01" max="'+(r.total-r.paid).toFixed(2)+'"></label><button class="btn" data-record-payment>Ödeme ekle</button></div>':'')+
+   '<div class="chooser"><a class="btn" href="'+safe(r.collectionUrl)+'">'+(r.total>r.paid&&r.status!=='cancelled'?'Tahsilat Ekle / Detayı':'Tahsilat Detayı')+'</a></div>'+
    '<p id="detail-error" class="error" role="alert" hidden></p><div class="dialog-foot actions">'+(r.type==='rent'&&r.returnedOn&&r.deposit>0&&!r.depositRefunded?'<button class="btn" data-refund>Depozitoyu iade et</button>':'')+upcoming.map(s=>'<button class="btn primary" data-status="'+s+'">'+actionNames[s]+'</button>').join('')+'</div>';
   if(!$('#detail').open)$('#detail').showModal();
 }
@@ -247,7 +247,6 @@ root.addEventListener('click',e=>{
     revise({action:'status',pk:r.pk,status:v.status});
   }
   if(r&&'refund' in v&&r.returnedOn&&!r.depositRefunded)revise({action:'refund',pk:r.pk});
-  if(r&&'recordPayment' in v){const i=$('#payment');const n=Number(i.value);if(!i.checkValidity()||n<=0)return detailError('Kalan tutarı aşmayan, geçerli bir ödeme girin.');revise({action:'payment',pk:r.pk,amount:i.value})}
 });
 root.addEventListener('change',e=>{if(e.target.id==='calendar-product'){changeCalendarScope(e.target.value);$('#calendar-product').focus()}});
 load();

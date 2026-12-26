@@ -1,0 +1,13 @@
+{% if record.cari_corrections.exists %}
+<div class="card p-3 mb-3">
+  <h5>Cari Düzeltmeleri</h5>
+  {% for item in record.cari_corrections.all %}
+  <div class="small border-bottom py-2">
+    <strong>{{ item.get_correction_type_display }} · {{ item.correction_date|date:'d.m.Y' }}</strong>
+    <div>{% if item.customer %}Müşteri: {{ item.customer }}{% else %}Tedarikçi: {{ item.supplier }}{% endif %} · {{ item.amount|floatformat:"2g" }} {{ item.currency }}</div>
+    <div class="text-muted">Asıl hareket: {{ item.original_date|date:'d.m.Y' }} · {{ item.actor }}</div>
+    <div>{{ item.reason }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

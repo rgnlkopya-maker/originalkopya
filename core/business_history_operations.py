@@ -19,7 +19,7 @@ def target_for(obj):
         return "InvoiceDraft", obj.invoice_id
     if kind in {"StandaloneInvoiceLine", "StandaloneInvoiceTransfer"}:
         return "StandaloneInvoice", obj.invoice_id
-    if kind in {"InstrumentMovement", "InstrumentEndorser"}:
+    if kind in {"InstrumentMovement", "InstrumentEndorser", "InstrumentCariCorrection"}:
         return "NegotiableInstrument", obj.instrument_id
     if kind in {"UserProfile", "UserAccess", "AttendanceDevice", "AttendanceRecord",
                 "AttendancePeriodNote", "AnnualLeaveOpeningUsage", "SalaryPeriod", "SalaryProfile",

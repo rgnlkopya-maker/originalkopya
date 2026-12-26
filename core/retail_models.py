@@ -49,3 +49,13 @@ class RetailActivity(models.Model):
     request_key = models.UUIDField(null=True, unique=True)
     amount = models.DecimalField(max_digits=14, decimal_places=2, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class RetailCollection(models.Model):
+    """A new retail collection references exactly one shared cash/cari entry."""
+
+    record = models.ForeignKey(RetailRecord, on_delete=models.PROTECT, related_name="cari_collections")
+    cash_entry = models.OneToOneField("core.CashEntry", on_delete=models.PROTECT, related_name="retail_collection")
+    method = models.CharField(max_length=8, choices=[
+        ("CASH", "Nakit"), ("CARD", "Kredi Kartı"), ("TRANSFER", "Havale / EFT"),
+    ])

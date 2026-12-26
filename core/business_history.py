@@ -57,7 +57,7 @@ SPECS = {
     "OrderVideo": ("Sipariş videosu", {}),
 }
 SPECS.update({name: (category, fields) for name, (_, category, fields) in extra.SPECS.items()})
-_PRIVATE_FIELDS = {"aciklama", "description", "note", "notlar", "resim", "image_url", "password"}
+_PRIVATE_FIELDS = {"aciklama", "description", "note", "notes", "notlar", "resim", "image_url", "password"}
 _STAGE = {
     "kesim_durum": "Kesim", "dikim_durum": "Dikim", "susleme_durum": "Süsleme",
     "hazir_durum": "Hazır", "sevkiyat_durum": "Sevkiyat", "malzeme_durum": "Malzeme",
