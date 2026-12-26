@@ -6,6 +6,7 @@
 .fin h1{font-size:24px;font-weight:800;margin:4px 0}.fin h2{font-size:16px;font-weight:800;margin:0 0 12px}.fin .fin-muted{color:#65748b;font-size:12px}.fin-top,.fin-card{background:#fff;border:1px solid #e1e8f2;border-radius:16px;box-shadow:0 4px 16px #20315a0a}.fin-top{padding:17px 20px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}.fin-back,.fin-link{font-size:12px;font-weight:700}.fin-links{display:flex;gap:12px;flex-wrap:wrap}.fin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fin-card{padding:16px;min-width:0}.fin-card h3{font-size:13px;font-weight:750;margin:12px 0 5px}.fin-cash-link{display:inline-block;text-decoration:underline!important}.fin-money{list-style:none;padding:0;margin:5px 0 0;display:grid;gap:6px}.fin-money li{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;font-size:13px}.fin-money strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}.fin-money .fin-value{text-align:right}.fin-secondary{margin-top:12px;border-top:1px solid #e6ebf4;padding-top:8px}.fin-card .fin-explain{margin:8px 0;line-height:1.5}.fin-money small{display:block;font-size:10px;line-height:1.2;color:#65748b}.fin-plus{color:#067647}.fin-minus{color:#b42318}
 @media(max-width:600px){.fin{padding:0 8px 24px}.fin-card,.fin-top{padding:12px}.fin-grid{grid-template-columns:minmax(0,1fr);gap:10px}.fin h1{font-size:22px}}
 </style>
+{% include "reports/_shipment_overview_css.html" %}
 {% endblock %}
 {% block content %}
 <main class="fin">
@@ -48,5 +49,7 @@
       <p class="fin-muted fin-explain">Evrak durumları cari bakiyelerden ayrı gösterilir; yeniden alacak veya borç toplamına eklenmez.</p>
     </section>
   </div>
+  {% url 'financial_position' as overview_url %}
+  {% include "reports/_shipment_overview.html" with embedded=True %}
 </main>
 {% endblock %}

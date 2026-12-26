@@ -16,6 +16,7 @@ from .cash_views import CASHBOOKS, VISIBLE_CASHBOOKS, cash_day
 from .instrument_models import NegotiableInstrument
 from .models import CashEntry, Musteri
 from .party_balances import customer_balances, supplier_balances
+from .shipment_overview_views import shipment_overview_context
 
 
 def _money_rows(totals):
@@ -97,4 +98,7 @@ def financial_position(request):
         raise PermissionDenied
     with localcontext() as ctx:
         ctx.prec = 50
-        return render(request, "reports/financial_position.html", _position(timezone.localdate()))
+        position = _position(timezone.localdate())
+    return render(request, "reports/financial_position.html", {
+        **position, **shipment_overview_context(request),
+    })

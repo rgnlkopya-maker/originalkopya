@@ -1,0 +1,63 @@
+<style>
+.shipment-overview .ship-dashboard{margin:20px 0 18px;padding:20px;background:#fff;border:1px solid #e5e9f2;border-radius:18px;box-shadow:0 5px 22px rgba(30,42,78,.045)}
+.shipment-overview .ship-dashboard-top{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:20px}
+.shipment-overview .ship-dashboard-title{display:flex;align-items:center;gap:12px;min-width:0}.shipment-overview .ship-dashboard-icon{width:46px;height:46px;border-radius:14px;background:#eef1ff;color:#4354c7;display:grid;place-items:center;font-size:22px;flex-shrink:0}
+.shipment-overview .ship-dashboard-title :is(h1,h2){font-size:21px;font-weight:850;letter-spacing:-.4px;color:#26334d;margin:0}.shipment-overview .ship-dashboard-title p{font-size:12px;color:#8792a6;margin:4px 0 0}
+.shipment-overview .ship-date-filter{display:flex;align-items:end;gap:9px;flex-wrap:wrap;padding:9px;background:#f7f8fc;border:1px solid #e9edf5;border-radius:14px}
+.shipment-overview .ship-date-field{display:flex;flex-direction:column;gap:4px}.shipment-overview .ship-date-field label{font-size:10px;font-weight:800;color:#78859b;padding-left:5px;letter-spacing:.3px}.shipment-overview .ship-date-field input{height:37px;min-width:145px;padding:0 10px;border:1px solid #e0e6f0;border-radius:9px;background:#fff;color:#34425b;font-size:12px;outline:none}.shipment-overview .ship-date-field input:focus{border-color:#7786e6;box-shadow:0 0 0 3px #e9ecff}
+.shipment-overview .ship-date-separator{align-self:center;color:#a4afc1;font-size:13px;margin-top:12px}.shipment-overview .ship-filter-apply{height:37px;border:0;border-radius:9px;background:#4054c8;color:#fff;padding:0 15px;font-size:12px;font-weight:750;display:inline-flex;align-items:center;gap:7px;cursor:pointer}.shipment-overview .ship-filter-apply:hover{background:#3344ad}.shipment-overview .ship-filter-reset{height:37px;width:37px;display:grid;place-items:center;border:1px solid #dce3ef;background:#fff;color:#6c7890;border-radius:9px;text-decoration:none}.shipment-overview .ship-filter-reset:hover{background:#eef1ff;color:#4054c8}
+.shipment-overview{--sent:#177fbf;--pending:#6593bd;--muted:#596880;--sent-tint:#e1f3ff;--pending-tint:rgba(70,139,209,.09);--sent-line:#b9ddf4;--pending-line:#d3e4f5;--sent-chart:#68b9ee;--pending-chart:rgba(70,139,209,.20)}
+.shipment-overview .ship-dashboard-top{margin-bottom:0}
+.shipment-overview .overview-nav{display:inline-flex;align-items:center;gap:6px;color:#4354c7;font-size:12px;font-weight:750;text-decoration:none;margin-bottom:14px}
+.shipment-overview .overview-nav:hover{text-decoration:underline}
+.shipment-overview .overview-panel{margin:0 0 14px;padding:16px;text-align:center;background:#fff;border:1px solid #e5e9f2;border-radius:18px;box-shadow:0 5px 22px rgba(30,42,78,.045);color:#26344e}
+.shipment-overview .overview-totals{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 18px;font-size:clamp(12px,3.2vw,15px);line-height:1.4}
+.shipment-overview .overview-total-revenue{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:1px 8px;min-width:0}
+.shipment-overview .overview-total-revenue span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.shipment-overview .overview-currencies{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;margin:10px 0 0}
+.shipment-overview .overview-currencies button{border:1px solid #dce3ef;border-radius:8px;background:#fff;color:#43546c;padding:5px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.shipment-overview .overview-currencies button[aria-pressed="true"]{background:#e1f3ff;border-color:#85bfe5;color:#214d6c}
+.shipment-overview .overview-chart-basis{margin:4px 0 0;font-size:11px;color:var(--muted)}
+.shipment-overview .overview-error{color:#841c29}
+.shipment-overview .chart{position:relative;aspect-ratio:1;width:min(100%,420px);margin:10px auto 14px;border-radius:50%;background:conic-gradient(from var(--start),var(--sent-chart) 0 var(--extent),var(--pending-chart) var(--extent) 100%);box-shadow:inset 0 0 0 1px rgba(38,52,78,.14)}
+.shipment-overview .chart-stage{display:grid;grid-template-columns:minmax(0,420px);justify-content:center;align-items:center;margin:14px auto 4px}
+.shipment-overview .chart-stage.outside-pending{grid-template-columns:minmax(80px,145px) minmax(0,420px)}
+.shipment-overview .chart-stage.outside-sent{grid-template-columns:minmax(0,420px) minmax(80px,145px)}
+.shipment-overview .chart-stage .chart{margin:0}
+.shipment-overview .chart-label-inside{position:absolute;top:50%;left:var(--label-x);transform:translate(-50%,-50%);width:39%;text-align:center;color:#26344e;font-size:clamp(11px,2.9vw,16px);line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.shipment-overview .chart-label-inside.pending{--label-x:27%}
+.shipment-overview .chart-label-inside.sent{--label-x:73%}
+.shipment-overview .chart-label-inside.is-full{--label-x:50%;width:64%}
+.shipment-overview .chart-label-inside h2{margin:0 0 5px;font-size:clamp(11px,3.2vw,18px);line-height:1.15;font-weight:850}
+.shipment-overview .chart-label-inside strong{display:block}
+.shipment-overview .chart-callout{display:flex;align-items:center;gap:5px;min-width:0;color:#26344e;font-size:clamp(11px,2.9vw,14px);line-height:1.35;text-align:left;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.shipment-overview .chart-callout.pending{flex-direction:row-reverse;text-align:right}
+.shipment-overview .chart-callout::before{content:"";flex:0 0 clamp(7px,2.5vw,23px);border-top:2px solid var(--marker)}
+.shipment-overview .chart-callout.is-empty::before{border-color:transparent}
+.shipment-overview .chart-callout h2{margin:0 0 5px;font-size:clamp(11px,3vw,16px);line-height:1.15;font-weight:850}
+.shipment-overview .chart-callout h2::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--chart-swatch);border:1px solid var(--marker);margin-inline-end:4px}
+.shipment-overview .chart-callout strong{display:block}
+.shipment-overview .chart-amount+.chart-amount{margin-top:2px}
+.shipment-overview .sent{--chart-swatch:var(--sent-chart);--marker:var(--sent);--tint:var(--sent-tint);--tint-line:var(--sent-line)}
+.shipment-overview .pending{--chart-swatch:var(--pending-chart);--marker:var(--pending);--tint:var(--pending-tint);--tint-line:var(--pending-line)}
+.shipment-overview .overview-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;width:100%;max-width:640px;margin-inline:auto}
+.shipment-overview .overview-metric{min-width:0;padding:16px 15px;background:var(--tint);border:1px solid var(--tint-line);border-top:3px solid var(--marker);border-radius:14px}
+.shipment-overview .overview-metric h2{font-size:12px;line-height:1.4;font-weight:800;margin:0;color:#34425b}
+.shipment-overview .overview-units{font-size:11px;color:var(--muted);margin:4px 0 8px}
+.shipment-overview .overview-amounts{margin:0;padding:0;list-style:none;font-size:clamp(16px,1.65vw,23px);font-weight:850;color:#26344e;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.shipment-overview .overview-note{color:var(--muted);font-size:11px;margin:10px 2px 28px}
+@media(max-width:720px){
+  .shipment-overview .ship-dashboard{padding:13px;margin-top:12px}
+  .shipment-overview .ship-dashboard-title :is(h1,h2){font-size:18px}
+  .shipment-overview .ship-dashboard-title p{font-size:11px}
+  .shipment-overview .ship-dashboard-top{gap:15px}
+  .shipment-overview .ship-date-filter{width:100%;gap:7px}
+  .shipment-overview .ship-date-field{flex:1 1 calc(50% - 7px);min-width:0}
+  .shipment-overview .ship-date-field input{width:100%;min-width:0}
+  .shipment-overview .ship-filter-apply{flex:1;justify-content:center}
+  .shipment-overview .overview-panel,.shipment-overview .overview-metric{padding:12px}
+  .shipment-overview .chart-stage.outside-pending{grid-template-columns:minmax(76px,25%) minmax(0,420px)}
+  .shipment-overview .chart-stage.outside-sent{grid-template-columns:minmax(0,420px) minmax(76px,25%)}
+  .shipment-overview .chart-callout{gap:3px}
+}
+</style>

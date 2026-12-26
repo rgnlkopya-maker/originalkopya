@@ -1,15 +1,17 @@
 from datetime import date
 from decimal import Decimal
+from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Case, DecimalField, F, OuterRef, Q, Subquery, Sum, Value, When
 from django.db.models.functions import Coalesce
 from django.http import HttpResponseForbidden
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
-from app_settings.access import has_access
+from app_settings.access import has_access, has_full_access
 from .models import Order, OrderEvent
 
 
@@ -110,13 +112,7 @@ def _summary(orders, requested_currency=None):
     }
 
 
-@login_required
-@never_cache
-@require_safe
-def shipment_overview(request):
-    if not (has_access(request.user, "can_view_reports") and has_access(request.user, "can_view_shipping_finance")):
-        return HttpResponseForbidden("Bu sayfaya erişim yetkiniz yok.")
-
+def shipment_overview_context(request):
     start = _date(request.GET.get("start"))
     end = _date(request.GET.get("end"))
     error = ""
@@ -133,6 +129,20 @@ def shipment_overview(request):
             orders = orders.filter(siparis_tarihi__gte=start)
         if end:
             orders = orders.filter(siparis_tarihi__lte=end)
-    return render(request, "reports/shipment_overview.html", {
+    return {
         **_summary(orders, request.GET.get("currency")), "start": start, "end": end, "error": error,
-    })
+    }
+
+
+@login_required
+@never_cache
+@require_safe
+def shipment_overview(request):
+    if not (has_access(request.user, "can_view_reports") and has_access(request.user, "can_view_shipping_finance")):
+        return HttpResponseForbidden("Bu sayfaya erişim yetkiniz yok.")
+    # Finance remains protected by its existing management and password gates.
+    # Existing report-only users retain their current access, without finance data.
+    if has_full_access(request.user):
+        filters = urlencode([(key, request.GET[key]) for key in ("start", "end", "currency") if key in request.GET])
+        return redirect(reverse("financial_position") + (("?" + filters) if filters else "") + "#ciro-ozeti")
+    return render(request, "reports/shipment_overview.html", shipment_overview_context(request))

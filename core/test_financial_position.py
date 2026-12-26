@@ -140,3 +140,66 @@ class FinancialPositionTests(TestCase):
         worker = get_user_model().objects.create_user("finance-position-worker")
         self.client.force_login(worker)
         self.assertEqual(self.client.get(self.url).status_code,403)
+
+    def test_turnover_is_embedded_preserving_original_filters_and_totals(self):
+        from core.models import Order
+        from core.shipment_overview_views import _summary
+        day = self.day
+        for code, currency, price, units, status, date, active, kind in (
+            ("T1", "TRY", 100, 2, "gonderildi", day, True, "SERI"),
+            ("T2", "TRY", 200, 1, "bekliyor", day, True, "SERI"),
+            ("T3", "USD", 300, 4, "bekliyor", day, True, "SERI"),
+            ("T4", "TRY", 9000, 1, "bekliyor", day-timedelta(days=1), True, "SERI"),
+            ("T5", "TRY", 9000, 1, "bekliyor", day, False, "SERI"),
+            ("T6", "TRY", 9000, 1, "bekliyor", day, True, "MALZEME"),
+        ):
+            Order.objects.create(siparis_numarasi=code, siparis_tipi=kind, siparis_tarihi=date,
+                para_birimi=currency, satis_fiyati=price, adet=units, sevkiyat_durum=status, is_active=active)
+        self.unlock()
+        query = {"start":day.isoformat(), "end":day.isoformat(), "currency":"USD"}
+        response = self.client.get(self.url, query)
+        self.assertContains(response, 'id="ciro-ozeti"')
+        self.assertContains(response, 'action="'+self.url+'#ciro-ozeti"', count=2)
+        self.assertContains(response, 'href="'+self.url+'#ciro-ozeti"')
+        self.assertContains(response, '<h2>Ciro Özeti</h2>', html=True)
+        self.assertContains(response, 'Cari Alacaklar')
+        self.assertLess(response.content.index(b'Cari Alacaklar'), response.content.index(b'id="ciro-ozeti"'))
+        expected = _summary(Order.objects.filter(is_active=True,siparis_tarihi=day).exclude(siparis_tipi="MALZEME"),"USD")
+        for k,v in expected.items():
+            self.assertEqual(response.context[k], v)
+        self.assertEqual(response.context["total"], 7)
+        self.assertEqual(response.context["chart_currency"], "USD")
+        self.assertEqual(dict(response.context["total_amounts"]), {"TRY":Decimal(400),"USD":Decimal(1200)})
+        self.assertContains(self.client.get(self.url, {"start":"bad"}),"Geçerli bir tarih aralığı seçin.")
+        self.assertEqual(self.client.get(self.url, {"start":day.isoformat()}).context["chart_currency"],"TRY")
+        self.assertContains(self.client.get(self.url),"Ciro Özeti")
+        old = self.client.get(reverse("shipment_overview"), query)
+        self.assertEqual(old.status_code, 302)
+        self.assertEqual(old.url, self.url+"?start="+day.isoformat()+"&end="+day.isoformat()+"&currency=USD#ciro-ozeti")
+        self.assertNotContains(self.client.get(reverse("reports_home")), 'href="'+reverse("shipment_overview")+'"')
+        self.assertNotContains(self.client.get(reverse("reports_home")), 'href="'+self.url+'"')
+        dashboard = self.client.get(reverse("dashboard"))
+        self.assertNotContains(dashboard, 'href="'+reverse("shipment_overview")+'"')
+        self.assertNotContains(dashboard, 'href="'+self.url+'" class="reports-link-card"')
+        self.assertContains(dashboard, 'href="'+self.url+'" class="dropdown-item')
+
+    def test_report_only_users_keep_report_without_finance_access(self):
+        from app_settings.models import UserAccess
+        report_user = get_user_model().objects.create_user("report-only")
+        UserAccess.objects.update_or_create(user=report_user, defaults={"can_view_reports":True,"can_view_shipping_finance":True})
+        self.unlock()
+        # Simulate the existing management role-preview entry point, so this
+        # permissions test is independent of clock-in and weekend location.
+        session = self.client.session
+        session["moli_preview_user_id"] = report_user.pk
+        session.save()
+        response = self.client.get(reverse("shipment_overview"))
+        self.assertContains(response, "<h1>Ciro Özeti</h1>", html=True)
+        self.assertNotContains(response, "Cari Alacaklar")
+        self.assertEqual(self.client.get(self.url).status_code,403)
+        self.assertContains(self.client.get(reverse("reports_home")), 'href="'+reverse("shipment_overview")+'"')
+        denied = get_user_model().objects.create_user("no-report")
+        session = self.client.session
+        session["moli_preview_user_id"] = denied.pk
+        session.save()
+        self.assertEqual(self.client.get(reverse("shipment_overview")).status_code,403)

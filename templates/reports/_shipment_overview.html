@@ -1,0 +1,80 @@
+<div id="ciro-ozeti" class="container-fluid {% if embedded %}px-0{% else %}px-2{% endif %} shipment-overview">
+  <header class="ship-dashboard">
+    {% if not embedded %}<a class="overview-nav" href="{% url 'dashboard' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Raporlar ve Analizler</a>{% endif %}
+    <div class="ship-dashboard-top">
+      <div class="ship-dashboard-title">
+        <span class="ship-dashboard-icon"><i class="bi bi-pie-chart" aria-hidden="true"></i></span>
+        <div>{% if embedded %}<h2>Ciro Özeti</h2>{% else %}<h1>Ciro Özeti</h1>{% endif %}<p>Sevk edilen ve henüz sevk edilmemiş siparişlerin adet ve satış tutarı.</p></div>
+      </div>
+      <form class="ship-date-filter" method="get" action="{{ overview_url }}{% if embedded %}#ciro-ozeti{% endif %}" aria-label="Sipariş tarihine göre filtrele">
+        {% if chart_currency %}<input type="hidden" name="currency" value="{{ chart_currency }}">{% endif %}
+        <div class="ship-date-field">
+          <label for="overview-start">Sipariş tarihi başlangıç</label>
+          <input id="overview-start" type="date" name="start" value="{{ start|date:'Y-m-d' }}">
+        </div>
+        <div class="ship-date-field">
+          <label for="overview-end">Sipariş tarihi bitiş</label>
+          <input id="overview-end" type="date" name="end" value="{{ end|date:'Y-m-d' }}">
+        </div>
+        <button class="ship-filter-apply" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Uygula</button>
+        {% if start or end or error %}<a class="ship-filter-reset" href="{{ overview_url }}{% if embedded %}#ciro-ozeti{% endif %}" title="Filtreleri temizle" aria-label="Filtreleri temizle"><i class="bi bi-x-circle" aria-hidden="true"></i></a>{% endif %}
+      </form>
+    </div>
+  </header>
+  {% if error %}<p class="overview-panel overview-error" role="alert">{{ error }}</p>
+  {% elif not total %}<p class="overview-panel">Bu aralıkta sipariş bulunamadı.</p>
+  {% else %}
+  <section class="overview-panel" aria-label="Ciroya göre dağılım">
+    <div class="overview-totals">
+      <div class="overview-total-revenue">
+        <strong>Toplam ciro:</strong>
+        {% for currency, value in total_amounts %}
+          <span>{{ value|floatformat:"2g" }} {% if currency == "TRY" %}TL{% else %}{{ currency }}{% endif %}</span>
+        {% empty %}<span>Fiyat girilmemiş</span>{% endfor %}
+      </div>
+      <div class="overview-total-quantity"><strong>Toplam adet:</strong> {{ total|floatformat:"0g" }}</div>
+    </div>
+    <p class="overview-chart-basis">Toplam ciro, sevk edilen ve bekleyen siparişleri kapsar.</p>
+    {% if chart_currencies %}
+    <form class="overview-currencies" method="get" action="{{ overview_url }}{% if embedded %}#ciro-ozeti{% endif %}" aria-label="Grafik para birimi">
+      {% if start %}<input type="hidden" name="start" value="{{ start|date:'Y-m-d' }}">{% endif %}
+      {% if end %}<input type="hidden" name="end" value="{{ end|date:'Y-m-d' }}">{% endif %}
+      {% for currency in chart_currencies %}
+        <button type="submit" name="currency" value="{{ currency }}" aria-pressed="{% if currency == chart_currency %}true{% else %}false{% endif %}">{% if currency == "TRY" %}TL{% else %}{{ currency }}{% endif %}</button>
+      {% endfor %}
+    </form>
+    <p class="overview-chart-basis">Dilimler, seçili para birimindeki ciro payını gösterir.</p>
+    {% endif %}
+    {% if chart_has_data %}
+    <div class="chart-stage{% if chart_pending.share <= 33 %} outside-pending{% endif %}{% if chart_sent.share <= 33 %} outside-sent{% endif %}">
+      {% if chart_pending.share <= 33 %}{% include "reports/shipment_chart_callout.html" with group=chart_pending only %}{% endif %}
+      <div class="chart" style="--start:{{ start_angle }}deg;--extent:{{ sent_extent }}%">
+        {% for group in chart_groups %}
+          {% if group.share > 33 %}{% include "reports/shipment_chart_callout.html" with group=group inside=True only %}{% endif %}
+        {% endfor %}
+      </div>
+      {% if chart_sent.share <= 33 %}{% include "reports/shipment_chart_callout.html" with group=chart_sent only %}{% endif %}
+    </div>
+    {% elif chart_has_negative %}
+      <p class="overview-chart-basis">Seçili para biriminde negatif toplam bulunduğu için daire grafik gösterilemiyor.</p>
+    {% else %}
+      <p class="overview-chart-basis">Grafik oluşturmak için kayıtlı satış tutarı yok.</p>
+    {% endif %}
+  </section>
+  <section class="overview-metrics" aria-label="Satış tutarları">
+    {% for group in groups reversed %}
+    <div class="overview-metric {{ group.key }}">
+      <h2>{% if group.key == "sent" %}Sevk Edilen Ciro{% else %}Henüz Sevk Edilmemiş Sipariş Tutarı{% endif %}</h2>
+      <p class="overview-units">{{ group.units|floatformat:"0g" }} adet</p>
+      {% if group.amounts %}
+      <ul class="overview-amounts">
+        {% for currency, value in group.amounts %}<li>{{ value|floatformat:"2g" }} {% if currency == "TRY" %}TL{% else %}{{ currency }}{% endif %}</li>{% endfor %}
+      </ul>
+      {% elif group.units %}<p class="overview-amounts">Fiyat girilmemiş</p>
+      {% else %}<p class="overview-amounts">0</p>{% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  <p class="overview-note">Tutarlar siparişlerde kayıtlı satış fiyatlarından hesaplanır. Para birimleri ayrı gösterilir.{% if unpriced %} Satış fiyatı girilmemiş veya sıfır olan {{ unpriced|floatformat:"0g" }} adet, ciroya katkı yapmaz.{% endif %}</p>
+  {% endif %}
+</div>

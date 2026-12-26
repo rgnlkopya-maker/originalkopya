@@ -1,4 +1,4 @@
-{% load static %}
+{% load static access_tags %}
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -132,7 +132,7 @@
             </div>
         </div>
 
-        {% if can_view_shipment_overview %}
+        {% if can_view_shipment_overview and not user|is_management %}
         <div class="col-md-4">
             <div class="card">
                 <div class="card-body text-center">
